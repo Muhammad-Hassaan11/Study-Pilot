@@ -1,0 +1,10 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import { Avatar, Button, Card, Dialog, Notice, PageHeader, Screen, Txt } from '@/components/ui';
+import { useFoundation } from '@/features/foundation/provider';
+export default function AccountScreen(){
+ const {account,profile,signOut}=useFoundation();const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function act(){setBusy(true);setError('');try{await signOut();router.replace('/');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+ return <Screen><PageHeader title="Account and data" back={()=>router.canGoBack()?router.back():router.replace('/settings')}/><View style={{gap:20}}><Card style={{padding:20,gap:15}}><Avatar name={profile?.name??''} size={58}/><Txt variant="section">{profile?.name||'Your workspace'}</Txt><Txt variant="muted">Google account ? {account?.email}</Txt></Card><Txt variant="section">Where your data lives</Txt><Txt>Your records belong to your Google-linked StudyPilot account. Sign-out clears protected caches and local reminders on this device.</Txt><Button title="Sign out" secondary onPress={()=>setConfirm(true)}/><Button title="Review legacy data import" secondary onPress={()=>router.push('/migration')}/><Txt variant="section">Account deletion</Txt><Notice>Account deletion is not enabled. Transfer ownership of owned rooms and wait for acceptance, or delete those rooms, before requesting account removal from the operator. No account deletion has been scheduled.</Notice>{!!error&&<Notice error>{error}</Notice>}</View><Dialog visible={confirm} title="Sign out of StudyPilot?" onClose={()=>setConfirm(false)} actions={<><Button title="Sign out" busy={busy} onPress={()=>void act()}/><Button title="Cancel" secondary disabled={busy} onPress={()=>setConfirm(false)}/></>}>Your cloud account remains. Unsynced device changes are removed with the account cache; sync Focus first if it shows pending credit.</Dialog></Screen>;
+}

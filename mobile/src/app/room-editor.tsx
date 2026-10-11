@@ -1,0 +1,41 @@
+import { useRef, useState } from 'react';
+import { TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { randomUUID } from 'expo-crypto';
+import { Button, Field, Notice, PageHeader, Screen, Txt } from '@/components/ui';
+import { useFoundation } from '@/features/foundation/provider';
+import { useRooms } from '@/features/rooms/provider';
+import { TimeFields, RoomsNotice } from '@/features/rooms/components';
+import { validateRoom, type Room, type RoomDraft } from '@/features/rooms/model';
+import { resolveLocal } from '@/features/planner/time';
+import { useDraftGuard } from '@/features/courses/components';
+export default function RoomEditor() {
+  const { profile } = useFoundation(), rooms = useRooms();
+  const [draft, setDraft] = useState<RoomDraft>({ name: '', subject: '', date: '', time: '', timezone: profile?.timezone || 'UTC', fold: '' });
+  const [baseline, setBaseline] = useState(JSON.stringify(draft)), [id] = useState(randomUUID);
+  const [errors, setErrors] = useState<Record<string,string>>({}), [error,setError] = useState(''), [saving,setSaving] = useState(false), [saved,setSaved] = useState<Room | null>(null);
+  const busy = useRef(false), attempt = useRef<{ key: string; operation: string } | null>(null), fields = useRef<Record<string,TextInput|null>>({});
+  const guard = useDraftGuard(JSON.stringify(draft) !== baseline, saving);
+  const back = () => router.back();
+  async function save() {
+    if (busy.current) return;
+    const invalid = validateRoom(draft); setErrors(invalid);
+    if (Object.keys(invalid).length) { const name=['name','subject','date','time','timezone'].find(key=>invalid[key])!;fields.current[name]?.focus();return; }
+    const args = { id, name: draft.name.trim(), subject: draft.subject.trim(), due: new Date(resolveLocal(draft.date,draft.time,draft.timezone,draft.fold)).toISOString(), timezone: draft.timezone };
+    const key = JSON.stringify(args);
+    if (attempt.current?.key !== key) attempt.current = { key, operation: randomUUID() };
+    busy.current = true; setSaving(true); setError('');
+    try {
+      const room = await rooms.request<Room>('create', { ...args, operation: attempt.current.operation });
+      setSaved(room); setBaseline(JSON.stringify(draft)); await rooms.refresh();
+    } catch (e) { setError((e as Error).message); }
+    finally { busy.current=false; setSaving(false); }
+  }
+  return <Screen><PageHeader title="Create room" back={back} onCancel={back}/><View style={{ gap: 18 }}><RoomsNotice/><Txt variant="muted">Start with just you. Invite up to nine more people; everyone has equal editing access.</Txt>
+    <Field ref={input=>{fields.current.name=input;}} label="Room name" value={draft.name} error={errors.name} editable={!saving && !saved} onChangeText={name => setDraft({ ...draft,name })}/>
+    <Field ref={input=>{fields.current.subject=input;}} label="Subject" value={draft.subject} error={errors.subject} editable={!saving && !saved} onChangeText={subject => setDraft({ ...draft,subject })}/>
+    <Txt variant="section">Final submission</Txt><TimeFields value={draft} disabled={saving || !!saved} errors={errors} register={(name,input)=>{fields.current[name]=input;}} onChange={time => setDraft({ ...draft, ...time })}/>
+    {!!error && <Notice error>{error}</Notice>}
+    {saved ? <><Notice>Room saved.</Notice><Button title="Open room" onPress={() => router.replace({ pathname:'/room',params:{id:saved.id} })}/></> : <Button title={saving ? 'Creating…' : 'Create room'} busy={saving} disabled={!rooms.available || !profile?.name.trim()} onPress={() => void save()}/>}
+  </View>{guard}</Screen>;
+}

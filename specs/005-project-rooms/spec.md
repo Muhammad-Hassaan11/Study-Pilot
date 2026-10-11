@@ -5,6 +5,23 @@
 **Status**: Draft; membership lifecycle, recovery and report operations gate launch.  
 **Input**: Project-room specification and Overview room previews.
 
+## Implementation policy update — 2026-10-04
+
+The owner approved one operator report queue and disclosure that reported private-room
+content is reviewed by the moderator. Only current room members can report room content.
+Three distinct reporting accounts hide content pending review; urgent reports (threats,
+self-harm, illegal content) remove it from student view immediately for priority review.
+The operator may dismiss, remove, warn or block. Review/reply target: 72 hours, not a
+guaranteed service level. Appeals use the configured project email. No student moderator
+role is introduced; volunteers remain a future policy.
+
+The supplied operator/email text contains placeholders, not deployable contact values.
+Production report intake requires real operator/email configuration and secured operator
+access. The assistant can assist during active sessions, not provide unattended moderation.
+Creator/final-member departure, shared-account deletion, retention duration and purge
+policy remain unresolved. These capabilities must remain gated rather than silently
+receiving defaults. See plan, tasks and verification for the local development increment.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Create and join an equal-permission room (Priority: P1)

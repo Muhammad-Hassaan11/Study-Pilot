@@ -1,0 +1,9 @@
+import { NextRequest } from 'next/server';
+import { timingSafeEqual } from 'node:crypto';
+import { getStore,StoreError } from '@/lib/store';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+function authorize(req:NextRequest){const secret=process.env.STUDYPILOT_MODERATOR_KEY || '',supplied=req.headers.get('authorization')?.replace(/^Bearer /,'') || '';if(secret.length<32 || supplied.length!==secret.length || !timingSafeEqual(Buffer.from(secret),Buffer.from(supplied)))throw new StoreError('Operator access is unavailable or credentials are invalid.',403);}
+const failure=(e:unknown)=>Response.json({error:e instanceof StoreError?e.message:'The queue could not be updated.'},{status:e instanceof StoreError?e.status:500,headers:{'Cache-Control':'no-store'}});
+export async function GET(req:NextRequest){try{authorize(req);if(req.nextUrl.searchParams.has('file')){const {item,bytes}=getStore().social.moderatorFile(req.nextUrl.searchParams.get('file')!);return new Response(new Uint8Array(bytes),{headers:{'Content-Type':item.mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(item.filename)}`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});}return Response.json(getStore().social.moderationQueue(),{headers:{'Cache-Control':'no-store'}});}catch(e){return failure(e);}}
+export async function POST(req:NextRequest){try{authorize(req);if(req.headers.get('origin')!==req.nextUrl.origin)throw new StoreError('Request origin is not allowed.',403);const raw=await req.text();if(raw.length>5000)throw new StoreError('Request is too large.',413);const body=JSON.parse(raw);if(typeof body.target!=='string' || typeof body.action!=='string' || typeof body.note!=='string')throw new StoreError('Invalid review.',400);return Response.json(getStore().social.moderate(body.target,body.action,body.note),{headers:{'Cache-Control':'no-store'}});}catch(e){return failure(e);}}

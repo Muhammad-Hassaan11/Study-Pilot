@@ -5,6 +5,21 @@
 **Status**: Draft proposed detail; community operations require review before launch.  
 **Input**: Overview §§15/29 and project-room reminder/reporting requirements.
 
+## Approved moderation direction — 2026-10-04
+
+Use one private operator queue. Three distinct reporting accounts hide content until review.
+Urgent threats/self-harm/illegal-content reports remove content from student view first,
+then receive priority review. The operator may dismiss, remove content, warn or block the
+account. Warn/block alone leave the report pending for a content decision. Review/reply
+target is 72 hours; appeals go to the configured project email. Reported private-room content
+is visible to the operator, with explicit rules/privacy disclosure and member-only reporting.
+
+Blocking guests does not prevent new guest identities; this v1 limitation is disclosed.
+Trusted volunteer moderators are future work, not a new student role. Real operator name,
+appeals email and secret operator credentials remain deployment configuration because the
+user supplied placeholders. Public posting is gated without these. Development Q&A can be
+tested locally with a clear nonpublic-preview notice. No public deployment is authorized.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Ask and answer a subject question (Priority: P1)

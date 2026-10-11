@@ -2,7 +2,7 @@
 
 **Feature Branch**: Not created; documentation on `master`.  
 **Created**: 2026-10-03  
-**Status**: Draft; provider destinations and generation limits require verification.  
+**Status**: Implemented for configured-provider/local development use; live provider output review and representative human validation remain release gates.
 **Input**: Study Help quiz, review, issue reporting and copy-and-open handoff requirements.
 
 ## User Scenarios & Testing *(mandatory)*

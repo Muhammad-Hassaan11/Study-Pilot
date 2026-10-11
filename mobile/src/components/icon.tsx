@@ -1,0 +1,47 @@
+import { Platform } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { useStudyTheme } from '@/theme/provider';
+const decorative = Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false };
+export type IconName = 'cap'|'home'|'calendar'|'document'|'book'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'globe'|'logout'|'close';
+const paths: Record<IconName, string> = {
+  cap: 'M2 8l10-5 10 5-10 5L2 8zm4 2v7c4 3 8 3 12 0v-7M22 8v7',
+  home: 'M3 10l9-8 9 8v11h-6v-7H9v7H3V10z',
+  calendar: 'M4 5h16v16H4V5zm0 5h16M8 2v6M16 2v6',
+  document: 'M6 2h8l5 5v15H6V2zm8 0v6h5M9 12h7M9 16h5',
+  book: 'M12 5C8 2 4 3 2 4v16c3-2 7-2 10 0 3-2 7-2 10 0V4c-2-1-6-2-10 1v15',
+  chart: 'M5 20V12M12 20V4M19 20V8',
+  people: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8-7a3 3 0 0 1 0 6M2 22v-3a7 7 0 0 1 14 0v3H2zm16-8a6 6 0 0 1 4 5v3h-3',
+  settings: 'M9 3l1-2h4l1 2 2 1 2-1 3 4-2 2v3l2 2-3 4-2-1-2 1-1 3h-4l-1-3-2-1-2 1-3-4 2-2V9L2 7l3-4 2 1 2-1zM16 11a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+  more: '', back: 'M15 4l-8 8 8 8', chevron: 'M9 5l7 7-7 7', arrow: 'M4 12h16M13 5l7 7-7 7',
+  user: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM3 22v-3a9 9 0 0 1 18 0v3H3z',
+  sun: 'M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0z',
+  moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12z',
+  monitor: 'M2 3h20v14H2V3zm10 14v5M7 22h10',
+  bell: 'M5 10a7 7 0 0 1 14 0c0 6 3 6 3 8H2c0-2 3-2 3-8zm4 11h6',
+  clock: 'M12 6v6l4 3M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
+  trash: 'M3 6h18M9 6V2h6v4M6 6l1 16h10l1-16M10 10v8M14 10v8',
+  shield: 'M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6l9-4zm-5 9l3 3 7-7',
+  check: 'M4 12l5 5L20 5', globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM2 12h20M12 2c6 6 6 14 0 20-6-6-6-14 0-20z',
+  logout: 'M10 3H3v18h7M8 12h14M17 7l5 5-5 5', close: 'M5 5l14 14M19 5L5 19',
+};
+export function Icon({ name, size=24, color, filled=false }: { name: IconName; size?: number; color?: string; filled?: boolean }) {
+  const { colors } = useStudyTheme();
+  const ink = color ?? colors.ink;
+  return <Svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? ink : 'none'} stroke={ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" {...decorative}>
+    {name === 'more' ? [5,12,19].map(x => <Circle key={x} cx={x} cy="12" r="1.5" fill={ink}/>) : <Path d={paths[name]}/>}
+  </Svg>;
+}
+export function GoogleMark() {
+  return <Svg width={20} height={20} viewBox="0 0 24 24" {...decorative}><Path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.5-.2-2.2H12v4.2h5.4a4.7 4.7 0 0 1-2 3v2.5h3.2c1.9-1.8 3-4.4 3-7.5z"/><Path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.3l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.9-1.8-5.7-4.2H3v2.6A10 10 0 0 0 12 22z"/><Path fill="#FBBC05" d="M6.3 14a6 6 0 0 1 0-4V7.4H3a10 10 0 0 0 0 9.2L6.3 14z"/><Path fill="#EA4335" d="M12 5.8c1.5 0 2.8.5 3.8 1.5l2.8-2.8A9.5 9.5 0 0 0 12 2a10 10 0 0 0-9 5.4L6.3 10c.8-2.4 3.1-4.2 5.7-4.2z"/></Svg>;
+}
+export function Orbit({ bottom=false }: { bottom?: boolean }) {
+  const { colors } = useStudyTheme();
+  return <Svg pointerEvents="none" {...decorative} width={330} height={240} viewBox="0 0 330 240" style={{ position:'absolute', right: bottom ? -45 : -72, top: bottom ? undefined : -85, bottom: bottom ? -90 : undefined, opacity: .72, transform: bottom ? [{ rotate: '180deg' }] : [] }}>
+    <Circle cx="255" cy="0" r="155" stroke={colors.ornament} strokeWidth=".7" fill="none"/>
+    <Circle cx="235" cy="5" r="205" stroke={colors.ornament} strokeWidth=".7" fill="none"/>
+    <Circle cx="95" cy="137" r="4" fill={colors.ornament}/><Circle cx="174" cy="186" r="5" fill={colors.ornament}/>
+  </Svg>;
+}
+export function CapLogo({ size=43 }: { size?:number }) {
+  return <Svg width={size} height={size} viewBox="0 0 48 48" {...decorative}><Rect width="48" height="48" rx="12" fill="#103747"/><Path d="M10 20l14-7 14 7-14 7-14-7zm6 4v8c5 3 11 3 16 0v-8M38 20v10" fill="none" stroke="#E3F5EB" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></Svg>;
+}

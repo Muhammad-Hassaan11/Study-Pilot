@@ -1,0 +1,12 @@
+export type Member = { id: string; name: string; role?: 'admin' | 'member' };
+export type Task = { id: string; title: string; due: string; timezone: string; owner: string; status: 'To do' | 'Doing' | 'Done'; version: number; completedAt: string; credit: string; actor: string; deletedAt: string };
+export type Message = { id: string; author: string; name: string; at: string; body: string; taskId: string; itemId: string };
+export type LibraryItem = { id: string; title: string; type: 'note' | 'link' | 'pin' | 'file'; body: string; url: string; source: string; quote?:string; author: string; name: string; at: string; editor: string; editedAt: string; version: number; deletedAt: string; filename: string; mime: string; size: number };
+export type Reminder = { id: string; title: string; type: string; due: string; timezone: string; taskId: string; notes: string; location: string; url: string; version: number; cancelled: boolean };
+export type Activity = { id: string; actor: string; name: string; at: string; action: string; target: string };
+export type Room = { transfer?: {recipient:string;sender:string;expires:number}; id: string; name: string; subject: string; due: string; timezone: string; creator: string; invite: string; version: number; members: Member[]; tasks: Task[]; library: LibraryItem[]; reminders: Reminder[] };
+export type RoomView = Room & { messages: Message[]; moreMessages: boolean; activity: Activity[]; moreActivity: boolean; hiddenMessages:string[] };
+export type Question = { id: string; subject: string; title: string; body: string; author: string; name: string; at: string; solved: boolean; version: number; answerCount: number };
+export type Answer = { id: string; questionId: string; body: string; author: string; name: string; at: string };
+export type Alert = { id: string; title: string; due: string; href: string; read: boolean; browser: boolean };
+export type SocialHome = { me: string; rooms: Room[]; alerts: Alert[]; browserEnabled: boolean; latestQuestion: Question | null; recoveryDays: number; reporting: boolean; communityPosting: boolean; operator:string; appealsEmail:string; warnings:{note:string;at:string}[] };

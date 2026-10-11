@@ -1,0 +1,55 @@
+import { StudyProvider } from '@/features/study/provider';
+import { RoomsProvider } from '@/features/rooms/provider';
+import { CollaborationProvider } from '@/features/rooms/collaboration-provider';
+import { NotificationsProvider } from '@/features/rooms/notifications';
+import { GradingProvider } from '@/features/grading/provider';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Stack, ThemeProvider, DefaultTheme, DarkTheme } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display';
+import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
+import { FoundationProvider, useFoundation } from '@/features/foundation/provider';
+import { StudyTheme, useStudyTheme } from '@/theme/provider';
+import { Button, Screen, Txt, Notice } from '@/components/ui';
+import { PlannerProvider } from '@/features/planner/provider';
+import { CoursesProvider } from '@/features/courses/provider';
+
+void SplashScreen.preventAutoHideAsync();
+export default function RootLayout() {
+  const [fontsLoaded,fontError]=useFonts({DMSerifDisplay_400Regular,DMSans_400Regular,DMSans_500Medium,DMSans_600SemiBold,DMSans_700Bold});
+  useEffect(()=>{if(fontsLoaded||fontError)void SplashScreen.hideAsync();},[fontsLoaded,fontError]);
+  if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
+  return <SafeAreaProvider><FoundationProvider><StudyTheme><CoursesProvider><PlannerProvider><GradingProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><StudyProvider><AppRoutes/></StudyProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></GradingProvider></PlannerProvider></CoursesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
+}
+function AppRoutes(){
+  const {loading,error,retry,account}=useFoundation();
+  const {colors,isDark}=useStudyTheme();
+  const base=isDark?DarkTheme:DefaultTheme;
+  if(loading&&!account)return <View style={{flex:1,backgroundColor:colors.background,justifyContent:'center',alignItems:'center',gap:16}}><ActivityIndicator color={colors.accent}/><Txt variant="muted">Opening your workspace…</Txt></View>;
+  if(error)return <Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Let’s try that again.</Txt><Notice error>{error}</Notice><Button title="Try again" onPress={()=>void retry()}/></View></Screen>;
+  return <ThemeProvider value={{...base,colors:{...base.colors,background:colors.background,card:colors.surface,text:colors.ink,border:colors.border,primary:colors.accent}}}><StatusBar style={isDark?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background},animation:'none'}}>
+    <Stack.Screen name="index"/>
+    <Stack.Screen name="auth/callback"/><Stack.Screen name="migration"/>
+    <Stack.Screen name="join-room"/>
+    <Stack.Protected guard={account?.kind==='google'}>
+      <Stack.Screen name="focus"/><Stack.Screen name="overview"/><Stack.Screen name="workspace"/><Stack.Screen name="settings"/>
+      <Stack.Screen name="rooms"/><Stack.Screen name="room"/><Stack.Screen name="room-activity"/>
+      <Stack.Screen name="room-chat"/><Stack.Screen name="room-library"/><Stack.Screen name="room-reminders"/>
+      <Stack.Screen name="room-report"/>
+      <Stack.Screen name="notifications"/><Stack.Screen name="notification-settings"/>
+      <Stack.Screen name="room-editor" options={{gestureEnabled:false}}/><Stack.Screen name="room-task-editor" options={{gestureEnabled:false}}/>
+      <Stack.Screen name="profile" options={{gestureEnabled:false}}/><Stack.Screen name="account"/>
+      <Stack.Screen name="gpa"/><Stack.Screen name="grading-rules" options={{gestureEnabled:false}}/><Stack.Screen name="assessment-editor" options={{gestureEnabled:false}}/><Stack.Screen name="semester-goal" options={{gestureEnabled:false}}/><Stack.Screen name="attendance"/><Stack.Screen name="attendance-history" options={{gestureEnabled:false}}/><Stack.Screen name="attendance-requirement" options={{gestureEnabled:false}}/>
+      <Stack.Screen name="timetable"/><Stack.Screen name="deadlines"/>
+      <Stack.Screen name="class-editor" options={{gestureEnabled:false}}/><Stack.Screen name="deadline-editor" options={{gestureEnabled:false}}/>
+      <Stack.Screen name="courses"/><Stack.Screen name="course/[id]"/>
+      <Stack.Screen name="course-editor" options={{gestureEnabled:false}}/>
+      <Stack.Screen name="period-editor" options={{gestureEnabled:false}}/>
+    </Stack.Protected>
+    <Stack.Screen name="+not-found"/>
+  </Stack></ThemeProvider>;
+}

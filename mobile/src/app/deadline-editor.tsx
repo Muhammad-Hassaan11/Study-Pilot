@@ -1,0 +1,329 @@
+import { useCallback, useRef, useState } from "react";
+import { useNotifications } from '@/features/rooms/notifications';
+import { TextInput, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { randomUUID } from "expo-crypto";
+import {
+  Button,
+  Field,
+  Notice,
+  PageHeader,
+  Screen,
+  Touch,
+  Txt,
+} from "@/components/ui";
+import { useFoundation } from "@/features/foundation/provider";
+import { useCourses } from "@/features/courses/provider";
+import { usePlanner } from "@/features/planner/provider";
+import {
+  Choices,
+  PlannerGate,
+  PlannerNotice,
+} from "@/features/planner/components";
+import { usePlannerEditor } from "@/features/planner/editor-state";
+import {
+  deadlineTypes,
+  validateDeadline,
+  type DeadlineDraft,
+} from "@/features/planner/model";
+import {
+  exactDue,
+  localCandidates,
+  localParts,
+  resolveLocal,
+} from "@/features/planner/time";
+import { usePlannerClock } from "@/features/planner/clock";
+import { useStudyTheme } from "@/theme/provider";
+export default function DeadlineEditor() {
+  return (
+    <PlannerGate>
+      <Editor />
+    </PlannerGate>
+  );
+}
+function Editor() {
+  const notifications=useNotifications();
+  const now = usePlannerClock();
+  const params = useLocalSearchParams<{ id?: string; course?: string }>(),
+    { data } = usePlanner(),
+    { data: academics } = useCourses(),
+    { profile } = useFoundation(),
+    { colors } = useStudyTheme();
+  const [id] = useState(() => params.id || randomUUID()),
+    existing = data.deadlines.find((d) => d.id === id);
+  const [draft, setDraft] = useState<DeadlineDraft>(() =>
+    existing
+      ? { ...existing }
+      : {
+          title: "",
+          courseId:
+            params.course ||
+            academics.courses.find((c) => !c.archived)?.id ||
+            "",
+          type: "Assignment",
+          subtype: "",
+          date: localParts(Date.now(), profile?.timezone || "UTC").date,
+          time: "23:59",
+          timezone: profile?.timezone || "UTC",
+          fold: "",
+          notes: "",
+          reminders: [...notifications.preferences.offsets],
+        },
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({}),
+    [remindersOpen, showReminders] = useState(false);
+  const finish = useCallback(
+    () =>
+      router.replace({
+        pathname: "/deadlines",
+        params: { status: existing?.done ? "Done" : "Pending", week: "" },
+      }),
+    [existing?.done],
+  );
+  const editor = usePlannerEditor(draft, finish, id),
+    fields = useRef<Record<string, TextInput | null>>({});
+  const update = <K extends keyof DeadlineDraft>(
+    key: K,
+    value: DeadlineDraft[K],
+  ) =>
+    setDraft((d) => ({
+      ...d,
+      [key]: value,
+      ...(["date", "time", "timezone"].includes(key) ? { fold: "" } : {}),
+      ...(key === "type" ? { subtype: "" } : {}),
+    }));
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace("/deadlines");
+  let due: number | undefined;
+  try {
+    due = resolveLocal(draft.date, draft.time, draft.timezone, draft.fold);
+  } catch {}
+  const ambiguous =
+    localCandidates(draft.date, draft.time, draft.timezone).length > 1;
+  async function submit() {
+    const e = validateDeadline(draft, academics);
+    setErrors(e);
+    if (Object.keys(e).length) {
+      fields.current[Object.keys(e)[0]]?.focus();
+      return;
+    }
+    await editor.submit({
+      kind: "deadline",
+      id,
+      draft,
+      operation: "",
+      revision: data.revision,
+    });
+  }
+  if (params.id && !existing)
+    return (
+      <Screen>
+        <PageHeader title="Deadline unavailable" back={back} />
+        <Notice>This deadline is unavailable in your current workspace.</Notice>
+      </Screen>
+    );
+  if (!academics.courses.length)
+    return (
+      <Screen>
+        <PageHeader title="Add deadline" back={back} />
+        <Notice>
+          Add an academic period and course before planning a deadline.
+        </Notice>
+        <Button title="My courses" onPress={() => router.push("/courses")} />
+      </Screen>
+    );
+  const field = (
+    key: "title" | "date" | "time" | "timezone" | "notes",
+    label: string,
+    hint?: string,
+  ) => (
+    <Field
+      ref={(r) => {
+        fields.current[key] = r;
+      }}
+      label={label}
+      value={draft[key]}
+      onChangeText={(v) => update(key, v)}
+      error={errors[key]}
+      hint={hint}
+      editable={!editor.saving}
+      autoCapitalize={key === "title" || key === "notes" ? "sentences" : "none"}
+      multiline={key === "notes"}
+    />
+  );
+  return (
+    <Screen
+      footer={
+        <Button
+          title="Save deadline"
+          busy={editor.saving}
+          disabled={editor.conflict}
+          onPress={() => void submit()}
+        />
+      }
+    >
+      <PageHeader
+        title={existing ? "Edit deadline" : "Add deadline"}
+        back={back}
+        onCancel={back}
+      />
+      <View style={{ gap: 21 }}>
+        <PlannerNotice />
+        {field("title", "Title", "Required · up to 160 characters")}
+        <Choices
+          label="Course"
+          options={academics.courses.map((c) => ({
+            id: c.id,
+            name: c.name + (c.archived ? " · Archived" : ""),
+          }))}
+          value={draft.courseId}
+          onChange={(v) => update("courseId", v)}
+          disabled={editor.saving}
+        />
+        {errors.courseId && <Notice error>{errors.courseId}</Notice>}
+        <Choices
+          label="Type"
+          options={deadlineTypes.map((t) => ({ id: t, name: t }))}
+          value={draft.type}
+          onChange={(v) => update("type", v as DeadlineDraft["type"])}
+          disabled={editor.saving}
+        />
+        {draft.type === "Assignment" && (
+          <Touch
+            label="Lab report"
+            selected={draft.subtype === "Lab report"}
+            disabled={editor.saving}
+            onPress={() => update("subtype", draft.subtype ? "" : "Lab report")}
+          >
+            <Txt>{draft.subtype ? "✓ " : ""}Lab report</Txt>
+          </Touch>
+        )}
+        {field("date", "Date", "YYYY-MM-DD")}
+        {field(
+          "time",
+          "Time",
+          "24-hour HH:MM · date-only defaults to editable 23:59",
+        )}
+        {field("timezone", "Timezone", "IANA name, for example Asia/Karachi")}
+        {ambiguous && (
+          <Choices
+            label="Repeated time"
+            options={[
+              { id: "earlier", name: "Earlier time" },
+              { id: "later", name: "Later time" },
+            ]}
+            value={draft.fold}
+            onChange={(v) => update("fold", v as DeadlineDraft["fold"])}
+            disabled={editor.saving}
+          />
+        )}
+        {due !== undefined && due < now && (
+          <Notice error>
+            This date is in the past. You can save it; it will appear under
+            Overdue.
+          </Notice>
+        )}
+        {due !== undefined && (
+          <Txt variant="small">{exactDue(due, draft.timezone)}</Txt>
+        )}
+        <View style={{ gap: 10 }}>
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <Txt variant="section">Reminder</Txt>
+            <Touch
+              label="Edit reminders"
+              onPress={() => showReminders(!remindersOpen)}
+            >
+              <Txt>{remindersOpen ? "Done" : "Edit"}</Txt>
+            </Touch>
+          </View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {(remindersOpen
+              ? [15, 60, 180, 1440, 2880, 10080]
+              : draft.reminders
+            ).map((offset) => {
+              const name =
+                offset >= 1440
+                  ? offset / 1440 + " day" + (offset > 1440 ? "s" : "")
+                  : offset >= 60
+                    ? offset / 60 + " hour" + (offset > 60 ? "s" : "")
+                    : offset + " minutes";
+              return (
+                <Touch
+                  key={offset}
+                  label={name + " before"}
+                  selected={draft.reminders.includes(offset)}
+                  disabled={!remindersOpen || editor.saving}
+                  onPress={() =>
+                    update(
+                      "reminders",
+                      draft.reminders.includes(offset)
+                        ? draft.reminders.filter((v) => v !== offset)
+                        : [...draft.reminders, offset],
+                    )
+                  }
+                  style={{
+                    padding: 10,
+                    backgroundColor: draft.reminders.includes(offset)
+                      ? colors.mint
+                      : colors.muted,
+                  }}
+                >
+                  <Txt>
+                    {draft.reminders.includes(offset) ? "✓ " : ""}
+                    {name} before
+                  </Txt>
+                </Touch>
+              );
+            })}
+          </View>
+          <Txt variant="small">
+            Saved offsets drive in-app reminders when enabled. Device alerts work only while the app is open and active; background delivery is not enabled.
+          </Txt>
+          {due !== undefined &&
+            draft.reminders.some((offset) => due! - offset * 60000 <= now) && (
+              <Notice>
+                Some reminder times have already passed. No past alerts will be
+                sent.
+              </Notice>
+            )}
+        </View>
+        {field(
+          "notes",
+          "Notes (optional)",
+          "Plain text · up to 5,000 characters",
+        )}
+        {existing && (
+          <Button
+            title={existing.done ? "Reopen deadline" : "Complete deadline"}
+            secondary
+            disabled={
+              editor.saving ||
+              editor.conflict ||
+              JSON.stringify(draft) !== JSON.stringify(existing)
+            }
+            onPress={() =>
+              void editor.submit({
+                kind: "complete",
+                id,
+                done: !existing.done,
+                revision: data.revision,
+                operation: "",
+              })
+            }
+          />
+        )}
+        {!!Object.keys(errors).length && (
+          <Notice error>{Object.values(errors).join(" ")}</Notice>
+        )}
+        {editor.feedback}
+      </View>
+      {editor.guard}
+    </Screen>
+  );
+}

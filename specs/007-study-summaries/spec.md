@@ -2,7 +2,7 @@
 
 **Feature Branch**: Not created; documentation on `master`.  
 **Created**: 2026-10-03  
-**Status**: Draft; provider, limits, retention and output evaluation gate launch.  
+**Status**: In progress: private PDF source increment implemented; summaries, provider, operational limits, retention and output evaluation still gate phase completion and launch.
 **Input**: Study Help upload, extraction, summaries, source viewer and lifecycle requirements.
 
 ## User Scenarios & Testing *(mandatory)*

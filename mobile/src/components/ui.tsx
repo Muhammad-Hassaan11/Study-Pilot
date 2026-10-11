@@ -1,0 +1,91 @@
+import { type ReactNode, forwardRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type TextInputProps, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, type Href } from 'expo-router';
+import { useStudyTheme } from '@/theme/provider';
+import { fonts, layout } from '@/theme/tokens';
+import { useFoundation } from '@/features/foundation/provider';
+import { initials } from '@/features/foundation/model';
+import { CapLogo, Icon, Orbit, type IconName } from './icon';
+
+export function Txt({ children, variant='body', style, ...props }: React.ComponentProps<typeof Text> & { variant?: 'body'|'muted'|'small'|'label'|'title'|'section'|'brand'|'hero' }) {
+  const { colors } = useStudyTheme();
+  const serif = ['title','section','brand','hero'].includes(variant);
+  const sizes = { body:16, muted:15, small:12, label:16, title:38, section:23, brand:27, hero:46 };
+  return <Text {...props} style={[{ color: variant === 'muted' || variant === 'small' ? colors.secondary : colors.ink, fontFamily: serif ? fonts.display : variant === 'label' ? fonts.semibold : fonts.regular, fontSize:sizes[variant], lineHeight: serif ? sizes[variant]*1.12 : sizes[variant]*1.45, flexShrink:1 }, style]}>{children}</Text>;
+}
+export function Touch({ children, onPress, label, style, disabled, selected, testID }: {children:ReactNode; onPress?:()=>void; label:string; style?:StyleProp<ViewStyle>; disabled?:boolean; selected?:boolean; testID?:string}) {
+  const { colors }=useStudyTheme(); const [focus,setFocus]=useState(false);
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled:!!disabled, selected}} aria-selected={selected} aria-disabled={!!disabled} disabled={disabled} onPress={onPress} onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)} style={({pressed})=>[{minHeight:44,minWidth:44,borderRadius:12,justifyContent:'center',borderWidth:2,borderColor:focus?colors.focus:'transparent',opacity:pressed?.72:1},style]}>{children}</Pressable>;
+}
+export function Button({title,onPress,secondary=false,danger=false,busy=false,disabled=false,icon}: {title:string;onPress:()=>void;secondary?:boolean;danger?:boolean;busy?:boolean;disabled?:boolean;icon?:ReactNode}) {
+  const { colors }=useStudyTheme();
+  return <Touch label={title} onPress={onPress} disabled={disabled||busy} style={{minHeight:50,backgroundColor:danger?colors.danger:secondary?colors.surface:colors.accent,borderColor:secondary?colors.border:'transparent',borderWidth:1,opacity:disabled?.55:1,paddingHorizontal:16,paddingVertical:12}}>
+    <View style={styles.buttonContent}>{busy?<ActivityIndicator color={secondary?colors.ink:colors.onAccent}/>:icon}<Txt variant="label" style={{color:danger?'#FFFFFF':secondary?colors.ink:colors.onAccent,textAlign:'center'}}>{title}</Txt></View>
+  </Touch>;
+}
+export function Card({children,style}: {children:ReactNode;style?:StyleProp<ViewStyle>}) {
+  const {colors}=useStudyTheme();
+  return <View style={[{borderColor:colors.border,borderWidth:1,borderRadius:layout.radius,backgroundColor:colors.surface,overflow:'hidden'},style]}>{children}</View>;
+}
+export function Avatar({name,size=42}: {name:string;size?:number}) {
+  const {colors}=useStudyTheme();const value=initials(name);
+  return <View style={{height:size,width:size,borderRadius:size/2,backgroundColor:colors.mint,alignItems:'center',justifyContent:'center',flexShrink:0}}>{value?<Txt style={{fontSize:size*.34,fontFamily:fonts.medium}}>{value}</Txt>:<Icon name="user" size={size*.48}/>}</View>;
+}
+export function Brand({back=false}: {back?:boolean}) {
+  const {profile}=useFoundation();
+  return <View style={styles.brand}>
+    {back&&<Touch label="Back to Overview" onPress={()=>router.navigate('/overview')} style={{marginLeft:-12}}><Icon name="back"/></Touch>}
+    <View style={{flexDirection:'row',gap:11,alignItems:'center',flex:1}}><CapLogo/><Txt variant="brand" accessibilityRole="header">StudyPilot</Txt></View>
+    <Touch label="Open profile" onPress={()=>router.push('/profile')}><Avatar name={profile?.name??''}/></Touch>
+  </View>;
+}
+export function PageHeader({title,back,onCancel}: {title:string;back:()=>void;onCancel?:()=>void}) {
+  return <View style={[styles.brand,{marginBottom:25}]}><Touch label="Back" onPress={back} style={{marginLeft:-12}}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{flex:1}}>{title}</Txt>{onCancel&&<Touch label="Cancel" onPress={onCancel}><Txt>Cancel</Txt></Touch>}</View>;
+}
+const tabs: {name:string;icon:IconName;href?:Href}[]=[{name:'Overview',icon:'home',href:'/overview'},{name:'Timetable',icon:'calendar',href:'/timetable'},{name:'Deadlines',icon:'document',href:'/deadlines'},{name:'Rooms',icon:'people',href:'/rooms'},{name:'More',icon:'more',href:'/workspace'}];
+export function BottomTabs({active}: {active:'Overview'|'Timetable'|'Deadlines'|'Rooms'|'More'}) {
+  const {colors}=useStudyTheme();const insets=useSafeAreaInsets();
+  return <View style={{backgroundColor:colors.background,borderTopWidth:1,borderTopColor:colors.border,paddingTop:5,paddingHorizontal:10,paddingBottom:Math.max(insets.bottom,8),flexDirection:'row'}}>{tabs.map(tab=>
+    tab.href ? <Touch key={tab.name} label={tab.name} selected={active===tab.name} onPress={()=>router.navigate(tab.href!)} style={{flex:1,paddingVertical:7,gap:4,alignItems:'center',backgroundColor:active===tab.name?colors.mint:'transparent'}}><Icon name={tab.icon} size={24} filled={active===tab.name&&tab.name==='Overview'}/><Txt variant="small" style={{fontSize:11,color:colors.ink,fontFamily:active===tab.name?fonts.semibold:fonts.regular}}>{tab.name}</Txt></Touch>
+    : <View key={tab.name} accessibilityLabel={tab.name+', coming soon'} style={{flex:1,alignItems:'center',justifyContent:'center',gap:4,opacity:.5}}><Icon name={tab.icon}/><Txt variant="small" style={{fontSize:11}}>{tab.name}</Txt></View>
+  )}</View>;
+}
+export function Screen({children,tab,footer,decorated=true}: {children:ReactNode;tab?:'Overview'|'Timetable'|'Deadlines'|'Rooms'|'More';footer?:ReactNode;decorated?:boolean}) {
+  const {colors}=useStudyTheme();const insets=useSafeAreaInsets();
+  return <View style={{flex:1,backgroundColor:colors.background,overflow:'hidden'}}>
+    <View style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center',paddingTop:insets.top}}>
+      {decorated&&<Orbit/>}
+      <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:Math.max(28,insets.bottom+16),flexGrow:1}} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+        {footer&&<View style={{paddingHorizontal:layout.inset,paddingTop:10,paddingBottom:Math.max(insets.bottom,16),backgroundColor:colors.background}}>{footer}</View>}
+      </KeyboardAvoidingView>
+      {tab&&<BottomTabs active={tab}/>}
+    </View>
+  </View>;
+}
+export function Row({icon,title,detail,trailing,onPress,last=false,disabled=false}: {icon?:IconName;title:string;detail?:string;trailing?:ReactNode;onPress?:()=>void;last?:boolean;disabled?:boolean}) {
+  const {colors}=useStudyTheme();
+  const content=<View style={{flexDirection:'row',alignItems:'center',gap:16,paddingVertical:13,paddingHorizontal:15,minHeight:58}}>
+    {icon&&<Icon name={icon} size={23}/>}<View style={{flex:1,gap:2}}><Txt style={{fontSize:15}}>{title}</Txt>{detail&&<Txt variant="muted" style={{fontSize:13}}>{detail}</Txt>}</View>{trailing??(onPress?<Icon name="chevron" size={18}/>:null)}
+  </View>;
+  return <View style={{borderBottomWidth:last?0:1,borderBottomColor:colors.border}}>{onPress?<Touch label={title} onPress={onPress} disabled={disabled}>{content}</Touch>:content}</View>;
+}
+export const Field=forwardRef<TextInput,TextInputProps & {label:string;error?:string;hint?:string}>(function Field({label,error,hint,style,...props},ref) {
+  const {colors}=useStudyTheme();const [focus,setFocus]=useState(false);
+  return <View style={{gap:7}}><Txt variant="label">{label}</Txt><TextInput ref={ref} accessibilityLabel={label} {...props} onFocus={e=>{setFocus(true);props.onFocus?.(e);}} onBlur={e=>{setFocus(false);props.onBlur?.(e);}} placeholderTextColor={colors.secondary} selectionColor={colors.mintStrong} style={[{minHeight:52,borderWidth:1,borderColor:error?colors.danger:focus?colors.focus:colors.border,borderRadius:11,paddingHorizontal:14,paddingVertical:12,fontSize:17,fontFamily:fonts.regular,color:colors.ink,backgroundColor:colors.surface},style]}/>{error?<Txt accessibilityRole="alert" style={{fontSize:13,color:colors.danger}}>{error}</Txt>:hint?<Txt variant="small">{hint}</Txt>:null}</View>;
+});
+export function Notice({children,error=false}: {children:ReactNode;error?:boolean}) {
+  const {colors}=useStudyTheme();
+  return <View style={{padding:13,borderRadius:12,backgroundColor:error?colors.dangerSurface:colors.mint,flexDirection:'row',gap:10,alignItems:'flex-start'}}><Icon name={error?'bell':'shield'} size={19} color={error?colors.danger:colors.success}/><Txt accessibilityRole={error?'alert':undefined} style={{flex:1,fontSize:13,color:error?colors.danger:colors.ink}}>{children}</Txt></View>;
+}
+export function Dialog({visible,title,children,onClose,actions}: {visible:boolean;title:string;children:ReactNode;onClose:()=>void;actions:ReactNode}) {
+  const {colors}=useStudyTheme();
+  return <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}><View style={{flex:1,backgroundColor:'#06152188',justifyContent:'center',padding:22}}><View accessibilityViewIsModal style={{width:'100%',maxWidth:420,alignSelf:'center',maxHeight:'90%',borderRadius:20,backgroundColor:colors.surface}}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:22,gap:16}}><Txt variant="section" accessibilityRole="header">{title}</Txt><Txt variant="muted">{children}</Txt>{actions}</ScrollView></View></View></Modal>;
+}
+export const styles=StyleSheet.create({
+  brand:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:24,minHeight:44},
+  buttonContent:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:11},
+  stack:{gap:18}, section:{gap:8,marginTop:18}, row:{flexDirection:'row',alignItems:'center',gap:12},
+});
+export const titleStyle:TextStyle={marginBottom:18};

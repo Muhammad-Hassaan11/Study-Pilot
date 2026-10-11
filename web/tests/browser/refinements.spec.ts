@@ -1,0 +1,53 @@
+﻿import { test, expect } from '@playwright/test';
+
+test('focused navigation, academic sections, AM/PM choices and room admin lifecycle', async ({page,browser}) => {
+  await page.goto('/settings');
+  await page.getByRole('button',{name:'Continue as guest'}).click();
+  await page.getByLabel('Display name').fill('Leader');
+  await page.getByRole('button',{name:'Save preferences',exact:true}).click();
+  await expect(page.getByText('All changes saved',{exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Study Help',exact:true})).toHaveCount(0);
+  await expect(page.locator('.topbar').getByRole('link',{name:/Notifications/})).toBeVisible();
+  await page.getByRole('link',{name:'Academic progress',exact:true}).click();
+  for (const name of ['Grades & GPA','Grading rules','Attendance']) {
+    await page.getByRole('button',{name,exact:true}).click();
+    await expect(page.getByRole('button',{name,exact:true})).toHaveAttribute('aria-pressed','true');
+  }
+  await page.getByRole('button',{name:'Add course',exact:true}).click();
+  await page.getByLabel('Course name',{exact:true}).fill('Biology');
+  await page.getByRole('dialog').getByRole('button',{name:'Add course',exact:true}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('link',{name:'Timetable',exact:true}).click();
+  await page.getByRole('button',{name:'Add class',exact:true}).first().click();
+  await expect(page.getByLabel('start AM or PM',{exact:true})).toHaveValue('AM');
+  await page.getByLabel('end AM or PM',{exact:true}).selectOption('PM');
+  await expect(page.locator('input[name="end"]')).toHaveValue('22:00');
+  await page.getByRole('button',{name:'Cancel',exact:true}).click();
+  await page.getByRole('link',{name:'Project rooms',exact:true}).click();
+  await page.getByRole('button',{name:'Create room',exact:true}).click();
+  await page.getByLabel('Room name',{exact:true}).fill('Design project');
+  await page.getByLabel('Subject',{exact:true}).fill('Biology');
+  await page.getByLabel('Date and time',{exact:true}).fill('2099-10-10T17:00');
+  await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page).toHaveURL(/\/rooms\/[a-z0-9-]+$/);
+  const id=page.url().split('/rooms/')[1];
+  const room=await (await page.request.get(`/api/social?room=${id}`)).json();
+  const context=await browser.newContext();const peer=await context.newPage();
+  await peer.goto('/settings');await peer.getByRole('button',{name:'Continue as guest'}).click();
+  await peer.getByLabel('Display name').fill('Admin');await peer.getByRole('button',{name:'Save preferences',exact:true}).click();
+  await expect(peer.getByText('All changes saved',{exact:true})).toBeVisible();
+  await peer.goto(`/join/${room.invite}`);await peer.getByRole('button',{name:'Join room',exact:true}).click();
+  await expect(peer.getByRole('heading',{name:'Design project',exact:true})).toBeVisible();
+  await expect(peer.getByRole('button',{name:'Delete room',exact:true})).toHaveCount(0);
+  await page.reload();await page.getByText('Room roles & rules',{exact:true}).click();
+  await page.getByRole('button',{name:/Make admin/}).click();
+  await expect(page.getByRole('button',{name:/Remove admin/})).toBeVisible();
+  await peer.reload();await expect(peer.getByRole('button',{name:'Delete room',exact:true})).toBeVisible();
+  await page.screenshot({path:'test-results/updated-room-desktop.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:'test-results/updated-room-mobile.png',fullPage:true});
+  peer.once('dialog',dialog=>dialog.accept());await peer.getByRole('button',{name:'Delete room',exact:true}).click();
+  await expect(peer).toHaveURL(/\/rooms$/);
+  await context.close();
+});

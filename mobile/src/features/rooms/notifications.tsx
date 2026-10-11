@@ -1,0 +1,153 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useFoundation } from '../foundation/provider';
+import { usePlanner } from '../planner/provider';
+import { useCourses } from '../courses/provider';
+import { activePlanner } from '../planner/active-planner';
+import { useRooms } from './provider';
+import { useCollaboration } from './collaboration-provider';
+import { deadlineAlerts, defaultPreferences, notificationKey, parsePreferences, type NotificationPreferences, type NotificationRecord } from './notification-model';
+import { deviceTransaction, readDeviceAcademics } from '../courses/device-store';
+import * as platform from './notification-platform';
+type Preferences = NotificationPreferences;
+type Alert = {
+    id: string;
+    room_id: string;
+    title: string;
+    due: string;
+    timezone: string;
+    revision: number;
+    read_at: string | null;
+};
+type State = {
+    items: NotificationRecord[];
+    preferences: Preferences;
+    permission: string;
+    ready: boolean;
+    error: string;
+    save: (patch: Partial<Preferences>) => Promise<void>;
+    enableDevice: () => Promise<void>;
+    markRead: (item: NotificationRecord) => Promise<void>;
+};
+const Context = createContext<State | null>(null);
+export function NotificationsProvider({ children }: {
+    children: ReactNode;
+}) { const { account } = useFoundation(); return <Owned key={account?.id ?? 'none'} owner={account?.id ?? ''}>{children}</Owned>; }
+function Owned({ children, owner }: {
+    children: ReactNode;
+    owner: string;
+}) {
+    const planner = usePlanner(), courses = useCourses(), rooms = useRooms(), { request } = useCollaboration(), { account } = useFoundation();
+    const device = account?.kind === 'device';
+    const [preferences, setPreferences] = useState<Preferences>(() => defaultPreferences(Date.now())), [ready, setReady] = useState(false), [error, setError] = useState(''), [permission, setPermission] = useState('unknown'), [alerts, setAlerts] = useState<Alert[]>([]), [now, setNow] = useState(() => Date.now());
+    const alive = useRef(true), current = useRef(preferences), queue = useRef<Promise<void>>(Promise.resolve()), key = notificationKey(owner);
+    const update = useCallback(async (edit: (stored: Preferences) => Preferences) => {
+        const job = queue.current.catch(() => { }).then(() => deviceTransaction(async () => { if (!alive.current || !owner || !ready)
+            throw new Error('Notification settings are not ready.');
+        if (device) await readDeviceAcademics(owner);
+        const stored = parsePreferences(await AsyncStorage.getItem(key), Date.now());
+        const value = parsePreferences(JSON.stringify(edit(stored)), Date.now());
+        if (!alive.current) throw new Error('Account changed.');
+        await AsyncStorage.setItem(key, JSON.stringify(value)); if (alive.current) {
+            current.current = value;
+            setPreferences(value);
+            setError('');
+        } }));
+        queue.current = job;
+        return job;
+    }, [key, owner, ready, device]);
+    const save = useCallback((patch: Partial<Preferences>) => update(stored => ({ ...stored, ...patch })), [update]);
+    useEffect(() => { alive.current = true; AsyncStorage.getItem(key).then(raw => { if (!alive.current)
+        return; if (raw) {
+        const p = parsePreferences(raw, Date.now());
+        current.current = p;
+        setPreferences(p);
+    } setReady(true); }).catch(e => { if (alive.current)
+        setError(e.message); }); return () => { alive.current = false; }; }, [key]);
+    useEffect(() => {
+        let active = true, busy = false;
+        async function refresh() { if (busy || !active)
+            return; busy = true; try {
+            const status = await platform.permission();
+            if (active) {
+                setPermission(status);
+                setNow(Date.now());
+            }
+            if (rooms.available && (preferences.inApp || preferences.device)) {
+                const result = await request<Alert[]>('alerts');
+                if (active)
+                    setAlerts(result);
+            }
+            else if (active)
+                setAlerts([]);
+        }
+        catch (e) {
+            if (active) {
+                setAlerts([]);
+                setError((e as Error).message);
+            }
+        }
+        finally {
+            busy = false;
+        } }
+        void refresh();
+        const timer = setInterval(() => { if (AppState.currentState === 'active' || AppState.currentState === null)
+            void refresh(); }, 30000);
+        const subscription = AppState.addEventListener('change', state => { if (state === 'active')
+            void refresh();
+        else
+            setAlerts([]); });
+        return () => { active = false; clearInterval(timer); subscription.remove(); };
+    }, [rooms.available, preferences.inApp, preferences.device, request]);
+    const eligible = useMemo(() => {
+        const roomAlerts = alerts.filter(a => rooms.rooms.some(r => r.id === a.room_id)).map(a => ({ id: `room:${a.id}:${a.revision}`, target: a.id, room: a.room_id, title: a.title, due: Date.parse(a.due), timezone: a.timezone, revision: a.revision, read: !!a.read_at || preferences.read.includes(`room:${a.id}:${a.revision}`) }));
+        const personal = (since: number) => planner.ready && courses.ready ? deadlineAlerts(activePlanner(planner.data, courses.data.courses).deadlines, now, since, preferences.read) : [];
+        return {
+            inApp: ready && preferences.inApp ? [...personal(preferences.enabledAt), ...roomAlerts].sort((a, b) => b.due - a.due) : [],
+            device: ready && preferences.device ? [...personal(preferences.deviceEnabledAt), ...roomAlerts.filter(a => a.due >= preferences.deviceEnabledAt)] : [],
+        };
+    }, [alerts, rooms.rooms, ready, preferences, planner.ready, planner.data, courses.ready, courses.data.courses, now]);
+    const latestEligible = useRef(eligible.device);
+    useEffect(() => { latestEligible.current = eligible.device; }, [eligible.device]);
+    const delivery = useRef(false);
+    useEffect(() => {
+        if (delivery.current || !preferences.device || permission !== 'granted' || !ready)
+            return;
+        const pending = eligible.device.filter(i => !i.read && !current.current.presented.includes(i.id));
+        if (!pending.length)
+            return;
+        delivery.current = true;
+        void (async () => {
+            try {
+                for (const item of pending) {
+                    if (!alive.current || !(AppState.currentState === 'active' || AppState.currentState === null))
+                        break;
+                    // Persist claim before OS dispatch: at most one attempt per logical alert on this device.
+                    let claimed = false;
+                    await update(stored => {
+                        if (!stored.device || stored.presented.includes(item.id)) return stored;
+                        claimed = true;
+                        return { ...stored, presented: [...stored.presented, item.id] };
+                    });
+                    if (claimed && alive.current && current.current.device && latestEligible.current.some(i => i.id === item.id && !i.read) && (AppState.currentState === 'active' || AppState.currentState === null))
+                        await platform.present(item.id);
+                }
+            }
+            catch (e) {
+                if (alive.current)
+                    setError(`Device alert could not be displayed: ${(e as Error).message}`);
+            }
+            finally {
+                delivery.current = false;
+            }
+        })();
+    }, [eligible.device, permission, preferences.device, ready, update]);
+    async function enableDevice() { const status = await platform.enable(); if (!alive.current)
+        return; setPermission(status); await save({ device: status === 'granted', deviceEnabledAt: Date.now() }); }
+    async function markRead(item: NotificationRecord) { if (item.room)
+        await request('read-alert', { id: item.target, revision: item.revision }); await update(stored => ({ ...stored, read: [...new Set([...stored.read, item.id])] })); }
+    return <Context.Provider value={{ items: eligible.inApp, preferences, permission, ready, error, save, enableDevice, markRead }}>{children}</Context.Provider>;
+}
+export function useNotifications() { const value = useContext(Context); if (!value)
+    throw new Error('NotificationsProvider missing'); return value; }

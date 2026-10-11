@@ -1,0 +1,98 @@
+import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { randomUUID } from 'expo-crypto';
+import { getNetworkStateAsync } from 'expo-network';
+import { Button, Notice, Txt } from '@/components/ui';
+import { supabase } from '@/lib/supabase';
+import { useFoundation } from '../foundation/provider';
+import { readPicked, openDownloaded } from './file-device';
+import type { Resource } from './collaboration';
+async function transfer(payload: Record<string, unknown>, signal: AbortSignal, owner: string) {
+    const network = await getNetworkStateAsync();
+    if (network.isConnected === false || network.isInternetReachable === false)
+        throw new Error('Reconnect before transferring files.');
+    const { data } = await supabase!.auth.getSession();
+    if (!data.session || data.session.user.id !== owner)
+        throw new Error('Sign in to continue.');
+    const response = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/mobile-room-file`, { method: 'POST', signal, headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!response.ok) {
+        const value = await response.json().catch(() => ({ error: 'File service unavailable.' }));
+        throw new Error(value.error ?? 'File service unavailable.');
+    }
+    return response;
+}
+export function FileTransfer({ room, current, onSaved }: {
+    room: string;
+    current?: Resource;
+    onSaved: () => void;
+}) {
+    const { account } = useFoundation(), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [canRetry, setCanRetry] = useState(false);
+    const active = useRef(true), controller = useRef<AbortController | null>(null), working = useRef(false), attempt = useRef<Record<string, unknown> | null>(null);
+    useEffect(() => { active.current = true; return () => { active.current = false; controller.current?.abort(); attempt.current = null; }; }, [account?.id, room]);
+    async function upload(retry = false) {
+        if (working.current)
+            return;
+        working.current = true;
+        setBusy(true);
+        setError('');
+        try {
+            if (!retry || !attempt.current) {
+                const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+                if (!active.current)
+                    return;
+                if (picked.canceled) {
+                    setStatus('Selection cancelled.');
+                    return;
+                }
+                const asset = picked.assets[0];
+                if (asset.size !== undefined && asset.size > 10000000)
+                    throw new Error('Maximum file size is 10,000,000 bytes.');
+                const base64 = await readPicked(asset);
+                if (!active.current)
+                    return;
+                attempt.current = { room, id: current?.id ?? randomUUID(), revision: current?.revision ?? 0, operation: randomUUID(), filename: asset.name, title: current?.title ?? asset.name, base64 };
+            }
+            controller.current = new AbortController();
+            setStatus('Uploading and validating…');
+            await transfer(attempt.current!, controller.current.signal, account!.id);
+            if (active.current) {
+                setStatus('Ready · File saved.');
+                attempt.current = null;
+                onSaved();
+            }
+        }
+        catch (e) {
+            if (active.current) {
+                setCanRetry(!!attempt.current);
+                setStatus('Not confirmed ready.');
+                setError((e as Error).name === 'AbortError' ? 'Transfer cancelled locally. Reload Library to check whether the server accepted it before cancellation.' : (e as Error).message);
+            }
+        }
+        finally {
+            working.current = false;
+            if (active.current)
+                setBusy(false);
+        }
+    }
+    async function download() { if (working.current || !current)
+        return; working.current = true; setBusy(true); setError(''); controller.current = new AbortController(); try {
+        setStatus('Checking access and downloading…');
+        const response = await transfer({ action: 'download', room, id: current.id }, controller.current.signal, account!.id);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (active.current) {
+            await openDownloaded(bytes, current.filename ?? 'resource', current.file_type ?? 'application/octet-stream');
+            setStatus('Download opened.');
+        }
+    }
+    catch (e) {
+        if (active.current)
+            setError((e as Error).message);
+    }
+    finally {
+        working.current = false;
+        if (active.current)
+            setBusy(false);
+    } }
+    return <View style={{ gap: 8 }}>{current && <><Txt variant="small">Ready · {current.filename} · {current.file_size} bytes</Txt><Button title={`Download ${current.title}`} secondary busy={busy} onPress={() => void download()}/></>}<Button title={current ? 'Replace file' : 'Upload private file'} secondary busy={busy} onPress={() => void upload()}/>{busy && <Button title="Cancel transfer" secondary onPress={() => controller.current?.abort()}/>}{!!status && <Txt accessibilityLiveRegion="polite">{status}</Txt>}{!!error && <><Notice error>{error}</Notice>{canRetry && <Button title="Retry same upload" secondary onPress={() => void upload(true)}/>}</>}</View>;
+}

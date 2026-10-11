@@ -1,0 +1,52 @@
+import { test,expect } from '@playwright/test';
+import { teachingPdf } from '../helpers/study-pdf';
+
+test('private PDF upload, real pages, coverage, replacement, gated summaries and deletion',async({page}) => {
+  await page.goto('/study-help'); await page.getByRole('button',{name:'Continue as guest'}).click();
+  await expect(page.getByRole('heading',{name:'Study Help',exact:true})).toBeVisible();
+  await page.getByLabel('PDF file',{exact:true}).setInputFiles({name:'lecture.pdf',mimeType:'application/pdf',buffer:teachingPdf(['Pressure matters.',''])});
+  await page.getByLabel('Source title (optional)').fill('Thermal physics');
+  await page.getByRole('button',{name:'Start private processing'}).click();
+  await expect(page.getByText('Extracted text · Page 1',{exact:true})).toBeVisible({timeout:30000});
+  await expect(page.getByText('Pressure matters.',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Partial text coverage. Pages with no usable text: 2/)).toBeVisible();
+  await expect.poll(() => page.locator('.study-page-image').evaluate((image: HTMLImageElement) => image.naturalWidth),{timeout:30000}).toBeGreaterThan(0);
+  await page.getByRole('button',{name:'Next source page'}).click();
+  await expect(page.getByText(/No readable text was extracted from this page/)).toBeVisible();
+  await page.getByRole('button',{name:'Short',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Short summary is not available yet'})).toBeVisible();
+  await page.getByRole('button',{name:'Read source',exact:true}).click();
+  await page.getByRole('button',{name:'Previous source page'}).click();
+  await page.evaluate(() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('Denied'))}}));
+  await page.getByRole('button',{name:'Copy page text'}).click();
+  await expect(page.getByLabel('Clipboard unavailable. Select and copy this text.')).toHaveValue(/Pressure matters/);
+  const library = await (await page.request.get('/api/study')).json(), doc = library.documents[0];
+  await page.getByLabel('Upload destination').selectOption(doc.id);
+  await page.getByLabel('PDF file',{exact:true}).setInputFiles({name:'lecture.pdf',mimeType:'application/pdf',buffer:teachingPdf(['Changed source'])});
+  await page.getByRole('button',{name:'Start private processing'}).click();
+  await expect(page.getByText('Changed source',{exact:true})).toBeVisible({timeout:30000});
+  await page.reload(); await expect(page.getByText('Changed source',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:/Revision 1/}).click(); await expect(page.getByText('Pressure matters.',{exact:true})).toBeVisible();
+  await expect.poll(() => page.locator('.study-page-image').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),{timeout:30000}).toBeTruthy();
+  await page.evaluate(() => { (document.activeElement as HTMLElement)?.blur(); window.scrollTo(0,0); });
+  await page.screenshot({path:'test-results/study-desktop.png',fullPage:true});
+  await page.setViewportSize({width:375,height:812});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await page.screenshot({path:'test-results/study-mobile.png',fullPage:true});
+  page.on('dialog',dialog => dialog.accept()); await page.getByRole('button',{name:'Delete document',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'A home for your reading'})).toBeVisible();
+  expect((await page.request.get(`/api/study/source?id=${doc.currentRevision}`)).status()).toBe(404);
+});
+
+test('study endpoints require session, reject foreign origins and deny another guest source bytes',async({request,browser,baseURL}) => {
+  expect((await request.get('/api/study')).status()).toBe(401);
+  expect((await request.post('/api/study',{headers:{Origin:'https://foreign.example'},data:{}})).status()).toBe(403);
+  await request.post('/api/workspace',{headers:{Origin:baseURL!},data:{kind:'guest',timezone:'UTC'}});
+  const uploaded = await request.post('/api/study',{headers:{Origin:baseURL!},multipart:{requestId:crypto.randomUUID(),file:{name:'private.pdf',mimeType:'application/pdf',buffer:teachingPdf()}}});
+  expect(uploaded.ok()).toBeTruthy(); const revision = (await uploaded.json()).selectedRevision;
+  const peer = await browser.newContext({baseURL});
+  await peer.request.post('/api/workspace',{headers:{Origin:baseURL!},data:{kind:'guest',timezone:'UTC'}});
+  expect((await peer.request.get(`/api/study/source?id=${revision}`)).status()).toBe(404);
+  expect((await peer.request.get(`/api/study/source?id=${revision}&page=1`)).status()).toBe(404);
+  await peer.close();
+});

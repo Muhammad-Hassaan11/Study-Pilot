@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { courseSchedules } from '../src/features/planner/course-schedule.ts';
+import { emptyPlanner, type ClassVersion } from '../src/features/planner/model.ts';
+import { activePlanner } from '../src/features/planner/active-planner.ts';
+test('course summaries retain distinct current/future rooms and omit ended or cancelled versions', () => {
+  const data=emptyPlanner('owner');
+  const version: ClassVersion={courseId:'math',periodId:'fall',days:[2,4],start:'10:00',end:'11:30',timezone:'UTC',room:'B-204',fold:'',cancelled:false,from:'2026-10-01',periodStart:'2026-10-01',periodEnd:'2026-12-31'};
+  data.series=[{id:'series',exceptions:[],versions:[version,{...version,from:'2026-10-15',room:'Lab'}]}];
+  const now=Date.parse('2026-10-06T09:35:00Z');
+  assert.deepEqual(courseSchedules(data,'math',now).map(s=>s.room),['B-204','Lab']);
+  assert.match(courseSchedules(data,'math',now)[1].label,/From 2026-10-15/);
+  assert.deepEqual(courseSchedules(data,'math',Date.parse('2026-10-16T00:00Z')).map(s=>s.room),['Lab']);
+  assert.deepEqual(courseSchedules(data,'other',now),[]);
+  assert.deepEqual(courseSchedules(data,'math',Date.parse('2027-01-01T00:00Z')),[]);
+  data.series[0].versions[1].cancelled=true;
+  assert.deepEqual(courseSchedules(data,'math',Date.parse('2026-10-16T00:00Z')),[]);
+  const courses=[{id:'math',name:'Math',periodId:'fall',code:'',credits:'3',color:'',archived:true}];
+  assert.equal(activePlanner(data,courses).series.length,0);
+  assert.equal(data.series.length,1, 'archiving must not erase saved recurrence history');
+  assert.equal(activePlanner(data,[{...courses[0],archived:false}]).series.length,1);
+});

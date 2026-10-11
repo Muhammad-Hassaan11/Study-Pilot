@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "StudyPilot",
+    "slug": "studypilot",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/branding/icon.png",
+    "scheme": "studypilot",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/branding/icon.png",
+      "bundleIdentifier": "app.studypilot.mobile"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#103747",
+        "foregroundImage": "./assets/branding/adaptive-icon.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "app.studypilot.mobile"
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/branding/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAFAF4",
+          "image": "./assets/branding/splash.png",
+          "imageWidth": 80
+        }
+      ],
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "055bdb10-7bcb-4f2f-a970-cd66d86263eb"
+      }
+    }
+  }
+}
