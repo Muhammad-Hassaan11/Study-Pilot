@@ -3,6 +3,7 @@ import { validDate, type AcademicData } from "../courses/model.ts";
 import { validTimezone } from "../foundation/model.ts";
 import {
   addDays,
+  dueLabel,
   localParts,
   monday,
   resolveLocal,
@@ -10,8 +11,14 @@ import {
   weekday,
   type Fold,
 } from "./time.ts";
-export const deadlineTypes = ["Assignment", "Quiz", "Exam", "Project"] as const;
+export const deadlineTypes = ["Task", "Assignment", "Quiz", "Exam", "Project", "Reminder"] as const;
+export type ReminderRule = { id: string; kind: 'relative' | 'absolute' | 'at-due'; minutes: number; date: string; time: string; timezone: string; fold: Fold };
+export type ScheduleExtras = { recurrence?: 'once' | 'weekly'; until?: string; instructor?: string; reminderRules?: ReminderRule[] };
 export type DeadlineDraft = {
+  dueKind?: 'none' | 'date' | 'datetime';
+  location?: string;
+  end?: string;
+  reminderRules?: ReminderRule[];
   title: string;
   courseId: string;
   type: (typeof deadlineTypes)[number];
@@ -30,7 +37,7 @@ export type Deadline = DeadlineDraft & {
   revision: number;
   reminderRevision: number;
 };
-export type ClassDraft = {
+export type ClassDraft = ScheduleExtras & {
   courseId: string;
   periodId: string;
   days: number[];
@@ -47,6 +54,8 @@ export type ClassVersion = ClassDraft & {
   periodEnd: string;
 };
 export type Exception = {
+  instructor?: string;
+  reminderRules?: ReminderRule[];
   preserveAttendance?: boolean;
   date: string;
   start: string;
@@ -73,6 +82,7 @@ export type Occurrence = ClassVersion & {
   conflict: boolean;
 };
 export type PlannerData = {
+  schemaVersion?: number;
   owner: string;
   revision: number;
   series: Series[];
@@ -99,8 +109,36 @@ export const emptyPlanner = (owner: string): PlannerData => ({
   deadlines: [],
   receipts: {},
 });
+export const dueKind = (d: DeadlineDraft) => d.dueKind ?? 'datetime';
+// Non-timed records have no instant. Zero is a storage sentinel, never a display date.
+export const deadlineInstant = (d: DeadlineDraft) => dueKind(d) === 'datetime' ? resolveLocal(d.date, d.time, d.timezone, d.fold) : 0;
+export const deadlineDate = (d: Deadline, zone: string) => dueKind(d) === 'none' ? '' : dueKind(d) === 'date' ? d.date : localParts(d.due, zone).date;
+export const deadlineLabel = (d: Deadline, now: number, zone: string) => dueKind(d) === 'none' ? 'No due date' : dueKind(d) === 'date' ? d.date + ' ? Date only' : dueLabel(d.due, now, zone);
+export const deadlineOverdue = (d: Deadline, now: number) => !d.done && (dueKind(d) === 'date' ? d.date < localParts(now, d.timezone).date : dueKind(d) === 'datetime' && d.due < now);
+export function compareDeadlines(a: Deadline, b: Deadline) {
+  if(dueKind(a)==='datetime'&&dueKind(b)==='datetime')return a.due-b.due||a.id.localeCompare(b.id);
+  const dateA = a.date || '9999-99-99', dateB = b.date || '9999-99-99';
+  return dateA.localeCompare(dateB) || (a.time || '99:99').localeCompare(b.time || '99:99') || a.id.localeCompare(b.id);
+}
+export function reminderInstants(rules: ReminderRule[] = [], anchor?: number) {
+  return rules.map(r => ({ id: r.id, at: r.kind === 'absolute' ? resolveLocal(r.date, r.time, r.timezone, r.fold) : anchor === undefined ? NaN : anchor - (r.kind === 'relative' ? r.minutes * 60000 : 0) }));
+}
+export function validReminderRules(rules: unknown): rules is ReminderRule[] {
+  if (rules === undefined) return true;
+  if (!Array.isArray(rules) || rules.length > 8 || new Set(rules.map(r => r?.id)).size !== rules.length) return false;
+  return rules.every(r => {
+    if (!r || typeof r.id !== 'string' || !r.id || r.id.length > 100 || !['relative','absolute','at-due'].includes(r.kind)) return false;
+    if (r.kind === 'relative') return Number.isInteger(r.minutes) && r.minutes >= 1 && r.minutes <= 525600;
+    if (r.kind === 'at-due') return true;
+    try { return Number.isFinite(resolveLocal(r.date, r.time, r.timezone, r.fold)); } catch { return false; }
+  });
+}
 export function validateClass(d: ClassDraft, academics: AcademicData) {
   const e: Record<string, string> = {};
+  if (d.recurrence !== undefined && !['once','weekly'].includes(d.recurrence)) e.recurrence = 'Choose once or weekly.';
+  if (d.until && !validDate(d.until)) e.until = 'Use a real end date.';
+  if (d.instructor !== undefined && (typeof d.instructor !== 'string' || d.instructor.length > 160)) e.instructor = 'Use 160 characters or fewer.';
+  if (!validReminderRules(d.reminderRules)) e.reminderRules = 'Check reminder rules.';
   if (
     !academics.courses.some(
       (c) => c.id === d.courseId && c.periodId === d.periodId,
@@ -138,7 +176,7 @@ export function validateDeadline(d: DeadlineDraft, academics: AcademicData) {
     d.title.trim().length > 160
   )
     e.title = "Enter a title of 1–160 characters.";
-  if (!academics.courses.some((c) => c.id === d.courseId))
+  if (d.courseId && !academics.courses.some((c) => c.id === d.courseId))
     e.courseId = "Choose an owned course.";
   if (!deadlineTypes.includes(d.type))
     e.type = "Choose an assignment, quiz, exam, or project.";
@@ -147,12 +185,21 @@ export function validateDeadline(d: DeadlineDraft, academics: AcademicData) {
     (d.subtype && d.type !== "Assignment")
   )
     e.subtype = "Lab report belongs to Assignments.";
-  if (!validDate(d.date)) e.date = "Use a real date in YYYY-MM-DD format.";
-  if (!validTime(d.time)) e.time = "Use 24-hour HH:MM.";
+  const kind = dueKind(d);
+  if (!['none','date','datetime'].includes(kind)) e.dueKind = 'Choose a due date type.';
+  if (kind !== 'none' && !validDate(d.date)) e.date = "Use a real date in YYYY-MM-DD format.";
+  if (kind === 'none' && (d.date || d.time)) e.date = 'An undated task has no date or time.';
+  if (kind === 'date' && d.time) e.time = 'A date-only item has no time.';
+  if (kind === 'datetime' && !validTime(d.time)) e.time = "Use 24-hour HH:MM.";
+  if (d.type === 'Exam' && kind === 'none') e.date = 'An exam needs a date.';
+  if (d.type === 'Reminder' && kind !== 'datetime') e.time = 'A reminder needs an exact time.';
+  if (d.location !== undefined && (typeof d.location !== 'string' || d.location.length > 160)) e.location = 'Use 160 characters or fewer.';
+  if (d.end && (kind !== 'datetime' || !validTime(d.end) || d.end <= d.time)) e.end = 'End must follow start on the same day.';
+  if (!validReminderRules(d.reminderRules) || (kind !== 'datetime' && (d.reminderRules?.some(r => r.kind !== 'absolute') || d.reminders.length))) e.reminderRules = 'Relative reminders need a timed due date.';
   if (!validTimezone(d.timezone)) e.timezone = "Enter a valid IANA timezone.";
   if (!["", "earlier", "later"].includes(d.fold))
     e.fold = "Choose a valid clock-change option.";
-  if (!e.date && !e.time && !e.timezone && !e.fold) {
+  if (kind === 'datetime' && !e.date && !e.time && !e.timezone && !e.fold) {
     try {
       resolveLocal(d.date, d.time, d.timezone, d.fold);
     } catch (error) {
@@ -176,10 +223,11 @@ export function versionOn(series: Series, date: string) {
 export function occurrenceOn(series: Series, date: string): Occurrence | null {
   const v = versionOn(series, date);
   if (!v) return null;
+  if ((v.recurrence === 'once' && date !== v.from) || (v.until && date > v.until)) return null;
   const exception = series.exceptions.find((e) => e.date === date);
   if (
     !exception &&
-    (!v.days.includes(weekday(date)) ||
+    ((v.recurrence !== 'once' && !v.days.includes(weekday(date))) ||
       (v.periodStart && date < v.periodStart) ||
       (v.periodEnd && date > v.periodEnd))
   )
@@ -257,7 +305,7 @@ export function summary(data: PlannerData, now: number, zone: string) {
   );
   const pending = data.deadlines
     .filter((d) => !d.done)
-    .sort((a, b) => a.due - b.due || a.id.localeCompare(b.id));
+    .sort(compareDeadlines);
   return {
     today,
     week,
@@ -267,11 +315,11 @@ export function summary(data: PlannerData, now: number, zone: string) {
     classesToday: all.filter((o) => localParts(o.startAt, zone).date === today)
       .length,
     weekDeadlines: pending.filter((d) => {
-      const date = localParts(d.due, zone).date;
+      const date = deadlineDate(d, zone);
       return date >= week && date <= addDays(week, 6);
     }),
-    overdue: pending.filter((d) => d.due < now),
-    upcoming: pending.filter((d) => d.due >= now),
+    overdue: pending.filter((d) => deadlineOverdue(d, now)),
+    upcoming: pending.filter((d) => dueKind(d) !== 'none' && !deadlineOverdue(d, now)),
   };
 }
 export function applyPlannerChange(
@@ -330,7 +378,7 @@ export function applyPlannerChange(
         ...d,
         title: d.title.trim(),
         id: change.id,
-        due: resolveLocal(d.date, d.time, d.timezone, d.fold),
+        due: deadlineInstant(d),
         done: prior?.done ?? false,
         revision,
         reminderRevision: revision,
@@ -366,6 +414,7 @@ export function applyPlannerChange(
           "Future changes must start tomorrow or later, after the latest revision, and keep the original course.",
         );
       const period = academics.periods.find((p) => p.id === d.periodId)!;
+      if (d.until && (d.until < change.from || (period.end && d.until > period.end))) throw new Error('Check the recurrence end date.');
       if (period.end && change.from > period.end)
         throw new Error("The recurrence starts after the period ends.");
       const v: ClassVersion = {
@@ -376,6 +425,7 @@ export function applyPlannerChange(
         periodEnd: period.end,
       };
       const record = {
+        ...prior,
         id: change.id,
         versions: [
           ...(prior?.versions.filter((v) => v.from < change.from) ?? []),
@@ -402,6 +452,8 @@ export function applyPlannerChange(
           "Historical and in-progress occurrences are preserved. Choose a future occurrence.",
         );
       if (
+        !validReminderRules(d.reminderRules) ||
+        (d.instructor !== undefined && (typeof d.instructor !== 'string' || d.instructor.length > 160)) ||
         !validTime(d.start) ||
         !validTime(d.end) ||
         d.end <= d.start ||
@@ -459,6 +511,9 @@ export function parsePlanner(raw: string | null, owner: string): PlannerData {
         throw new Error();
       for (const v of s.versions)
         if (
+          (v.recurrence !== undefined && !['once','weekly'].includes(v.recurrence)) ||
+          (v.until && (!validDate(v.until) || v.until < v.from)) ||
+          !validReminderRules(v.reminderRules) ||
           !validDate(v.from) ||
           !validTime(v.start) ||
           !validTime(v.end) ||
@@ -493,8 +548,9 @@ export function parsePlanner(raw: string | null, owner: string): PlannerData {
         !item.id ||
         typeof item.title !== "string" ||
         !deadlineTypes.includes(item.type) ||
+        !validReminderRules(item.reminderRules) ||
         !Number.isFinite(item.due) ||
-        resolveLocal(item.date, item.time, item.timezone, item.fold) !==
+        deadlineInstant(item) !==
           item.due ||
         typeof item.done !== "boolean" ||
         !Array.isArray(item.reminders) ||

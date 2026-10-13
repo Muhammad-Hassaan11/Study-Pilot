@@ -144,9 +144,11 @@ begin
       return jsonb_build_object('token',room.invite);
     end if;
     if action='activity' then
-      select coalesce(jsonb_agg(v.item order by v.at desc,v.id),'[]'::jsonb) into result from
+      select coalesce(jsonb_agg(v.item order by v.at desc,v.id desc),'[]'::jsonb) into result from
         (select a.id,a.at,jsonb_build_object('id',a.id,'actor',coalesce(p.display_name,'Former member'),'action',a.action,'title',a.title,'at',extract(epoch from a.at)*1000) item
-         from public.mobile_room_activity a left join public.student_profiles p on p.id=a.actor where a.room_id=rid order by a.at desc,a.id limit 200) v;
+         from public.mobile_room_activity a left join public.student_profiles p on p.id=a.actor where a.room_id=rid
+         and (args->>'beforeAt' is null or (a.at,a.id)<((args->>'beforeAt')::timestamptz,(args->>'beforeId')::uuid))
+         order by a.at desc,a.id desc limit 50) v;
       return result;
     end if;
     tid := (args->>'id')::uuid;

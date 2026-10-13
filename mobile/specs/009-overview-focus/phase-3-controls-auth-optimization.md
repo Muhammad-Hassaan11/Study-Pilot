@@ -1,6 +1,6 @@
 # Phase 3 — Removal controls, Google-only access, and optimization
 
-Created: 2026-10-11. Status: detailed proposed specification; no implementation or deployment implied. Requirement prefix: OF3.
+Created: 2026-10-11. Status: implemented in this workspace; hosted, native, and performance acceptance remain open. Requirement prefix: OF3.
 
 ## 1. Outcome, scope, and precedence
 
@@ -173,4 +173,4 @@ Instrument durations, request counts, cleanup lag, migration failures, and autho
 - [ ] No released guest/device entry path, fallback, protected-route bypass, or unrestricted legacy migration endpoint remains.
 - [ ] Required lint/typecheck and relevant domain/integration tests pass; native lifecycle/accessibility and performance evidence are attached.
 
-Not part of this specification-writing task: executing deletions, migrating user data, disabling a hosted authentication provider, deploying changes, or publishing builds. Those actions belong to implementation/release work. No new payments, AI features, public rooms, or general administrator dashboard are introduced.
+No hosted deletions, user-data migration, authentication-provider cutover, deployment, or build publication has been performed. Those release actions require the checks in [verification](verification.md). No new payments, AI features, public rooms, or general administrator dashboard are introduced.

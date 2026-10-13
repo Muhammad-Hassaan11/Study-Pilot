@@ -7,6 +7,9 @@ import { useFoundation } from '../foundation/provider';
 import { supabase } from '@/lib/supabase';
 import { activeSession, applyOperation, DURATION, elapsed, emptyStudy, nextOrdinal, studySummary, validateStudy, type Operation, type Study } from './model';
 import { cancelReminder, enableReminder, scheduleReminder } from './reminders';
+import { createReminderQueue } from './reminder-queue';
+
+const reconcileReminder = createReminderQueue(cancelReminder, scheduleReminder);
 
 type Stored = { data: Study; pending: Operation[]; checked: number };
 type Value = { data: Study; summary: ReturnType<typeof studySummary>; session: ReturnType<typeof activeSession>; latest: Study['sessions'][number] | undefined; now: number; ready: boolean; historyReady: boolean; busy: boolean; error: string; recovery: boolean; pending: boolean; refresh: () => Promise<void>; transition: (kind: 'pause'|'resume'|'end'|'complete') => Promise<void>; start: (courseId: string|null, courseName: string) => Promise<void>; preferences: (goal: number, reminder: boolean) => Promise<void> };
@@ -31,6 +34,19 @@ function Owned({children}:{children:ReactNode}) {
       const auth=await supabase.auth.getSession();
       if(!alive.current || auth.data.session?.user.id!==owner)return;
       const result=await supabase.rpc('mutate_mobile_study',{change:op});
+      if(result.error?.code==='40001'){
+        const fresh=await supabase.from('mobile_study').select('document').eq('owner',owner).maybeSingle();
+        if(fresh.error)throw new Error(fresh.error.message);
+        if(!alive.current||locked.current)return;
+        let merged=validateStudy(fresh.data?.document??emptyStudy(owner),owner);
+        const retained:Operation[]=[];
+        for(const pending of ref.current.pending.filter(item=>item.id!==op.id)){
+          try{merged=applyOperation(merged,pending);retained.push(pending);}catch{/* Superseded by the canonical session. */}
+        }
+        locked.current=true;try{await persist({data:merged,pending:retained,checked:Date.now()});}finally{locked.current=false;}
+        setError('Another device changed this session. The canonical record was restored; superseded local work earned no credit.');
+        continue;
+      }
       if(result.error) throw new Error(result.error.message);
       if(!alive.current || locked.current) return;
       const remote=validateStudy(result.data as Study,owner);
@@ -70,7 +86,7 @@ function Owned({children}:{children:ReactNode}) {
   useEffect(()=>{
     alive.current=true;
     const initial=setTimeout(()=>void loadLocal(),0);
-    return()=>{clearTimeout(initial);alive.current=false;void cancelReminder(owner).catch(()=>{});};
+    return()=>{clearTimeout(initial);alive.current=false;void reconcileReminder(owner,null).catch(()=>{});};
     // The owner-keyed component isolates every account's disk and network work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[key,owner]);
@@ -89,14 +105,17 @@ function Owned({children}:{children:ReactNode}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[ready,pathname]);
   async function commit(op: Operation) {
-    if(locked.current || !ready || !owner) return;locked.current=true;setBusy(true);
+    if(!alive.current)throw new Error('Study account changed.');
+    if(locked.current || !ready || !owner)throw new Error('Study data is busy. Please try again.');
+    locked.current=true;setBusy(true);
     try {
       const data=applyOperation(ref.current.data,op);
       await persist({data,pending:account?.kind==='device'?[]:[...ref.current.pending,op],checked:Date.now()});
+      if(!alive.current)return;
       if(op.kind==='end'){setRecovery(false);anchor.current={wall:Date.now(),mono:performance.now()};}
       if(op.kind==='complete')AccessibilityInfo.announceForAccessibility('Session complete. 25 minutes added.');
       setError('');
-    } catch(e){setError((e as Error).message);throw e;}
+    } catch(e){if(alive.current)setError((e as Error).message);throw e;}
     finally {locked.current=false;if(alive.current)setBusy(false);}
     void refresh();
   }
@@ -109,7 +128,14 @@ function Owned({children}:{children:ReactNode}) {
   useEffect(()=>{if(ready&&!busy&&!recovery&&session?.status==='running'&&elapsed(session,now)>=DURATION)void transition('complete').catch(()=>{});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[now,ready,busy,recovery,session?.id,session?.status]);
-  useEffect(()=>{void (async()=>{try{await cancelReminder(owner);if(saved.data.reminder&&session?.status==='running'&&!recovery)await scheduleReminder(owner,session.expiry!);}catch{if(alive.current)setError('Completion reminder could not be scheduled. Your timer still works.');}})();},[owner,saved.data.reminder,session?.status,session?.expiry,recovery]);
+  useEffect(()=>{
+    let current=true;
+    const expiry=saved.data.reminder&&session?.status==='running'&&!recovery?session.expiry:null;
+    void reconcileReminder(owner,expiry,()=>current&&alive.current).catch(()=>{
+      if(current&&alive.current)setError('Completion reminder could not be scheduled. Your timer still works.');
+    });
+    return()=>{current=false;};
+  },[owner,saved.data.reminder,session?.status,session?.expiry,recovery]);
   async function start(courseId:string|null,courseName:string) {
     if(recovery)return;const at=currentTime(), id=randomUUID(), next=nextOrdinal(ref.current.data);
     await commit({id:randomUUID(),owner,sessionId:id,revision:0,kind:'start',at,session:{id,owner,courseId,courseName,setId:next.setId||randomUUID(),ordinal:next.ordinal,duration:DURATION,status:'running',active:0,resumed:at,expiry:at+DURATION*1000,finished:null,timezone:profile?.timezone||'UTC',revision:0,created:at,updated:at}});

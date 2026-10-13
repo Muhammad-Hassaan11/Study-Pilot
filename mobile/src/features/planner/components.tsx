@@ -15,8 +15,8 @@ import { Icon } from "@/components/icon";
 import { useCourses } from "../courses/provider";
 import { useStudyTheme } from "@/theme/provider";
 import { usePlanner } from "./provider";
-import { type Deadline, type PlannerChange } from "./model";
-import { dueLabel, exactDue } from "./time";
+import { deadlineLabel, deadlineOverdue, type Deadline, type PlannerChange } from "./model";
+
 export function PlannerGate({ children }: { children: ReactNode }) {
   const p = usePlanner(),
     c = useCourses();
@@ -164,7 +164,7 @@ export function DeadlineRow({
     [busy, setBusy] = useState(false);
   const attempt = useRef<PlannerChange | null>(null);
   const saving = useRef(false);
-  const overdue = !item.done && item.due < now;
+  const overdue = deadlineOverdue(item, now);
   async function toggle() {
     if (saving.current) return;
     saving.current = true;
@@ -228,7 +228,7 @@ export function DeadlineRow({
             )}
           </Touch>
           <Touch
-            label={"Edit " + item.title + ", " + exactDue(item.due, zone)}
+            label={"Edit " + item.title + ", " + deadlineLabel(item, now, zone)}
             onPress={() =>
               router.push({
                 pathname: "/deadline-editor",
@@ -242,7 +242,7 @@ export function DeadlineRow({
             </Txt>
             <Txt variant="muted">
               {academics.courses.find((c) => c.id === item.courseId)?.name ||
-                "Course unavailable"}
+                (item.courseId ? "Course unavailable" : "Personal")}
             </Txt>
             <Txt
               style={{
@@ -250,10 +250,10 @@ export function DeadlineRow({
                 color: overdue ? colors.danger : colors.secondary,
               }}
             >
-              {dueLabel(item.due, now, zone)}
+              {deadlineLabel(item, now, zone)}
             </Txt>
             <Txt variant="small">
-              {item.subtype || item.type}
+              {item.subtype || item.type}{item.type==='Exam'?(item.end?' ? Ends '+item.end:' ? Duration not set'):''}{item.location?' ? '+item.location:''}
               {item.done ? " · Done" : ""}
             </Txt>
           </Touch>

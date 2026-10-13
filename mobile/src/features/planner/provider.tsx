@@ -22,6 +22,7 @@ import {
   readDeviceAcademics,
 } from "../courses/device-store";
 import { plannerKey, applyPlannerChange } from "./model";
+import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
 
 type State = {
   data: PlannerData;
@@ -79,6 +80,12 @@ function OwnedPlanner({
     if (!owner || busy.current) return;
     const ticket = ++sequence.current;
     try {
+      if (!device) {
+        try {
+          const cached = await readCachedDomain(owner, 'planner');
+          if (cached && ticket === sequence.current) publish(parsePlanner(cached, owner));
+        } catch { /* An unreadable cache must not block a fresh cloud read. */ }
+      }
       let data: PlannerData;
       if (device) {
         await readDeviceAcademics(owner);
@@ -102,7 +109,12 @@ function OwnedPlanner({
           owner,
         );
       }
-      if (ticket === sequence.current) publish(data);
+      if (ticket === sequence.current) {
+        publish(data);
+        if (!device) void cacheDomainSnapshot(owner, 'planner', JSON.stringify(data), data.revision).catch(()=>{
+          if(alive.current && ticket===sequence.current)setState(old=>({...old,error:'Planner loaded, but the offline copy could not be saved.'}));
+        });
+      }
     } catch (error) {
       if (alive.current && ticket === sequence.current)
         setState((old) => ({
@@ -168,7 +180,7 @@ function OwnedPlanner({
         });
       else {
         if (!supabase) throw new Error("Account storage is unavailable.");
-        const result = await supabase.rpc("mutate_mobile_planner", { change });
+        const result = await supabase.rpc("mutate_mobile_planner_v2", { change });
         if (result.error)
           throw new Error(
             result.error.code === "40001"
@@ -180,6 +192,9 @@ function OwnedPlanner({
       if (!alive.current)
         throw new Error("Your account changed. Reopen your planner.");
       publish(data);
+      if (!device) void cacheDomainSnapshot(owner, 'planner', JSON.stringify(data), data.revision).catch(()=>{
+        if(alive.current)setState(old=>({...old,error:'Planner saved online, but the offline copy could not be updated.'}));
+      });
       return data;
     } finally {
       busy.current = false;

@@ -12,8 +12,8 @@ export async function GET(request:NextRequest){
   if(!verified.ok)throw new Error('Verification failed');const user=await verified.json();if(!user.identities?.some((i:{provider:string})=>i.provider==='google'))throw new Error('Google required');
   const legacy=request.cookies.get('studypilot_session')?.value||'';
   const result=getStore().createGoogle(user.id,'UTC',legacy);
-  const response=NextResponse.redirect(new URL('/overview',request.url));const options={httpOnly:true,secure:request.nextUrl.protocol==='https:',sameSite:'lax' as const,path:'/',maxAge:Math.min(3600,session.expires_in||3600)};
-  response.cookies.set('studypilot_session',result.token,options);response.cookies.set('studypilot_google_access',session.access_token,options);
+  const response=NextResponse.redirect(new URL(result.importProof?'/migration':'/overview',request.url));const options={httpOnly:true,secure:request.nextUrl.protocol==='https:',sameSite:'lax' as const,path:'/',maxAge:Math.min(3600,session.expires_in||3600)};
+  response.cookies.set('studypilot_session',result.token,options);response.cookies.set('studypilot_google_access',session.access_token,options);if(result.importProof)response.cookies.set('studypilot_import_proof',result.importProof,options);else response.cookies.delete('studypilot_import_proof');
   response.cookies.delete('studypilot_pkce');response.cookies.delete('studypilot_oauth_state');return response;
  }catch{return NextResponse.redirect(new URL('/?auth_error=google_sign_in_failed',request.url));}
 }

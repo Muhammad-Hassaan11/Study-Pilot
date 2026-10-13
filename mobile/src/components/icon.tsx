@@ -2,8 +2,11 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useStudyTheme } from '@/theme/provider';
 const decorative = Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false };
-export type IconName = 'cap'|'home'|'calendar'|'document'|'book'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'globe'|'logout'|'close';
+export type IconName = 'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'book'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'globe'|'logout'|'close';
 const paths: Record<IconName, string> = {
+  sparkle: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z',
+  mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0V5zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8',
+  play: 'M6 3l15 9-15 9V3z', pause: 'M7 4v16M17 4v16', send: 'M3 3l19 9-19 9 4-9-4-9zm4 9h15',
   cap: 'M2 8l10-5 10 5-10 5L2 8zm4 2v7c4 3 8 3 12 0v-7M22 8v7',
   home: 'M3 10l9-8 9 8v11h-6v-7H9v7H3V10z',
   calendar: 'M4 5h16v16H4V5zm0 5h16M8 2v6M16 2v6',

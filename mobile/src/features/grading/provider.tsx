@@ -22,6 +22,7 @@ import {
   readDeviceAcademics,
 } from "../courses/device-store";
 import { gradingKey, applyGradingChange } from "./model";
+import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
 
 type State = {
   data: GradingData;
@@ -79,6 +80,12 @@ function OwnedGrading({
     if (!owner || busy.current) return;
     const ticket = ++sequence.current;
     try {
+      if (!device) {
+        try {
+          const cached = await readCachedDomain(owner, 'grading');
+          if (cached && ticket === sequence.current) publish(parseGrading(cached, owner));
+        } catch { /* An unreadable cache must not block a fresh cloud read. */ }
+      }
       let data: GradingData;
       if (device) {
         await readDeviceAcademics(owner);
@@ -102,7 +109,12 @@ function OwnedGrading({
           owner,
         );
       }
-      if (ticket === sequence.current) publish(data);
+      if (ticket === sequence.current) {
+        publish(data);
+        if (!device) void cacheDomainSnapshot(owner, 'grading', JSON.stringify(data), data.revision).catch(()=>{
+          if(alive.current && ticket===sequence.current)setState(old=>({...old,error:'Grading loaded, but the offline copy could not be saved.'}));
+        });
+      }
     } catch (error) {
       if (alive.current && ticket === sequence.current)
         setState((old) => ({
@@ -179,6 +191,9 @@ function OwnedGrading({
       if (!alive.current)
         throw new Error("Your account changed. Reopen your grading.");
       publish(data);
+      if (!device) void cacheDomainSnapshot(owner, 'grading', JSON.stringify(data), data.revision).catch(()=>{
+        if(alive.current)setState(old=>({...old,error:'Grading saved online, but the offline copy could not be updated.'}));
+      });
       return data;
     } finally {
       busy.current = false;

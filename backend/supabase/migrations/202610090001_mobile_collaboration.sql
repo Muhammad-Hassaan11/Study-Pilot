@@ -99,8 +99,10 @@ begin
      order by m.at desc,m.id desc limit 50) v;
    return result;
  elsif action='resources' then
-   select coalesce(jsonb_agg(to_jsonb(r) order by r.at desc,r.id),'[]') into result
-   from public.mobile_room_resources r where r.room_id=rid and r.deleted_at is null and not r.hidden;
+   select coalesce(jsonb_agg(to_jsonb(v) order by v.at desc,v.id desc),'[]') into result
+   from (select r.* from public.mobile_room_resources r where r.room_id=rid and r.deleted_at is null and not r.hidden
+     and (args->>'beforeAt' is null or (r.at,r.id)<((args->>'beforeAt')::timestamptz,(args->>'beforeId')::uuid))
+     order by r.at desc,r.id desc limit 50) v;
    return result;
  elsif action='reminders' then
    select coalesce(jsonb_agg(to_jsonb(r) order by r.due,r.id),'[]') into result from public.mobile_room_reminders r where r.room_id=rid;

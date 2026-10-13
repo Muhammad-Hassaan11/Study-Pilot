@@ -1,4 +1,4 @@
-import type { Deadline } from '../planner/model.ts';
+import { dueKind, reminderInstants, type Deadline } from '../planner/model.ts';
 export const supportedOffsets = [15, 60, 180, 1440, 2880, 10080];
 export const notificationKey = (owner: string) => `studypilot.notifications.v1.${owner}`;
 export type NotificationPreferences = {
@@ -40,8 +40,10 @@ export type NotificationRecord = {
     read: boolean;
 };
 export function deadlineAlerts(deadlines: Deadline[], now: number, enabledAt: number, read: string[]): NotificationRecord[] {
-    return deadlines.filter(d => !d.done).flatMap(d => d.reminders.filter(offset => supportedOffsets.includes(offset) && d.due - offset * 60000 >= enabledAt && d.due - offset * 60000 <= now && d.due > now - 86400000).map(offset => {
+    const legacy = deadlines.filter(d => !d.done).flatMap(d => d.reminders.filter(offset =>  d.due - offset * 60000 >= enabledAt && d.due - offset * 60000 <= now && d.due > now - 86400000).map(offset => {
         const id = `deadline:${d.id}:${d.reminderRevision}:${offset}`;
         return { id, title: d.title, due: d.due, timezone: d.timezone, target: d.id, revision: d.reminderRevision, read: read.includes(id) };
     }));
+    const rules=deadlines.filter(d=>!d.done).flatMap(d=>reminderInstants(d.reminderRules,dueKind(d)==='datetime'?d.due:undefined).filter(r=>r.at>=enabledAt&&r.at<=now&&r.at>now-86400000).map(r=>{const id=`deadline:${d.id}:${d.reminderRevision}:rule-${r.id}`;return {id,title:d.title,due:r.at,timezone:d.timezone,target:d.id,revision:d.reminderRevision,read:read.includes(id)};}));
+    return [...legacy,...rules];
 }

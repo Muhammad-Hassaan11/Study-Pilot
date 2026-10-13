@@ -197,6 +197,7 @@ export default function Overview() {
                     zone={zone}
                   />
                 ))}
+                <Button title={`View all ${info.overdue.length} overdue deadlines`} secondary onPress={()=>router.navigate({pathname:'/deadlines',params:{week:'',status:'Pending'}})}/>
               </View>
             )}
             <View style={{ gap: 10 }}>
@@ -242,6 +243,7 @@ export default function Overview() {
         <AttendanceOverview />
         <TogetherOverview />
         <GradingOverview />
+        <Button title="Plan with StudyPilot AI" secondary onPress={()=>router.push("/ai-planner")}/>
         <Card style={{ padding: 18, gap: 12 }}>
           <Txt variant="section">Build your semester</Txt>
           <Txt variant="muted">

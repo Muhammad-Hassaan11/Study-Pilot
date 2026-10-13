@@ -1,5 +1,11 @@
 # StudyPilot mobile specifications
 
+- **Offline mobile scope (2026-10-13): [SQLite storage and synchronization](012-offline-sqlite/README.md)** — Detailed six-phase specification, existing-code baseline, implementation checklist, and native acceptance matrix. Phase 1 database foundation and Phase 2 native cache/access work are in progress; full offline editing remains pending.
+
+- **Exams scope (2026-10-12): [Datesheet and preparation](011-exams/README.md)** — Detailed three-phase specification; datesheet implementation started.
+
+- **AI planning scope (2026-10-11): [AI planner — chat and voice](010-ai-planner/README.md)** — Detailed specifications for automatic classes, tasks, exams, and reminders from typed or spoken instructions, with no OCR. Five implementation phases and an acceptance matrix; specification only.
+
 - **New image and control scope (updated 2026-10-11): [Overview, Focus, and account controls](009-overview-focus/README.md)** — Three phases: Overview refresh; Focus sessions; removal controls, Google-only access, and optimization. Additive to the original eight-phase plan, with explicit policy overrides in Phase 3.
 
 Created 2026-10-07 from the seven user-supplied mobile reference images.

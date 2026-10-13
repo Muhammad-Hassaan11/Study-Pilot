@@ -1,0 +1,20 @@
+import { supabase } from '@/lib/supabase';
+export type SavedItem = { id:string;kind:string;title:string;detail:string;date:string };
+export type Message = { id?:string;role:'user'|'assistant';text:string;createdAt:string;source?:'typed'|'voice';mediaId?:string;duration?:number;kind?:string;items?:SavedItem[];operation?:string;undoUntil?:string;undone?:boolean };
+export type Conversation = {revision:number;messages:Message[];pending:unknown};
+export type Turn = {id:string;text:string;revision:number;source:'typed'|'voice';mediaId?:string;selectedPeriod:string};
+export async function aiRequest<T>(body:unknown):Promise<T> {
+ if(!supabase)throw new Error('Sign in to use StudyPilot AI.');
+ const {data,error}=await supabase.functions.invoke('mobile-ai-planner',{body:body as Record<string,unknown>});
+ if(error){let message='AI planner is unavailable. Check your connection and backend setup.';try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}throw new Error(message);}
+ return data as T;
+}
+export async function aiState<T>(action:string,args:unknown={}):Promise<T>{
+ if(!supabase)throw new Error('Sign in to use StudyPilot AI.');const {data,error}=await supabase.rpc('mobile_ai_client',{action,args});if(error)throw new Error(error.message);return data as T;
+}
+export async function mediaBytes(id:string){
+ if(!supabase)throw new Error('Sign in again.');const {data}=await supabase.auth.getSession();
+ if(!data.session)throw new Error('Sign in again.');
+ const response=await fetch(process.env.EXPO_PUBLIC_SUPABASE_URL+'/functions/v1/mobile-ai-planner',{method:'POST',headers:{Authorization:`Bearer ${data.session.access_token}`,apikey:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,'Content-Type':'application/json'},body:JSON.stringify({action:'media',id})});
+ if(!response.ok)throw new Error('Audio unavailable.');return {bytes:new Uint8Array(await response.arrayBuffer()),type:response.headers.get('content-type')??'audio/mp4'};
+}

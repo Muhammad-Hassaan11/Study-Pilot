@@ -12,6 +12,7 @@ export default function NotificationCenter() {
         await data.markRead(item);
         if (item.room)
             router.push({ pathname: '/room-reminders', params: { id: item.room, event: item.target } });
+        else if(item.target.includes(':')) { const split=item.target.lastIndexOf(':');router.push({pathname:'/class-editor',params:{id:item.target.slice(0,split),date:item.target.slice(split+1)}}); }
         else
             router.push({ pathname: '/deadline-editor', params: { id: item.target } });
     }

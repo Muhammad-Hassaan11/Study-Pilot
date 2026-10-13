@@ -4,6 +4,7 @@ import { useFoundation } from '../foundation/provider';
 import { supabase } from '@/lib/supabase';
 import { emptyAcademics, parseAcademics, type AcademicData, type Change } from './model';
 import { readDeviceAcademics, saveDeviceAcademics } from './device-store';
+import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
 
 type State = { data: AcademicData; loading: boolean; ready: boolean; error: string; selectedPeriod: string };
 type ContextValue = State & { showArchived: boolean; setShowArchived: (value: boolean) => void; refresh: () => Promise<void>; selectPeriod: (id: string) => void; save: (change: Change) => Promise<AcademicData> };
@@ -24,6 +25,12 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
     if (!owner || busy.current) return;
     const ticket = ++sequence.current;
     try {
+      if (!device) {
+        try {
+          const cached = await readCachedDomain(owner, 'academics');
+          if (cached && ticket === sequence.current) publish(parseAcademics(cached, owner));
+        } catch { /* An unreadable cache must not block a fresh cloud read. */ }
+      }
       let data: AcademicData;
       if (device) data = await readDeviceAcademics(owner);
       else {
@@ -32,7 +39,12 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
         if (result.error) throw new Error('Courses could not be loaded. Check your connection and that the mobile courses migration is installed.');
         data = parseAcademics(result.data ? JSON.stringify(result.data.document) : null, owner);
       }
-      if (ticket === sequence.current) publish(data);
+      if (ticket === sequence.current) {
+        publish(data);
+        if (!device) void cacheDomainSnapshot(owner, 'academics', JSON.stringify(data), data.revision).catch(()=>{
+          if(alive.current && ticket===sequence.current)setState(old=>({...old,error:'Courses loaded, but the offline copy could not be saved.'}));
+        });
+      }
     } catch (error) { if (alive.current && ticket === sequence.current) setState(old => ({ ...old, loading: false, error: error instanceof Error ? error.message : 'Courses could not be loaded.' })); }
   }, [owner, device, publish]);
   useEffect(() => {
@@ -59,6 +71,9 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
       }
       if (!alive.current) throw new Error('Your account changed. Reopen your courses.');
       publish(data);
+      if (!device) void cacheDomainSnapshot(owner, 'academics', JSON.stringify(data), data.revision).catch(()=>{
+        if(alive.current)setState(old=>({...old,error:'Courses saved online, but the offline copy could not be updated.'}));
+      });
       return data;
     } finally { busy.current = false; }
   }

@@ -24,6 +24,16 @@ begin
    execute format('grant execute on function public.%I(%s) to authenticated',f.proname,signature);
  end loop;
 end;$$;
+-- Archive and restore require the impact preview, including the restore
+-- conflict check. Older Google clients cannot bypass it through this RPC.
+create or replace function public.mutate_mobile_academics(change jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
+begin
+ perform public.mobile_require_google();
+ if change->>'kind'='archive' then raise exception 'Update the app to review an archive or restore preview' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text,0));
+ return public.restricted_mutate_mobile_academics(change);
+end;$$;
 do $$ declare t text;begin
  foreach t in array array['student_profiles','mobile_academics','mobile_planner','mobile_grading','mobile_study'] loop
   execute format('create policy google_identity_required on public.%I as restrictive for all to authenticated using (public.mobile_google_access()) with check (public.mobile_google_access())',t);

@@ -1,3 +1,4 @@
+import { ReminderRulesEditor } from '@/features/planner/reminder-editor';
 import { TimetableRemoval } from '@/features/controls/components';
 import { useCallback, useMemo, useRef, useState } from "react";
 import { TextInput, View } from "react-native";
@@ -64,6 +65,7 @@ function Editor() {
     const v = occurrence ?? series?.versions.at(-1);
     if (v)
       return {
+        recurrence: v.recurrence, until: v.until, instructor: v.instructor, reminderRules: v.reminderRules,
         courseId: v.courseId,
         periodId: v.periodId,
         days: v.days,
@@ -136,7 +138,8 @@ function Editor() {
                 date,
                 start: draft.start,
                 end: draft.end,
-                room: draft.room,
+                instructor: draft.instructor, reminderRules: draft.reminderRules,
+            room: draft.room,
                 fold: draft.fold,
                 cancelled: draft.cancelled,
               },
@@ -193,6 +196,7 @@ function Editor() {
             date,
             start: draft.start,
             end: draft.end,
+            instructor: draft.instructor, reminderRules: draft.reminderRules,
             room: draft.room,
             fold: draft.fold,
             cancelled: draft.cancelled,
@@ -230,7 +234,7 @@ function Editor() {
       </Screen>
     );
   const field = (
-    key: "room" | "start" | "end" | "timezone",
+    key: "room" | "start" | "end" | "timezone" | "until" | "instructor",
     label: string,
     hint?: string,
   ) => (
@@ -239,7 +243,7 @@ function Editor() {
         fields.current[key] = r;
       }}
       label={label}
-      value={draft[key]}
+      value={draft[key] ?? ""}
       onChangeText={(v) => update(key, v)}
       error={errors[key]}
       hint={hint}
@@ -283,7 +287,8 @@ function Editor() {
                     ? series.versions.at(-1)!
                     : occurrence!;
                 setDraft({
-                  courseId: v.courseId,
+                  recurrence: v.recurrence, until: v.until, instructor: v.instructor, reminderRules: v.reminderRules,
+        courseId: v.courseId,
                   periodId: v.periodId,
                   days: v.days,
                   start: v.start,
@@ -316,7 +321,12 @@ function Editor() {
             confirm("");
           }}
         />
+        <ReminderRulesEditor value={draft.reminderRules} onChange={rules=>update('reminderRules',rules)} timezone={draft.timezone} disabled={editor.saving} />
         {field("room", "Room (optional)", "Up to 160 characters")}
+        {field("instructor", "Instructor (optional)")}
+        {!single&&<Choices label="Recurrence" options={[{id:'once',name:'Once'},{id:'weekly',name:'Weekly'}]} value={draft.recurrence??'weekly'} onChange={v=>update('recurrence',v as 'once'|'weekly')}/>}
+        {!single&&draft.recurrence!=='once'&&field("until", "Repeat until (optional)", "YYYY-MM-DD; blank means the period end or no end date")}
+
         {!single && (
           <View style={{ gap: 10 }}>
             <Txt variant="label">Repeat on</Txt>

@@ -63,7 +63,7 @@ function Board({id,room}:{id:string;room:Room}){
       <Touch label={`Open task ${task.title}`} onPress={()=>router.push({pathname:'/room-task-editor',params:{room:id,id:task.id}})} style={{flex:1,gap:4}}><Txt variant="label">{task.title}</Txt><View style={{flexDirection:'row',gap:6,alignItems:'center'}}>{!!task.owner&&<Avatar name={room.members.find(m=>m.id===task.owner)?.name??''} size={26}/>}<Txt variant="small">{room.members.find(m=>m.id===task.owner)?.name||(task.owner?'Former member':'Unassigned')} · {dueLabel(task.due,now,task.timezone)}</Txt></View></Touch>
       <Touch label={`Edit or change status: ${task.title}`} onPress={()=>router.push({pathname:'/room-task-editor',params:{room:id,id:task.id}})}><Icon name="more"/></Touch>
     </View></Card>)}
-    <RoomControls room={room}/>
+    <Txt variant="section">Room settings</Txt><RoomControls room={room}/>
     <Button title="+ Add task" onPress={()=>router.push({pathname:'/room-task-editor',params:{room:id}})}/>
   </View><Dialog visible={menu} title="Room actions" onClose={()=>setMenu(false)} actions={<><Button title="View activity" onPress={()=>{setMenu(false);router.push({pathname:'/room-activity',params:{id}});}}/><Button title="Close" secondary onPress={()=>setMenu(false)}/></>}>Every member can edit shared tasks.</Dialog>
     <Dialog visible={!!confirm} title="Confirm due time" onClose={()=>setConfirm(null)} actions={<><Button title="Complete task anyway" busy={busy} onPress={()=>{if(confirm)void complete(confirm,true);}}/><Button title="Cancel" secondary disabled={busy} onPress={()=>setConfirm(null)}/></>}>{confirm?dueWarning(confirm.due,room.due,now):''}</Dialog>

@@ -1,0 +1,5 @@
+import type { ScheduledReminder } from './reminder-schedule';
+export const supported=false;
+export function onOpen(_open:(owner:string,target:string)=>void){return()=>{};}
+export async function reconcile(_owner:string,_desired:ScheduledReminder[],_current:()=>boolean){}
+export async function cancelOwner(_owner:string){}

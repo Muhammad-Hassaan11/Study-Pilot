@@ -9,7 +9,7 @@ export async function GET(request:NextRequest){
     const social=getStore().social,token=request.cookies.get('studypilot_session')?.value || '',q=request.nextUrl.searchParams;
     const page=Number(q.get('page') || 1);if(!Number.isInteger(page) || page<1) return reply({error:'Invalid page.'},400);
     if(q.has('invite'))return reply(social.invite(q.get('invite')!));
-    if(q.has('room'))return reply(social.room(token,q.get('room')!,q.get('before') || '',page));
+    if(q.has('room')){const libraryPage=Number(q.get('libraryPage')||1);if(!Number.isInteger(libraryPage)||libraryPage<1||libraryPage>1000)return reply({error:'Invalid Library page.'},400);return reply(social.room(token,q.get('room')!,q.get('before') || '',page,libraryPage));}
     if(q.has('question') || q.has('questions'))return reply({error:'Subject Q&A has been removed.'},410);
     return reply({...social.home(token),latestQuestion:null,communityPosting:false});
   }catch(error){return failure(error);}

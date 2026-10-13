@@ -24,6 +24,7 @@ create function public.mobile_control_fingerprint(student uuid,rid uuid default 
  (select document::text from public.mobile_academics where owner=student),
  (select document::text from public.mobile_planner where owner=student),
  (select document::text from public.mobile_grading where owner=student),
+ (select document::text from public.mobile_study where owner=student),
  case when rid is null then '' else concat((select row(r.*)::text from public.mobile_rooms r where id=rid),
  (select count(*)::text from public.mobile_room_members where room_id=rid),
  (select max(at)::text from public.mobile_room_activity where room_id=rid),
@@ -32,6 +33,51 @@ create function public.mobile_control_fingerprint(student uuid,rid uuid default 
  (select max(edited_at)::text from public.mobile_room_reminders where room_id=rid)) end));
 $$;
 revoke all on function public.mobile_control_fingerprint(uuid,uuid) from public,anon,authenticated;
+
+-- Check the next eight weeks before reactivating retained schedules. A conflict
+-- blocks restore until the student changes one of the schedules explicitly.
+create function public.mobile_restore_conflicts(student uuid,course text) returns jsonb
+language sql stable security definer set search_path='' as $$
+ with source as (select document from public.mobile_planner where owner=student),
+ dates as (select generate_series(current_date,current_date+56,interval '1 day')::date study_date),
+ candidates as (
+  select d.study_date,s.value->>'id' id,v.value->>'courseId' course_id,
+   (s.value->>'removedFrom')::numeric removed_from,
+   coalesce(e.value->>'start',v.value->>'start') start_time,
+   coalesce(e.value->>'end',v.value->>'end') end_time,
+   v.value->>'timezone' zone,coalesce(e.value->>'fold',v.value->>'fold') fold
+  from source p cross join dates d cross join lateral jsonb_array_elements(coalesce(p.document->'series','[]')) s(value)
+  cross join lateral (select item value from jsonb_array_elements(s.value->'versions') item where item->>'from'<=d.study_date::text order by item->>'from' desc limit 1) v
+  left join lateral (select item value from jsonb_array_elements(coalesce(s.value->'exceptions','[]')) item where item->>'date'=d.study_date::text limit 1) e on true
+  where not coalesce((v.value->>'cancelled')::boolean,false)
+   and not coalesce((e.value->>'cancelled')::boolean,false)
+   and v.value->'days' @> jsonb_build_array(extract(dow from d.study_date)::integer)
+   and (coalesce(v.value->>'periodStart','')='' or d.study_date::text>=v.value->>'periodStart')
+   and (coalesce(v.value->>'periodEnd','')='' or d.study_date::text<=v.value->>'periodEnd')
+ ),
+ relevant as (
+  select c.* from candidates c
+  where case
+   when c.removed_from is null then true
+   when c.removed_from>=(extract(epoch from c.study_date::timestamp)+38*3600)*1000 then true
+   when c.removed_from<=(extract(epoch from c.study_date::timestamp)-14*3600)*1000 then false
+   else c.removed_from>public.mobile_wall_instant(c.study_date::text,c.start_time,c.zone,c.fold)
+  end
+   and (c.course_id=course or exists(select 1 from public.mobile_academics a cross join lateral jsonb_array_elements(a.document->'courses') item where a.owner=student and item->>'id'=c.course_id and coalesce((item->>'archived')::boolean,false)=false))
+ ),
+ conflicts as (
+  select jsonb_build_object('date',a.study_date,'series',a.id,'otherSeries',b.id) detail
+  from relevant a join relevant b on b.study_date=a.study_date and b.id<>a.id and b.course_id<>course
+  where a.course_id=course
+   and (a.study_date>current_date or a.start_time>((now() at time zone a.zone)::time)::text)
+   and case when a.zone=b.zone then a.start_time<b.end_time and b.start_time<a.end_time
+    else public.mobile_wall_instant(a.study_date::text,a.start_time,a.zone,a.fold)<public.mobile_wall_instant(b.study_date::text,b.end_time,b.zone,b.fold)
+     and public.mobile_wall_instant(b.study_date::text,b.start_time,b.zone,b.fold)<public.mobile_wall_instant(a.study_date::text,a.end_time,a.zone,a.fold) end
+  order by a.study_date,a.id,b.id limit 50
+ )
+ select coalesce(jsonb_agg(detail),'[]'::jsonb) from conflicts;
+$$;
+revoke all on function public.mobile_restore_conflicts(uuid,text) from public,anon,authenticated;
 
 create function public.mobile_controls_preview(kind text,target text,args jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path='' as $$
@@ -70,6 +116,7 @@ begin
      if c is null or kind not in ('course-delete','course-archive','course-restore') then raise exception 'Course unavailable' using errcode='42501';end if;
    end if;
    impact:=jsonb_build_object('name',c->>'name','code',c->>'code','period',(select item->>'name' from jsonb_array_elements(a->'periods') item where item->>'id'=c->>'periodId'),'series',(select count(*) from jsonb_array_elements(p->'series') item where item->'versions'->0->>'courseId'=c->>'id'),'exceptions',(select count(*) from jsonb_array_elements(p->'series') item cross join lateral jsonb_array_elements(item->'exceptions') e where item->'versions'->0->>'courseId'=c->>'id'),'deadlines',(select count(*) from jsonb_array_elements(p->'deadlines') item where item->>'courseId'=c->>'id'),'assessments',coalesce(jsonb_array_length(g->'courses'->(c->>'id')->'assessments'),0),'attendance',(select count(*) from jsonb_each(coalesce(p->'attendance','{}')) entry where exists(select 1 from jsonb_array_elements(p->'series') item where item->'versions'->0->>'courseId'=c->>'id' and entry.key like (item->>'id')||':%')),'mark',mark,'effective',instant,'timezone',coalesce(v->>'timezone',(select study_timezone from public.student_profiles where id=student)),'activeFocus',exists(select 1 from public.mobile_study st cross join lateral jsonb_array_elements(st.document->'sessions') item where st.owner=student and item->>'courseId'=c->>'id' and item->>'status' in ('running','paused')));
+   if kind='course-restore' then impact:=impact||jsonb_build_object('conflicts',public.mobile_restore_conflicts(student,target));end if;
  end if;
  stamp:=public.mobile_control_fingerprint(student,rid);
  insert into public.mobile_control_previews(owner,kind,target,args,fingerprint,impact) values(student,kind,target,args,stamp,impact) returning token into ticket;
@@ -121,6 +168,7 @@ begin
    update public.mobile_rooms set owner_user_id=student,revision=revision+1 where id=rid;
    delete from public.mobile_room_transfers where room_id=rid;
  elsif preview.kind in ('course-archive','course-restore') then
+   if preview.kind='course-restore' and jsonb_array_length(public.mobile_restore_conflicts(student,target))>0 then raise exception 'Resolve overlapping classes before restoring this course' using errcode='22023';end if;
    select coalesce(jsonb_agg(case when item->>'id'=target then item||jsonb_build_object('archived',preview.kind='course-archive') else item end),'[]') into list from jsonb_array_elements(a->'courses') item;
    a:=a||jsonb_build_object('courses',list,'revision',(a->>'revision')::integer+1);
  elsif preview.kind='course-delete' then

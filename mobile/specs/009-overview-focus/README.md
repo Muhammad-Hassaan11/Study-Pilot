@@ -1,6 +1,6 @@
 # Overview, Focus, and account controls: phased specification
 
-Created: 2026-10-10. Status: proposed requirements, not implemented or verified.
+Created: 2026-10-10. Status: implemented in this workspace; release acceptance remains open. See [verification](verification.md).
 
 This plan originally defined two phases for the attached images: **R1**, the full-height StudyPilot Overview, and **R2**, the Focus session inside a phone mockup. Phase 3 was added on 2026-10-11 at the user's request. It adds removal controls, Google-only access, and optimization. It does not renumber the existing eight mobile phases. Existing rules apply except where Phase 3 explicitly supersedes guest access and room-deletion ownership rules.
 

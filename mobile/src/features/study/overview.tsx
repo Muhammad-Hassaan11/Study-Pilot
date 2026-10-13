@@ -10,13 +10,13 @@ import { type Room, boardSummary } from '../rooms/model';
 import { type Reminder } from '../rooms/collaboration';
 import { useFoundation } from '../foundation/provider';
 import { usePlannerClock } from '../planner/clock';
-import { type Deadline } from '../planner/model';
+import { deadlineDate, deadlineLabel, type Deadline } from '../planner/model';
 import { useCourses } from '../courses/provider';
-import { dateLabel, dueLabel, localParts } from '../planner/time';
+import { dateLabel } from '../planner/time';
 
 export function UpcomingDeadline({item,now,zone}:{item:Deadline;now:number;zone:string}){
-  const courses=useCourses(),{colors}=useStudyTheme(),date=localParts(item.due,zone).date;
-  return <Touch label={`${item.title}, ${dueLabel(item.due,now,zone)}`} onPress={()=>router.push({pathname:'/deadline-editor',params:{id:item.id}})} style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:72}}><View style={{backgroundColor:colors.mint,borderRadius:12,padding:10,minWidth:54,alignItems:'center'}}><Txt variant="small">{dateLabel(date,{month:'short'}).toLocaleUpperCase()}</Txt><Txt variant="section">{Number(date.slice(-2))}</Txt></View><View style={{flex:1,gap:3}}><Txt variant="label">{item.title}</Txt><Txt variant="small">{courses.data.courses.find(c=>c.id===item.courseId)?.name||'Course unavailable'}</Txt><Txt variant="small">{dueLabel(item.due,now,zone)}</Txt></View><Icon name="chevron" size={18}/></Touch>;
+  const courses=useCourses(),{colors}=useStudyTheme(),date=deadlineDate(item,zone);
+  return <Touch label={`${item.title}, ${deadlineLabel(item,now,zone)}`} onPress={()=>router.push({pathname:'/deadline-editor',params:{id:item.id}})} style={{flexDirection:'row',alignItems:'center',gap:14,minHeight:72}}><View style={{backgroundColor:colors.mint,borderRadius:12,padding:10,minWidth:54,alignItems:'center'}}><Txt variant="small">{dateLabel(date,{month:'short'}).toLocaleUpperCase()}</Txt><Txt variant="section">{Number(date.slice(-2))}</Txt></View><View style={{flex:1,gap:3}}><Txt variant="label">{item.title}</Txt><Txt variant="small">{courses.data.courses.find(c=>c.id===item.courseId)?.name||(item.courseId?'Course unavailable':'Personal')}</Txt><Txt variant="small">{deadlineLabel(item,now,zone)}</Txt></View><Icon name="chevron" size={18}/></Touch>;
 }
 type OverviewRoom=Room & {lastActivity:number;nextEvent:Reminder|null};
 export function TogetherOverview(){

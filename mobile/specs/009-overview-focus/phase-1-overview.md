@@ -1,6 +1,6 @@
 # Phase 1 — Overview refresh and study foundation
 
-Status: proposed. Requirement prefix: OF1. Depends on the existing mobile identity, planner, attendance, rooms, and theme foundations. Read the [shared contract](README.md) first.
+Status: implemented in this workspace; visual and native acceptance remain open. Requirement prefix: OF1. Depends on the existing mobile identity, planner, attendance, rooms, and theme foundations. Read the [shared contract](README.md) first.
 
 ## Outcome
 

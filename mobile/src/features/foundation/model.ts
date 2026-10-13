@@ -47,8 +47,10 @@ export class IdentityEpoch {
   isCurrent(ticket: number) { return ticket === this.epoch; }
 }
 export const destinations = [
+  { id: 'ai-planner', title: 'StudyPilot AI', icon: 'sparkle', href: '/ai-planner', available: true },
   { id: 'overview', title: 'Overview', icon: 'home', href: '/overview', available: true },
   { id: 'timetable', title: 'Timetable', icon: 'calendar', href: '/timetable', available: true },
+  { id: 'exams', title: 'Exams', icon: 'document', href: '/exams', available: true },
   { id: 'deadlines', title: 'Deadlines', icon: 'document', href: '/deadlines', available: true },
   { id: 'focus', title: 'Focus', icon: 'clock', href: '/focus', available: true },
   { id: 'courses', title: 'My courses', icon: 'book', href: '/courses', available: true },

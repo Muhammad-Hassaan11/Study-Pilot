@@ -1,6 +1,6 @@
 # Phase 2 — Focus sessions, goals, and streak integration
 
-Status: proposed. Requirement prefix: OF2. Depends on [Phase 1](phase-1-overview.md). Read the [shared study rules](README.md) first.
+Status: implemented in this workspace; native lifecycle acceptance remains open. Requirement prefix: OF2. Depends on [Phase 1](phase-1-overview.md). Read the [shared study rules](README.md) first.
 
 ## Outcome and navigation
 

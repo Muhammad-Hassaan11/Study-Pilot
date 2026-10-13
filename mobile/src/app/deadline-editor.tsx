@@ -1,3 +1,4 @@
+import { ReminderRulesEditor } from '@/features/planner/reminder-editor';
 import { useCallback, useRef, useState } from "react";
 import { useNotifications } from '@/features/rooms/notifications';
 import { TextInput, View } from "react-native";
@@ -23,6 +24,7 @@ import {
 import { usePlannerEditor } from "@/features/planner/editor-state";
 import {
   deadlineTypes,
+  dueKind,
   validateDeadline,
   type DeadlineDraft,
 } from "@/features/planner/model";
@@ -44,7 +46,7 @@ export default function DeadlineEditor() {
 function Editor() {
   const notifications=useNotifications();
   const now = usePlannerClock();
-  const params = useLocalSearchParams<{ id?: string; course?: string }>(),
+  const params = useLocalSearchParams<{ id?: string; course?: string; type?: string }>(),
     { data } = usePlanner(),
     { data: academics } = useCourses(),
     { profile } = useFoundation(),
@@ -60,7 +62,7 @@ function Editor() {
             params.course ||
             academics.courses.find((c) => !c.archived)?.id ||
             "",
-          type: "Assignment",
+          type: params.type === "Exam" ? "Exam" : "Assignment",
           subtype: "",
           date: localParts(Date.now(), profile?.timezone || "UTC").date,
           time: "23:59",
@@ -122,18 +124,8 @@ function Editor() {
         <Notice>This deadline is unavailable in your current workspace.</Notice>
       </Screen>
     );
-  if (!academics.courses.length)
-    return (
-      <Screen>
-        <PageHeader title="Add deadline" back={back} />
-        <Notice>
-          Add an academic period and course before planning a deadline.
-        </Notice>
-        <Button title="My courses" onPress={() => router.push("/courses")} />
-      </Screen>
-    );
   const field = (
-    key: "title" | "date" | "time" | "timezone" | "notes",
+    key: "title" | "date" | "time" | "timezone" | "notes" | "location" | "end",
     label: string,
     hint?: string,
   ) => (
@@ -142,7 +134,7 @@ function Editor() {
         fields.current[key] = r;
       }}
       label={label}
-      value={draft[key]}
+      value={draft[key] ?? ""}
       onChangeText={(v) => update(key, v)}
       error={errors[key]}
       hint={hint}
@@ -172,10 +164,10 @@ function Editor() {
         {field("title", "Title", "Required · up to 160 characters")}
         <Choices
           label="Course"
-          options={academics.courses.map((c) => ({
+          options={[{id:"",name:"Personal (no course)"},...academics.courses.map((c) => ({
             id: c.id,
             name: c.name + (c.archived ? " · Archived" : ""),
-          }))}
+          }))]}
           value={draft.courseId}
           onChange={(v) => update("courseId", v)}
           disabled={editor.saving}
@@ -198,6 +190,10 @@ function Editor() {
             <Txt>{draft.subtype ? "✓ " : ""}Lab report</Txt>
           </Touch>
         )}
+        <Choices label="Due date type" options={[{id:"none",name:"No due date"},{id:"date",name:"Date only"},{id:"datetime",name:"Date and time"}]} value={dueKind(draft)} onChange={v=>setDraft(d=>({...d,dueKind:v as DeadlineDraft["dueKind"],date:v==="none"?"":d.date,time:v==="datetime"?d.time:"",reminders:v==="datetime"?d.reminders:[],reminderRules:v==="datetime"?d.reminderRules:d.reminderRules?.filter(r=>r.kind==="absolute")}))}/>
+        <ReminderRulesEditor value={draft.reminderRules} onChange={rules=>update('reminderRules',rules)} timezone={draft.timezone} disabled={editor.saving} timed={dueKind(draft)==="datetime"}/>
+        {field("location", "Location (optional)")}
+        {field("end", "End time (optional)")}
         {field("date", "Date", "YYYY-MM-DD")}
         {field(
           "time",
@@ -283,7 +279,7 @@ function Editor() {
             })}
           </View>
           <Txt variant="small">
-            Saved offsets drive in-app reminders when enabled. Device alerts work only while the app is open and active; background delivery is not enabled.
+            Reminders are saved to your account. Device delivery needs notification permission; native scheduling covers the next 30 days. Web reminders require the app to be open.
           </Txt>
           {due !== undefined &&
             draft.reminders.some((offset) => due! - offset * 60000 <= now) && (

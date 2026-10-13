@@ -66,44 +66,34 @@ export function useCollaboration() { const value = useContext(Context); if (!val
 export function useRoomCollection<T>(room: string, action: string) {
     const { request } = useCollaboration(), { rooms } = useRooms(), allowed = rooms.some(r => r.id === room);
     const [items, setItems] = useState<T[]>([]), [error, setError] = useState(''), [loading, setLoading] = useState(true), [version, setVersion] = useState(0);
+    const [hasMore,setHasMore]=useState(false),[loadingMore,setLoadingMore]=useState(false);
+    const moreBusy=useRef(false);
     useEffect(() => {
         let alive = true, busy = false;
         async function load() {
-            if (busy || !alive)
-                return;
-            if (!allowed) {
-                setItems([]);
-                setLoading(false);
-                return;
-            }
+            if (busy || !alive) return;
+            if (!allowed) { setItems([]);setHasMore(false);setLoading(false);return; }
             busy = true;
             try {
                 const value = await request<T[]>(action, { room });
-                if (alive) {
-                    setItems(value);
-                    setError('');
-                }
-            }
-            catch (e) {
-                if (alive) {
-                    setItems([]);
-                    setError((e as Error).message);
-                }
-            }
-            finally {
-                busy = false;
-                if (alive)
-                    setLoading(false);
-            }
+                if (alive) { setItems(value);setHasMore(action==='resources'&&value.length===50);setError(''); }
+            } catch (e) {
+                if (alive) { setItems([]);setHasMore(false);setError((e as Error).message); }
+            } finally { busy = false; if (alive) setLoading(false); }
         }
         void load();
-        const timer = setInterval(() => { if (AppState.currentState === 'active' || AppState.currentState === null)
-            void load(); }, 30000);
-        const subscription = AppState.addEventListener('change', state => { if (state === 'active')
-            void load();
-        else
-            setItems([]); });
+        const timer = setInterval(() => { if (AppState.currentState === 'active' || AppState.currentState === null) void load(); }, 30000);
+        const subscription = AppState.addEventListener('change', state => { if (state === 'active') void load(); else {setItems([]);setHasMore(false);} });
         return () => { alive = false; clearInterval(timer); subscription.remove(); };
     }, [room, action, allowed, request, version]);
-    return { items: allowed ? items : [], error, loading, refresh: () => setVersion(v => v + 1) };
+    async function loadMore(){
+        if(action!=='resources'||!allowed||!hasMore||moreBusy.current||!items.length)return;
+        moreBusy.current=true;setLoadingMore(true);
+        const last=items[items.length-1] as {id:string;at:string};
+        try{const page=await request<T[]>(action,{room,beforeAt:last.at,beforeId:last.id});
+            setItems(current=>[...current,...page.filter(row=>!current.some(item=>(item as {id:string}).id===(row as {id:string}).id))]);
+            setHasMore(page.length===50);setError('');
+        }catch(e){setError((e as Error).message);}finally{moreBusy.current=false;setLoadingMore(false);}
+    }
+    return { items: allowed ? items : [], error, loading, hasMore, loadingMore, loadMore, refresh: () => setVersion(v => v + 1) };
 }

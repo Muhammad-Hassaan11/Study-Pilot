@@ -36,6 +36,8 @@ export function createSocialStore(db: DatabaseSync, identity: (token: string) =>
     CREATE TABLE IF NOT EXISTS room_activity (id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id), data TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS messages_room ON room_messages(room);
     CREATE INDEX IF NOT EXISTS activity_room ON room_activity(room);
+    CREATE INDEX IF NOT EXISTS messages_room_time ON room_messages(room, json_extract(data,'$.at') DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS activity_room_time ON room_activity(room, json_extract(data,'$.at') DESC, id DESC);
     CREATE TABLE IF NOT EXISTS questions (id TEXT PRIMARY KEY, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS answers (id TEXT PRIMARY KEY, question TEXT NOT NULL REFERENCES questions(id), data TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS answers_question ON answers(question);
@@ -50,6 +52,14 @@ export function createSocialStore(db: DatabaseSync, identity: (token: string) =>
   `);
   const hidden=(target:string)=>!!db.prepare("SELECT 1 FROM moderation_targets WHERE target=? AND state IN ('hidden','removed','urgent')").get(target);
   function visibleRoom(room:Room):Room {return {...room,library:room.library.filter(i=>!hidden(`library:${i.id}`) && (!i.source || !hidden(`message:${i.source}`))).map(i=>{if(!i.source)return i;const row=db.prepare('SELECT data FROM room_messages WHERE id=? AND room=?').get(i.source,room.id) as {data:string}|undefined;return {...i,quote:row?(JSON.parse(row.data) as Message).body:'Source message unavailable'};})};}
+  function pagedRoom(room:Room,page=1):Room {
+    const hiddenTargets=new Set((db.prepare("SELECT target FROM moderation_targets WHERE state IN ('hidden','removed','urgent')").all() as {target:string}[]).map(row=>row.target));
+    const ordered=room.library.filter(item=>!hiddenTargets.has(`library:${item.id}`)&&(!item.source||!hiddenTargets.has(`message:${item.source}`))).sort((a,b)=>b.at.localeCompare(a.at)||b.id.localeCompare(a.id));
+    const offset=(page-1)*50,selected=ordered.slice(offset,offset+50),sources=[...new Set(selected.map(item=>item.source).filter(Boolean))];
+    const quotes=new Map<string,string>();
+    if(sources.length){const rows=db.prepare(`SELECT id,data FROM room_messages WHERE room=? AND id IN (${sources.map(()=>'?').join(',')})`).all(room.id,...sources) as {id:string;data:string}[];for(const row of rows)quotes.set(row.id,(JSON.parse(row.data) as Message).body);}
+    return {...room,library:selected.map(item=>item.source?{...item,quote:quotes.get(item.source)||'Source message unavailable'}:item),moreLibrary:ordered.length>offset+50};
+  }
   function counted(q:Question):Question {const answers=(db.prepare('SELECT data FROM answers WHERE question=?').all(q.id) as {data:string}[]).map(r=>JSON.parse(r.data) as Answer);return {...q,answerCount:answers.filter(a=>!hidden(`answer:${a.id}`)).length};}
   function allRooms(): Room[] { return (db.prepare('SELECT data FROM rooms').all() as {data:string}[]).map(r => JSON.parse(r.data)); }
   function writeRoom(room: Room) { db.prepare('INSERT INTO rooms VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(room.id, JSON.stringify(room)); }
@@ -99,20 +109,20 @@ export function createSocialStore(db: DatabaseSync, identity: (token: string) =>
   function homeData(token: string, now: number): SocialHome {
     const me = identity(token);
     const latestQuestion = (db.prepare('SELECT data FROM questions').all() as {data:string}[]).map(r => counted(JSON.parse(r.data) as Question)).filter(q => q.author === me.id && !hidden(`question:${q.id}`)).sort((a,b) => -byTime(a,b))[0] || null;
-    return {me:me.id,rooms:allRooms().filter(r => r.members.some(m => m.id === me.id)).map(visibleRoom),alerts:authorizedAlerts(me,now),latestQuestion,browserEnabled:!!(db.prepare('SELECT enabled FROM notification_preferences WHERE student=?').get(me.id) as {enabled:number}|undefined)?.enabled,recoveryDays,reporting,communityPosting,operator:policy.operator || '',appealsEmail:policy.appealsEmail || '',warnings:db.prepare('SELECT note,at FROM account_warnings WHERE student=? ORDER BY at DESC').all(me.id) as {note:string;at:string}[]};
+    return {me:me.id,rooms:allRooms().filter(r => r.members.some(m => m.id === me.id)).map(r=>pagedRoom(r)),alerts:authorizedAlerts(me,now),latestQuestion,browserEnabled:!!(db.prepare('SELECT enabled FROM notification_preferences WHERE student=?').get(me.id) as {enabled:number}|undefined)?.enabled,recoveryDays,reporting,communityPosting,operator:policy.operator || '',appealsEmail:policy.appealsEmail || '',warnings:db.prepare('SELECT note,at FROM account_warnings WHERE student=? ORDER BY at DESC').all(me.id) as {note:string;at:string}[]};
   }
   function home(token:string,now=Date.now()):SocialHome {
     db.exec('BEGIN IMMEDIATE');
     try{const result=homeData(token,now);db.exec('COMMIT');return result;}catch(error){db.exec('ROLLBACK');throw error;}
   }
-  function readRoom(token: string, id: string, before = '', activityPage = 1): RoomView {
+  function readRoom(token: string, id: string, before = '', activityPage = 1, libraryPage=1): RoomView {
     const room = roomFor(id,identity(token).id);
-    const history = messages(room.id).filter(m => !before || `${m.at}|${m.id}` < before);
-    const events = (db.prepare('SELECT data FROM room_activity WHERE room=?').all(room.id) as {data:string}[]).map(r => JSON.parse(r.data) as Activity).sort((a,b) => -byTime(a,b));
-    const count = Math.min(1000,Math.max(1,activityPage))*50;
+    const history=(db.prepare("SELECT data FROM room_messages WHERE room=? AND (?='' OR (json_extract(data,'$.at')||'|'||id)<?) ORDER BY json_extract(data,'$.at') DESC,id DESC LIMIT 51").all(room.id,before,before) as {data:string}[]).map(r=>JSON.parse(r.data) as Message);
+    const page=Math.min(1000,Math.max(1,activityPage));
+    const events=(db.prepare("SELECT data FROM room_activity WHERE room=? ORDER BY json_extract(data,'$.at') DESC,id DESC LIMIT 51 OFFSET ?").all(room.id,(page-1)*50) as {data:string}[]).map(r=>JSON.parse(r.data) as Activity);
     const hiddenMessages=(db.prepare('SELECT id FROM room_messages WHERE room=?').all(room.id) as {id:string}[]).filter(m=>hidden(`message:${m.id}`)).map(m=>m.id);
     const removedTitles=room.library.filter(i=>hidden(`library:${i.id}`) || (i.source && hidden(`message:${i.source}`))).map(i=>i.title);
-    return {...visibleRoom(room),messages:history.slice(-50),moreMessages:history.length>50,activity:events.slice(0,count).map(e=>removedTitles.some(title=>e.target===title)?{...e,target:'Content unavailable after moderation'}:e),moreActivity:events.length>count,hiddenMessages};
+    return {...pagedRoom(room,libraryPage),messages:history.slice(0,50).filter(m=>!hidden(`message:${m.id}`)).reverse(),moreMessages:history.length>50,activity:events.slice(0,50).map(e=>removedTitles.some(title=>e.target===title)?{...e,target:'Content unavailable after moderation'}:e),moreActivity:events.length>50,hiddenMessages};
   }
   function mutate(token: string, requestId: string, kind: string, p: Payload, now = Date.now()) {
     if (!/^[a-zA-Z0-9-]{8,64}$/.test(requestId)) fail('Invalid request identifier.');

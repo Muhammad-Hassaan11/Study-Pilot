@@ -1,5 +1,6 @@
+import { plannerReminders } from '../planner/reminder-schedule';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFoundation } from '../foundation/provider';
 import { usePlanner } from '../planner/provider';
@@ -102,7 +103,12 @@ function Owned({ children, owner }: {
     }, [rooms.available, preferences.inApp, preferences.device, request]);
     const eligible = useMemo(() => {
         const roomAlerts = alerts.filter(a => rooms.rooms.some(r => r.id === a.room_id)).map(a => ({ id: `room:${a.id}:${a.revision}`, target: a.id, room: a.room_id, title: a.title, due: Date.parse(a.due), timezone: a.timezone, revision: a.revision, read: !!a.read_at || preferences.read.includes(`room:${a.id}:${a.revision}`) }));
-        const personal = (since: number) => planner.ready && courses.ready ? deadlineAlerts(activePlanner(planner.data, courses.data.courses).deadlines, now, since, preferences.read) : [];
+        const personal = (since: number) => {
+            if(!planner.ready||!courses.ready)return [];
+            const active=activePlanner(planner.data,courses.data.courses);
+            const classes=plannerReminders({...active,deadlines:[]},now-86400000,'UTC',2).filter(r=>r.at>=since&&r.at<=now).map(r=>({id:r.id,target:r.target,title:r.title,due:r.at,timezone:r.timezone,revision:planner.data.revision,read:preferences.read.includes(r.id)}));
+            return [...deadlineAlerts(active.deadlines,now,since,preferences.read),...classes];
+        };
         return {
             inApp: ready && preferences.inApp ? [...personal(preferences.enabledAt), ...roomAlerts].sort((a, b) => b.due - a.due) : [],
             device: ready && preferences.device ? [...personal(preferences.deviceEnabledAt), ...roomAlerts.filter(a => a.due >= preferences.deviceEnabledAt)] : [],
@@ -121,6 +127,7 @@ function Owned({ children, owner }: {
         void (async () => {
             try {
                 for (const item of pending) {
+                    if (Platform.OS !== 'web' && (item.id.startsWith('deadline:')||item.id.startsWith('planning:'))) continue;
                     if (!alive.current || !(AppState.currentState === 'active' || AppState.currentState === null))
                         break;
                     // Persist claim before OS dispatch: at most one attempt per logical alert on this device.

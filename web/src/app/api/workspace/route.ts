@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     if (body.kind === 'signout' || body.kind === 'delete') {
       if (body.kind === 'delete') { if (body.confirmation !== 'DELETE') return reply({ error: 'Type DELETE to confirm.' }, 400); getStore().delete(token); }
       else getStore().signout(token);
-      const response = reply({ ok: true }); response.cookies.delete(cookie); response.cookies.delete('studypilot_google_access'); return response;
+      const response = reply({ ok: true }); response.cookies.delete(cookie); response.cookies.delete('studypilot_google_access'); response.cookies.delete('studypilot_import_proof'); return response;
     }
     if (typeof body.requestId !== 'string' || !/^[a-zA-Z0-9-]{8,64}$/.test(body.requestId) || !Number.isInteger(body.revision) || !body.payload || typeof body.payload !== 'object') return reply({ error: 'Invalid save request.' }, 400);
     return reply(getStore().mutate(token, body.requestId, body.revision, { kind: body.kind, payload: body.payload }));
