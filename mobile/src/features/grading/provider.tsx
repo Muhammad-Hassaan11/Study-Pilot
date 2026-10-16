@@ -23,6 +23,8 @@ import {
 } from "../courses/device-store";
 import { gradingKey, applyGradingChange } from "./model";
 import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
+import { refreshOfflineDomain, saveOfflineChange } from '@/lib/offline/sync-runtime';
+import { onOfflineChange } from '@/lib/offline/sync-session';
 
 type State = {
   data: GradingData;
@@ -87,7 +89,8 @@ function OwnedGrading({
         } catch { /* An unreadable cache must not block a fresh cloud read. */ }
       }
       let data: GradingData;
-      if (device) {
+      if (!device && Platform.OS!=='web') data=parseGrading(JSON.stringify(await refreshOfflineDomain(owner,'grading')),owner);
+      else if (device) {
         await readDeviceAcademics(owner);
         data = parseGrading(
           await AsyncStorage.getItem(gradingKey(owner)),
@@ -111,7 +114,7 @@ function OwnedGrading({
       }
       if (ticket === sequence.current) {
         publish(data);
-        if (!device) void cacheDomainSnapshot(owner, 'grading', JSON.stringify(data), data.revision).catch(()=>{
+        if (!device && Platform.OS==='web') void cacheDomainSnapshot(owner, 'grading', JSON.stringify(data), data.revision).catch(()=>{
           if(alive.current && ticket===sequence.current)setState(old=>({...old,error:'Grading loaded, but the offline copy could not be saved.'}));
         });
       }
@@ -149,6 +152,11 @@ function OwnedGrading({
       }
     };
   }, [refresh]);
+  useEffect(()=>onOfflineChange((id,domain)=>{
+    if(id!==owner||(domain&&domain!=='grading')||busy.current)return;
+    const ticket=++sequence.current;
+    void readCachedDomain(owner,'grading').then(raw=>{if(raw&&alive.current&&ticket===sequence.current)publish(parseGrading(raw,owner));}).catch(()=>{});
+  }),[owner,publish]);
   async function save(change: GradingChange) {
     if (busy.current)
       throw new Error("Another change is saving. Please try again.");
@@ -162,7 +170,8 @@ function OwnedGrading({
     sequence.current++;
     try {
       let data: GradingData;
-      if (device)
+      if (!device && Platform.OS!=='web') data=parseGrading(JSON.stringify(await saveOfflineChange(owner,'grading',change)),owner);
+      else if (device)
         data = await deviceTransaction(async () => {
           const academics = await readDeviceAcademics(owner);
           const current = parseGrading(
@@ -191,7 +200,7 @@ function OwnedGrading({
       if (!alive.current)
         throw new Error("Your account changed. Reopen your grading.");
       publish(data);
-      if (!device) void cacheDomainSnapshot(owner, 'grading', JSON.stringify(data), data.revision).catch(()=>{
+      if (!device && Platform.OS==='web') void cacheDomainSnapshot(owner, 'grading', JSON.stringify(data), data.revision).catch(()=>{
         if(alive.current)setState(old=>({...old,error:'Grading saved online, but the offline copy could not be updated.'}));
       });
       return data;

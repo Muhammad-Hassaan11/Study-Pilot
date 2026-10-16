@@ -1,14 +1,21 @@
-import { openOfflineDatabase } from './database.native';
+import { openOfflineDatabase, writeOffline } from './database.native';
 import { WRITE_BASE_ONLY, WRITE_PROFILE, WRITE_SNAPSHOT } from './cache-sql';
+import { createSqlSyncStore } from './sync-store';
+import { profileDocument } from './personal-domain';
+import { assertOwnerCanClear, purgeOwner } from './cleanup';
 
-export type CachedDomain = 'academics' | 'planner' | 'grading';
+export type CachedDomain = 'academics' | 'planner' | 'grading' | 'profile' | 'study';
 
-export async function cacheVerifiedProfile(owner: string, profileJson: string): Promise<void> {
-  const db = await openOfflineDatabase();
-  await db.runAsync(
-    WRITE_PROFILE,
-    owner, profileJson, Date.now(),
-  );
+export async function cacheVerifiedProfile(owner: string, profileJson: string, active:()=>boolean=()=>true): Promise<void> {
+  await writeOffline(async tx=>{
+    if(!active())throw new Error('Account changed.');
+    await tx.runAsync(WRITE_PROFILE,owner,profileJson,Date.now());
+    const store=createSqlSyncStore({owner,read:tx,transaction:work=>work(tx),active,uuid:()=>{throw new Error('No operation expected.');}});
+    await store.merge('profile',profileDocument(JSON.parse(profileJson),owner));
+    const local=await tx.getFirstAsync<{projected_json:string}>("SELECT projected_json FROM domain_documents WHERE owner=? AND domain='profile'",owner);
+    if(local)await tx.runAsync('UPDATE workspaces SET profile_json=? WHERE owner=?',local.projected_json,owner);
+    if(!active())throw new Error('Account changed.');
+  });
 }
 
 export async function readCachedProfile(owner: string): Promise<string | null> {
@@ -20,8 +27,7 @@ export async function readCachedProfile(owner: string): Promise<string | null> {
 }
 
 export async function cacheDomainSnapshot(owner: string, domain: CachedDomain, json: string, revision: number): Promise<void> {
-  const db = await openOfflineDatabase();
-  await db.withExclusiveTransactionAsync(async tx => {
+  await writeOffline(async tx => {
     await tx.runAsync('INSERT OR IGNORE INTO workspaces (owner) VALUES (?)', owner);
     const pending = await tx.getFirstAsync<{ count: number }>(
       'SELECT COUNT(*) AS count FROM outbox WHERE owner = ? AND domain = ?', owner, domain,
@@ -49,7 +55,9 @@ export async function readCachedDomain(owner: string, domain: CachedDomain): Pro
   return row?.projected_json ?? null;
 }
 
-export async function clearCachedOwner(owner: string): Promise<void> {
-  const db = await openOfflineDatabase();
-  await db.runAsync('DELETE FROM workspaces WHERE owner = ?', owner);
+export async function checkOwnerCleanup(owner:string,discard:boolean):Promise<void>{
+  await writeOffline(tx=>assertOwnerCanClear(tx,owner,discard));
+}
+export async function clearCachedOwner(owner: string,discard=false): Promise<void> {
+  await writeOffline(tx=>purgeOwner(tx,owner,discard));
 }

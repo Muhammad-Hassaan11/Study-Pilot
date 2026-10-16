@@ -2,8 +2,10 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useStudyTheme } from '@/theme/provider';
 const decorative = Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false };
-export type IconName = 'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'book'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'globe'|'logout'|'close';
+export type IconName = 'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'globe'|'logout'|'close';
 const paths: Record<IconName, string> = {
+  'cloud-off': 'M3 3l18 18M5 8a6 6 0 0 0 0 12h12M9 4a7 7 0 0 1 11 7 4 4 0 0 1 1 7',
+  refresh: 'M20 7A9 9 0 0 0 4 6L2 9m0-6v6h6M4 17a9 9 0 0 0 16 1l2-3m0 6v-6h-6',
   sparkle: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z',
   mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0V5zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8',
   play: 'M6 3l15 9-15 9V3z', pause: 'M7 4v16M17 4v16', send: 'M3 3l19 9-19 9 4-9-4-9zm4 9h15',
@@ -12,6 +14,7 @@ const paths: Record<IconName, string> = {
   calendar: 'M4 5h16v16H4V5zm0 5h16M8 2v6M16 2v6',
   document: 'M6 2h8l5 5v15H6V2zm8 0v6h5M9 12h7M9 16h5',
   book: 'M12 5C8 2 4 3 2 4v16c3-2 7-2 10 0 3-2 7-2 10 0V4c-2-1-6-2-10 1v15',
+  briefcase: 'M9 6V4h6v2M3 7h18v13H3V7zm0 5c5 3 13 3 18 0M10 12h4v3h-4v-3z',
   chart: 'M5 20V12M12 20V4M19 20V8',
   people: 'M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8-7a3 3 0 0 1 0 6M2 22v-3a7 7 0 0 1 14 0v3H2zm16-8a6 6 0 0 1 4 5v3h-3',
   settings: 'M9 3l1-2h4l1 2 2 1 2-1 3 4-2 2v3l2 2-3 4-2-1-2 1-1 3h-4l-1-3-2-1-2 1-3-4 2-2V9L2 7l3-4 2 1 2-1zM16 11a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',

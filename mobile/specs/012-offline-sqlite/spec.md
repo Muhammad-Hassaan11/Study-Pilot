@@ -1,6 +1,6 @@
 # Detailed specification: offline personal workspace
 
-Date: 2026-10-13. Proposed behavior, not a claim of implementation.
+Updated: 2026-10-13. Required behavior; implementation evidence is tracked separately in the checklist.
 
 ## 1. Product contract
 
@@ -16,9 +16,20 @@ OFF-005: AI chat, voice transcription, AI generation/undo requiring the server, 
 
 OFF-006: A device only has downloaded data. A fresh installation cannot show an existing cloud workspace before its first successful download. Records created locally before a domain finishes downloading must be merged as pending operations, never overwritten by the initial response.
 
+### Confirmed delivery sequence
+
+The user confirmed this order on 2026-10-13:
+
+1. **Read cache first (Phase 2):** persist downloaded timetable, deadlines and exams in owner-scoped SQLite. Render these from the cache on offline launch. Exams continue to derive from the same planner records. Distinguish not-downloaded from empty data and verify reads before enabling queued writes.
+2. **Offline write queue next (Phases 3–4):** after the required domain data is downloaded, commit each supported local edit and its pending operation atomically. Keep the queue across app restarts; synchronize on connectivity recovery while active, foreground/resume and manual retry.
+3. **Device-generated UUIDs (Phases 3–4):** generate entity UUIDs locally when creating records and a separate operation UUID for each logical mutation. Persist both before reporting success. Retries reuse the exact operation UUID and payload; server receipts prevent duplicate application. A deliberately changed draft or resolved conflict is a new mutation with a new operation UUID, not a retry.
+4. **Local notifications (Phase 5):** schedule supported personal reminders with the device OS from committed local records, without waiting for cloud acknowledgement. Once scheduled, delivery must not depend on internet, server push, or a running JavaScript timer. Reconcile edits, completion, deletion and timezone changes using stable reminder identities; avoid duplicate alerts when sync acknowledges an unchanged local record. Delivery remains subject to notification permission and OS scheduling restrictions.
+
+Acceptance: download timetable/deadlines/exams, reopen in airplane mode, read cached values, save a supported edit, restart, reconnect and verify one accepted cloud mutation. Separately, schedule a future personal reminder, disconnect and background/close the app, then verify offline delivery on Android and iOS under supported OS conditions. Do not mark notification acceptance complete from a bundle export alone.
+
 ## 2. Verified source baseline
 
-These observations are source inspection, not native runtime acceptance:
+These historical observations describe the pre-implementation baseline, not current gaps or native runtime acceptance. See `phase-3-4-verification.md` and the checklist for subsequent changes:
 
 | Existing item | Evidence | Gap |
 | --- | --- | --- |
@@ -115,7 +126,7 @@ Exit: cold-start airplane-mode access works for a previously initialized account
 
 ### Local commit and transport
 
-1. Generate a stable operation UUID once; validate the change with existing domain rules.
+1. Generate new entity UUIDs and separate stable operation UUIDs on the device; validate the change with existing domain rules. Preserve the entity ID across later edits and the operation ID across retries of the same mutation.
 2. In one local transaction, update projected state and append the operation with its base revision and dependencies. Publish UI changes after commit.
 3. Run one sync worker per active owner. Trigger on foreground, verified connectivity changes, local commits, and manual retry. Treat connectivity signals as hints; requests may still fail.
 4. Retain operation IDs and payloads across timeout/crash retries. Use exponential backoff with jitter and a cap; respect server retry hints. Avoid continuous polling while offline.

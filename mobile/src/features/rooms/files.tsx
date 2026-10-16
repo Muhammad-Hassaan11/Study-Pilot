@@ -18,7 +18,14 @@ async function transfer(payload: Record<string, unknown>, signal: AbortSignal, o
     const response = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/mobile-room-file`, { method: 'POST', signal, headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     if (!response.ok) {
         const value = await response.json().catch(() => ({ error: 'File service unavailable.' }));
-        throw new Error(value.error ?? 'File service unavailable.');
+        if (response.status === 404)
+            throw new Error('Room file service is not deployed. Deploy mobile-room-file and try again.');
+        if (response.status === 413)
+            throw new Error('This file is too large. Choose a file smaller than 10 MB.');
+        const detail = typeof value.error === 'string' ? value.error : '';
+        if (/function|fetch|network|host/i.test(detail))
+            throw new Error('Room files could not connect. Check your connection and try again.');
+        throw new Error(detail || 'The file could not be uploaded. Please try again.');
     }
     return response;
 }
@@ -38,7 +45,7 @@ export function FileTransfer({ room, current, onSaved }: {
         setError('');
         try {
             if (!retry || !attempt.current) {
-                const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+                const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false, type: ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'] });
                 if (!active.current)
                     return;
                 if (picked.canceled) {

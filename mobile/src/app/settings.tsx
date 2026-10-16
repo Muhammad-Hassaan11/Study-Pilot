@@ -1,6 +1,4 @@
-import { useGrading } from '@/features/grading/provider';
 import { useNotifications } from '@/features/rooms/notifications';
-import { useCourses } from '@/features/courses/provider';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { router } from 'expo-router';
@@ -13,7 +11,6 @@ const themes:{value:Appearance;label:string;icon:IconName}[]=[{value:'light',lab
 export default function Settings(){
   const notifications=useNotifications();
   const {profile,account,setAppearance,visit}=useFoundation();const {colors}=useStudyTheme();
-  const {data: academic, ready: coursesReady, selectedPeriod}=useCourses();const grading=useGrading();const rule=grading.data.rules.find(r=>r.id===grading.data.defaultRule);
   const [error,setError]=useState('');const [saving,setSaving]=useState(false);
   useEffect(()=>visit('settings'),[visit]);
   async function theme(value:Appearance){setError('');setSaving(true);try{await setAppearance(value);}catch(e){setError(e instanceof Error?e.message:'Appearance could not be saved.');}finally{setSaving(false);}}
@@ -21,9 +18,7 @@ export default function Settings(){
     <Card><Touch label="Edit profile" onPress={()=>router.push('/profile')}><View style={{flexDirection:'row',gap:15,alignItems:'center',padding:14}}><Avatar name={profile?.name??''} size={50}/><View style={{flex:1,gap:2}}><Txt variant="label">{profile?.name||'Add your name'}</Txt><Txt variant="muted">{profile?.university||'University not added'}</Txt></View><Icon name="chevron" size={18}/></View></Touch></Card>
     <View style={styles.section}><Txt variant="section">Study preferences</Txt><Card>
       <Row icon="globe" title="Study timezone" detail={profile?.timezone.replaceAll('_',' ')} onPress={()=>router.push('/profile')}/>
-      <Row icon="cap" title="University grading system" detail={rule ? rule.name + ' - Version ' + rule.version : 'Not configured'} onPress={()=>router.push('/grading-rules')}/>
-      <Row icon="chart" title="Target semester GPA" detail={grading.data.goals[selectedPeriod]?.value || 'Not set'} onPress={()=>router.push({pathname:'/semester-goal',params:{period:selectedPeriod}})}/>
-      <Row icon="calendar" title="Default attendance" detail="Applies only to newly created courses" trailing={<Txt variant="small">{coursesReady ? academic.defaultAttendance ? academic.defaultAttendance + '%' : 'Not set' : 'Loading...'}</Txt>} onPress={()=>router.push('/attendance-requirement')} last/>
+      <Row icon="more" title="Customize navigation" detail="Choose your two shortcuts" onPress={()=>router.push('/customize-navigation' as never)} last/>
     </Card></View>
     <View style={styles.section}><Txt variant="section">Reminders</Txt><Card>
       <Row icon="bell" title="In-app reminders" detail={notifications.preferences.inApp?'On':'Off'} onPress={()=>router.push('/notification-settings')}/>
@@ -34,6 +29,7 @@ export default function Settings(){
     {!!error&&<View style={{marginTop:14}}><Notice error>{error}</Notice></View>}
     <Card style={{marginTop:17,padding:13,gap:12}}><Txt variant="label">Google account</Txt><Txt variant="muted">{account?.email}</Txt>
       <Touch label="Account and data" onPress={()=>router.push('/account')}><Txt style={{textAlign:'center',fontSize:14,color:colors.success}}>Account and data</Txt></Touch>
+      {Platform.OS!=='web'&&<Touch label="Sync status" onPress={()=>router.push('/sync-status')}><Txt style={{textAlign:'center',fontSize:14,color:colors.success}}>Sync status</Txt></Touch>}
     </Card>
     <Touch label="Delete account and personal data" onPress={()=>router.push('/account')} style={{marginTop:5}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><Icon name="trash" size={18} color={colors.danger}/><Txt style={{fontSize:13,color:colors.danger}}>Delete account and personal data</Txt></View></Touch>
   </Screen>;

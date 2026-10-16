@@ -1,5 +1,24 @@
-// Versioned native storage foundation. Feature providers do not use these tables yet.
-export const SCHEMA_VERSION = 1;
+// Owner-scoped native cache, projected documents and durable mutation queue.
+export const SCHEMA_VERSION = 2;
+
+export const CREATE_SCHEMA_V2 = `
+ALTER TABLE outbox ADD COLUMN base_document_json TEXT;
+CREATE TABLE sync_receipts (
+  owner TEXT NOT NULL, operation_id TEXT NOT NULL, accepted_at INTEGER NOT NULL,
+  PRIMARY KEY(owner,operation_id),
+  FOREIGN KEY(owner) REFERENCES workspaces(owner) ON DELETE CASCADE
+);
+ALTER TABLE sync_conflicts RENAME TO sync_conflicts_v1;
+CREATE TABLE sync_conflicts (
+  owner TEXT NOT NULL, conflict_id TEXT NOT NULL, operation_id TEXT NOT NULL,
+  domain TEXT NOT NULL, base_json TEXT, local_json TEXT NOT NULL, remote_json TEXT,
+  reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'unresolved' CHECK(state IN ('unresolved','resolved')),
+  PRIMARY KEY(owner,conflict_id),
+  FOREIGN KEY(owner) REFERENCES workspaces(owner) ON DELETE CASCADE
+);
+INSERT INTO sync_conflicts SELECT * FROM sync_conflicts_v1;
+DROP TABLE sync_conflicts_v1;
+`;
 
 export const CREATE_SCHEMA_V1 = `
 CREATE TABLE IF NOT EXISTS workspaces (

@@ -54,7 +54,7 @@ export const destinations = [
   { id: 'deadlines', title: 'Deadlines', icon: 'document', href: '/deadlines', available: true },
   { id: 'focus', title: 'Focus', icon: 'clock', href: '/focus', available: true },
   { id: 'courses', title: 'My courses', icon: 'book', href: '/courses', available: true },
-  { id: 'attendance', title: 'Academic progress', icon: 'chart', href: '/attendance', available: true },
   { id: 'rooms', title: 'Project rooms', icon: 'people', href: '/rooms', available: true },
+  { id: 'career', title: 'Career Toolkit · Career Tracker', icon: 'briefcase', href: '/career', available: true },
   { id: 'settings', title: 'Settings', icon: 'settings', href: '/settings', available: true },
 ] as const;

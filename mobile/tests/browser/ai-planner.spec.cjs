@@ -37,7 +37,7 @@ test('central AI tab saves a real atomic class batch and Undo reverses it',async
 });
 test('unconfigured AI remains reachable and More keeps Deadlines',async({page,backend})=>{
  expect(backend.owner).toBeTruthy();await page.route('**/functions/v1/mobile-ai-planner',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({enabled:false,voice:false,writes:false})}));
- await page.goto('/ai-planner');await expect(page.getByText(/AI planner is not available yet/)).toBeVisible();
+ await page.goto('/ai-planner');await expect(page.getByRole('heading',{name:'AI is taking a short break'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Send instruction'})).toBeDisabled();
  await page.getByRole('button',{name:'More',exact:true}).click();await page.getByRole('button',{name:'Deadlines',exact:true}).click();await expect(page.getByRole('heading',{name:'Deadlines',exact:true})).toBeVisible();
 });

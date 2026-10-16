@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
-import { CREATE_SCHEMA_V1, SCHEMA_VERSION } from './schema';
+import { CREATE_SCHEMA_V1, CREATE_SCHEMA_V2, SCHEMA_VERSION } from './schema';
+import type { SqlConnection } from './sql';
 
 export type OfflineDatabase = SQLite.SQLiteDatabase;
 export type DatabaseState =
@@ -10,6 +11,24 @@ export type DatabaseState =
 
 let opening: Promise<OfflineDatabase> | undefined;
 let state: DatabaseState = { status: 'initializing' };
+let writes: Promise<unknown> = Promise.resolve();
+
+// A dedicated connection keeps unrelated reads outside the transaction and
+// enables foreign keys BEFORE BEGIN (Expo's exclusive helper opens a new
+// connection whose per-connection foreign_keys pragma is otherwise unset).
+async function transaction<T>(work: (tx: SqlConnection) => Promise<T>): Promise<T> {
+  const db=await SQLite.openDatabaseAsync('studypilot.db',{useNewConnection:true});
+  try {
+    await db.execAsync('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
+    try { const result=await work(db); await db.execAsync('COMMIT'); return result; }
+    catch(error){await db.execAsync('ROLLBACK').catch(()=>{});throw error;}
+  } finally { await db.closeAsync(); }
+}
+export function writeOffline<T>(work: (tx: SqlConnection) => Promise<T>): Promise<T> {
+  const result=writes.then(async()=>{await openOfflineDatabase();return transaction(work);});
+  writes=result.catch(()=>{});
+  return result;
+}
 
 export function getDatabaseState(): DatabaseState { return state; }
 
@@ -43,9 +62,8 @@ export type LocalChange = {
 export async function saveLocalChange(change: LocalChange): Promise<void> {
   if (!change.owner || !change.domain || !change.operationId || !change.entityId)
     throw new Error('Local change identity is incomplete.');
-  const db = await openOfflineDatabase();
   try {
-    await db.withExclusiveTransactionAsync(async (tx) => {
+    await writeOffline(async (tx) => {
       await tx.runAsync('INSERT OR IGNORE INTO workspaces (owner) VALUES (?)', change.owner);
       const document = await tx.getFirstAsync<{ base_json: string | null; base_revision: number | null; last_pulled_at: number | null; download_state: string }>(
         'SELECT base_json, base_revision, last_pulled_at, download_state FROM domain_documents WHERE owner = ? AND domain = ?',
@@ -94,7 +112,7 @@ async function initialize(): Promise<OfflineDatabase> {
   }
 
   try {
-    await db.withExclusiveTransactionAsync(async (tx) => {
+    await transaction(async (tx) => {
       await tx.execAsync(`CREATE TABLE IF NOT EXISTS schema_migrations (
         version INTEGER PRIMARY KEY NOT NULL,
         applied_at INTEGER NOT NULL
@@ -107,6 +125,10 @@ async function initialize(): Promise<OfflineDatabase> {
       if (version < 1) {
         await tx.execAsync(CREATE_SCHEMA_V1);
         await tx.runAsync('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', 1, Date.now());
+      }
+      if(version<2){
+        await tx.execAsync(CREATE_SCHEMA_V2);
+        await tx.runAsync('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)',2,Date.now());
       }
     });
     state = { status: 'ready', version: SCHEMA_VERSION };

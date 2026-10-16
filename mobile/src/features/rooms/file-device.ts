@@ -1,13 +1,15 @@
 import { File, Paths } from 'expo-file-system';
+import * as LegacyFileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import type { DocumentPickerAsset } from 'expo-document-picker';
-export async function readPicked(asset: DocumentPickerAsset) { const file = new File(asset.uri); try {
-    return await file.base64();
+export async function readPicked(asset: DocumentPickerAsset) {
+    const info = await LegacyFileSystem.getInfoAsync(asset.uri);
+    if (!info.exists)
+        throw new Error('The selected file is no longer available. Choose it again.');
+    if (info.size === 0)
+        throw new Error('The selected file is empty.');
+    return LegacyFileSystem.readAsStringAsync(asset.uri, { encoding: LegacyFileSystem.EncodingType.Base64 });
 }
-finally {
-    if (file.exists)
-        file.delete();
-} }
 export async function openDownloaded(bytes: Uint8Array, filename: string, type: string) {
     if (!await Sharing.isAvailableAsync())
         throw new Error('No file-opening service is available on this device.');

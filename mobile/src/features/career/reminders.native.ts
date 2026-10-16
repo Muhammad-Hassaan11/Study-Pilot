@@ -1,0 +1,4 @@
+import * as Notifications from 'expo-notifications';
+import type {CareerApplication} from './model';
+export async function scheduleCareerReminder(application:CareerApplication){const step=application.nextStep;if(!step?.at||step.complete||step.reminderMinutes===null)return null;const at=Date.parse(step.at)-step.reminderMinutes*60000;if(at<=Date.now())return null;const current=await Notifications.getPermissionsAsync();const permission=current.granted?current:await Notifications.requestPermissionsAsync();if(!permission.granted)return null;return Notifications.scheduleNotificationAsync({content:{title:`${step.title} · ${application.company}`,body:application.title,data:{url:`/career/${application.id}`,applicationId:application.id}},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:new Date(at)}});}
+export async function cancelCareerReminder(id?:string){if(id)await Notifications.cancelScheduledNotificationAsync(id);}

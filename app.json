@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "c12915f1-a26c-4324-a31c-bfee00610e3b"
+      }
+    },
+    "android": {
+      "package": "com.mh_hassu11.studypilotworkspace"
+    }
+  }
+}

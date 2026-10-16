@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { emptyAcademics, parseAcademics, type AcademicData, type Change } from './model';
 import { readDeviceAcademics, saveDeviceAcademics } from './device-store';
 import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
+import { refreshOfflineDomain, saveOfflineChange } from '@/lib/offline/sync-runtime';
+import { onOfflineChange } from '@/lib/offline/sync-session';
 
 type State = { data: AcademicData; loading: boolean; ready: boolean; error: string; selectedPeriod: string };
 type ContextValue = State & { showArchived: boolean; setShowArchived: (value: boolean) => void; refresh: () => Promise<void>; selectPeriod: (id: string) => void; save: (change: Change) => Promise<AcademicData> };
@@ -32,7 +34,8 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
         } catch { /* An unreadable cache must not block a fresh cloud read. */ }
       }
       let data: AcademicData;
-      if (device) data = await readDeviceAcademics(owner);
+      if (!device && Platform.OS!=='web') data=parseAcademics(JSON.stringify(await refreshOfflineDomain(owner,'academics')),owner);
+      else if (device) data = await readDeviceAcademics(owner);
       else {
         if (!supabase) throw new Error('Account storage is unavailable.');
         const result = await supabase.from('mobile_academics').select('document').eq('owner', owner).maybeSingle();
@@ -41,7 +44,7 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
       }
       if (ticket === sequence.current) {
         publish(data);
-        if (!device) void cacheDomainSnapshot(owner, 'academics', JSON.stringify(data), data.revision).catch(()=>{
+        if (!device && Platform.OS==='web') void cacheDomainSnapshot(owner, 'academics', JSON.stringify(data), data.revision).catch(()=>{
           if(alive.current && ticket===sequence.current)setState(old=>({...old,error:'Courses loaded, but the offline copy could not be saved.'}));
         });
       }
@@ -55,6 +58,11 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
     if (Platform.OS === 'web') { window.addEventListener('focus', reload); window.addEventListener('storage', reload); }
     return () => { alive.current = false; requestSequence.current++; listener.remove(); if (Platform.OS === 'web') { window.removeEventListener('focus', reload); window.removeEventListener('storage', reload); } };
   }, [refresh]);
+  useEffect(()=>onOfflineChange((id,domain)=>{
+    if(id!==owner||(domain&&domain!=='academics')||busy.current)return;
+    const ticket=++sequence.current;
+    void readCachedDomain(owner,'academics').then(raw=>{if(raw&&alive.current&&ticket===sequence.current)publish(parseAcademics(raw,owner));}).catch(()=>{});
+  }),[owner,publish]);
   async function save(change: Change) {
     if (busy.current) throw new Error('Another change is saving. Please try again.');
     if (!owner || !alive.current) throw new Error('Your account changed. Reopen the course.');
@@ -62,7 +70,8 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
     busy.current = true; sequence.current++;
     try {
       let data: AcademicData;
-      if (device) data = await saveDeviceAcademics(owner, change);
+      if (!device && Platform.OS!=='web') data=parseAcademics(JSON.stringify(await saveOfflineChange(owner,'academics',change)),owner);
+      else if (device) data = await saveDeviceAcademics(owner, change);
       else {
         if (!supabase) throw new Error('Account storage is unavailable.');
         const result = await supabase.rpc('mutate_mobile_academics', { change });
@@ -71,7 +80,7 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
       }
       if (!alive.current) throw new Error('Your account changed. Reopen your courses.');
       publish(data);
-      if (!device) void cacheDomainSnapshot(owner, 'academics', JSON.stringify(data), data.revision).catch(()=>{
+      if (!device && Platform.OS==='web') void cacheDomainSnapshot(owner, 'academics', JSON.stringify(data), data.revision).catch(()=>{
         if(alive.current)setState(old=>({...old,error:'Courses saved online, but the offline copy could not be updated.'}));
       });
       return data;

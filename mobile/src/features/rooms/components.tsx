@@ -1,7 +1,9 @@
+import { Icon } from '@/components/icon';
+import { useOffline } from '@/lib/offline/connectivity';
 import { View, type TextInput } from 'react-native';
 import { NextRoomReminder } from './collaboration-components';
 import { router } from 'expo-router';
-import { Button, Card, Field, Notice, Touch, Txt } from '@/components/ui';
+import { Avatar, Button, Card, Field, Notice, Touch, Txt } from '@/components/ui';
 import { useStudyTheme } from '@/theme/provider';
 import { Choices } from '../planner/components';
 import { useRooms } from './provider';
@@ -15,12 +17,24 @@ export function RoomProgress({ room }: { room: Room }) {
   </>}</View>;
 }
 export function RoomsNotice() {
-  const rooms = useRooms();
+  const rooms = useRooms(), offline=useOffline(), {colors}=useStudyTheme();
   if (!rooms.available) return <Notice>Private rooms need a connected Google account. Sign in to use shared rooms.</Notice>;
-  return rooms.error ? <View style={{ gap: 8 }}><Notice error>{rooms.error}</Notice><Button title="Reload Rooms" secondary onPress={() => void rooms.refresh()}/></View> : null;
+  return <>
+    {(offline||!!rooms.error)&&<View style={{padding:16,borderRadius:14,backgroundColor:colors.dangerSurface,flexDirection:'row',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+      <Icon name="cloud-off" size={28} color={colors.danger}/><View style={{flex:1,minWidth:160,gap:4}}><Txt variant="label">{"Can't refresh rooms"}</Txt><Txt style={{fontSize:13}}>{!rooms.ready&&rooms.error?rooms.error:rooms.rooms.length?'Showing your saved rooms.':'Connect to load your rooms.'} Saved drafts stay on this device.</Txt></View><Touch label="Retry" disabled={rooms.loading} onPress={()=>void rooms.refresh()} style={{paddingHorizontal:8}}><Txt variant="label" style={{color:colors.success}}>{rooms.loading?'Retrying...':'Retry'}</Txt></Touch>
+    </View>}
+    {!!rooms.storageError&&<Notice error>{rooms.storageError}</Notice>}
+  </>;
 }
 export function RoomPreview({ room }: { room: Room }) {
-  return <View style={{gap:8}}><Card><Touch label={`Open ${room.name}`} onPress={() => router.push({ pathname: '/room', params: { id: room.id } })} style={{ padding: 18, gap: 8 }}><Txt variant="section">{room.name}</Txt><Txt variant="muted">{room.subject} · {room.members.length} members</Txt><RoomProgress room={room}/></Touch></Card><NextRoomReminder room={room}/></View>;
+  const {cached}=useRooms(),offline=useOffline(),{colors}=useStudyTheme();
+  const stale=cached||offline;
+  return <View style={{gap:8}}><Card style={{backgroundColor:colors.surface}}><Touch label={`${stale?'Saved preview of':'Open'} ${room.name}`} disabled={stale} onPress={() => router.push({ pathname: '/room', params: { id: room.id } })} style={{ padding: 18, gap: 16 }}>
+    <View style={{flexDirection:'row',gap:12,alignItems:'center'}}><View style={{padding:12,borderRadius:12,backgroundColor:colors.mint}}><Icon name="people"/></View><Txt variant="section" style={{flex:1}}>{room.name}</Txt>{!stale&&<Icon name="chevron" size={18}/>}</View>
+    <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{room.members.slice(0,4).map(member=><Avatar key={member.id} name={member.name} size={34}/>)}{room.members.length>4&&<Avatar name={`+${room.members.length-4}`} size={34}/>}</View>
+    <RoomProgress room={room}/><Txt variant="muted">{room.subject}</Txt>
+    {stale&&<Txt variant="small">Saved preview - Read-only until reconnected</Txt>}
+  </Touch></Card>{!stale&&<NextRoomReminder room={room}/>}</View>;
 }
 export function RoomsOverview() {
   const { rooms, available, error } = useRooms();

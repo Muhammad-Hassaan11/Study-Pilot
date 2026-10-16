@@ -23,6 +23,8 @@ import {
 } from "../courses/device-store";
 import { plannerKey, applyPlannerChange } from "./model";
 import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
+import { refreshOfflineDomain, saveOfflineChange } from '@/lib/offline/sync-runtime';
+import { onOfflineChange } from '@/lib/offline/sync-session';
 
 type State = {
   data: PlannerData;
@@ -87,7 +89,8 @@ function OwnedPlanner({
         } catch { /* An unreadable cache must not block a fresh cloud read. */ }
       }
       let data: PlannerData;
-      if (device) {
+      if (!device && Platform.OS!=='web') data=parsePlanner(JSON.stringify(await refreshOfflineDomain(owner,'planner')),owner);
+      else if (device) {
         await readDeviceAcademics(owner);
         data = parsePlanner(
           await AsyncStorage.getItem(plannerKey(owner)),
@@ -111,7 +114,7 @@ function OwnedPlanner({
       }
       if (ticket === sequence.current) {
         publish(data);
-        if (!device) void cacheDomainSnapshot(owner, 'planner', JSON.stringify(data), data.revision).catch(()=>{
+        if (!device && Platform.OS==='web') void cacheDomainSnapshot(owner, 'planner', JSON.stringify(data), data.revision).catch(()=>{
           if(alive.current && ticket===sequence.current)setState(old=>({...old,error:'Planner loaded, but the offline copy could not be saved.'}));
         });
       }
@@ -149,6 +152,11 @@ function OwnedPlanner({
       }
     };
   }, [refresh]);
+  useEffect(()=>onOfflineChange((id,domain)=>{
+    if(id!==owner||(domain&&domain!=='planner')||busy.current)return;
+    const ticket=++sequence.current;
+    void readCachedDomain(owner,'planner').then(raw=>{if(raw&&alive.current&&ticket===sequence.current)publish(parsePlanner(raw,owner));}).catch(()=>{});
+  }),[owner,publish]);
   async function save(change: PlannerChange) {
     if (busy.current)
       throw new Error("Another change is saving. Please try again.");
@@ -162,7 +170,8 @@ function OwnedPlanner({
     sequence.current++;
     try {
       let data: PlannerData;
-      if (device)
+      if (!device && Platform.OS!=='web') data=parsePlanner(JSON.stringify(await saveOfflineChange(owner,'planner',change)),owner);
+      else if (device)
         data = await deviceTransaction(async () => {
           const academics = await readDeviceAcademics(owner);
           const current = parsePlanner(
@@ -192,7 +201,7 @@ function OwnedPlanner({
       if (!alive.current)
         throw new Error("Your account changed. Reopen your planner.");
       publish(data);
-      if (!device) void cacheDomainSnapshot(owner, 'planner', JSON.stringify(data), data.revision).catch(()=>{
+      if (!device && Platform.OS==='web') void cacheDomainSnapshot(owner, 'planner', JSON.stringify(data), data.revision).catch(()=>{
         if(alive.current)setState(old=>({...old,error:'Planner saved online, but the offline copy could not be updated.'}));
       });
       return data;

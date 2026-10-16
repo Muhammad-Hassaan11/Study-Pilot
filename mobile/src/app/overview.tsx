@@ -1,9 +1,8 @@
-import { StreakCard, StudyNotice } from '@/features/study/components';
+import { OverviewOfflineStatus } from '@/features/study/offline-status';
+import { StudyNotice } from '@/features/study/components';
 import { TogetherOverview, UpcomingDeadline } from '@/features/study/overview';
 import { activePlanner } from '@/features/planner/active-planner';
 import { useNotifications } from '@/features/rooms/notifications';
-import { GradingOverview } from '@/features/grading/components';
-import { AttendanceOverview } from '@/features/attendance/components';
 import { useEffect, useMemo } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { router } from "expo-router";
@@ -51,7 +50,7 @@ export default function Overview() {
     timeZone: zone,
   });
   return (
-    <Screen tab="Overview">
+    <Screen tab="Overview" footer={<OverviewOfflineStatus footer/>}>
       <View style={{flexDirection:"row",alignItems:"center",gap:8,marginBottom:24}}><CapLogo/><Txt variant="brand" style={{flex:1,fontSize:24}}>StudyPilot</Txt>
       <Touch label={`Notifications, ${unread} unread`} onPress={()=>router.push('/notifications')} style={{minHeight:48,alignItems:'center'}}><Icon name="bell"/>{unread>0&&<View style={{position:'absolute',top:6,right:7,width:7,height:7,borderRadius:4,backgroundColor:colors.danger}}/>}</Touch>
       <Touch label="Open profile" onPress={()=>router.push('/profile')} style={{minHeight:48}}><Avatar name={profile?.name??''}/></Touch></View>
@@ -77,6 +76,7 @@ export default function Overview() {
           : "A fresh start, at your own pace."}
       </Txt>
       <View style={{ gap: 20 }}>
+        <OverviewOfflineStatus />
         <PlannerNotice />
         {planner.loading && <ActivityIndicator />}
         {planner.ready && (
@@ -180,7 +180,6 @@ export default function Overview() {
             </View>
           </>
         )}
-        <StreakCard />
         <StudyNotice />
         {planner.ready && (
           <>
@@ -240,9 +239,7 @@ export default function Overview() {
             </View>
           </>
         )}
-        <AttendanceOverview />
         <TogetherOverview />
-        <GradingOverview />
         <Button title="Plan with StudyPilot AI" secondary onPress={()=>router.push("/ai-planner")}/>
         <Card style={{ padding: 18, gap: 12 }}>
           <Txt variant="section">Build your semester</Txt>

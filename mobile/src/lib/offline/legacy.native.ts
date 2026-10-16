@@ -1,4 +1,4 @@
-import { openOfflineDatabase } from './database.native';
+import { writeOffline } from './database.native';
 
 export type LegacyDeviceSnapshot = {
   owner: string;
@@ -12,8 +12,7 @@ export type LegacyDeviceSnapshot = {
 // Recovery copy under the original device identity. The existing explicit
 // Google import remains the only path that assigns these records to an account.
 export async function snapshotLegacyDevice(value: LegacyDeviceSnapshot): Promise<void> {
-  const db=await openOfflineDatabase();
-  await db.withExclusiveTransactionAsync(async tx=>{
+  await writeOffline(async tx=>{
     const existing=await tx.getFirstAsync<{owner:string}>(
       'SELECT owner FROM legacy_imports WHERE owner=? AND source=? AND source_version=?',
       value.owner,'device-async-storage',1,

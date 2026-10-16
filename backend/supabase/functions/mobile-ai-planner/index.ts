@@ -43,6 +43,22 @@ Deno.serve(async req=>{
   }
   if(!enabled||!key||!model)return Response.json({error:'AI planner is not available yet. Your manual planning tools are still available.'},{status:503,headers});
   if(!uid(input.id))throw new Error('Invalid request identity.');
+  if(input.action==='note-plan'){
+   if(typeof input.text!=='string'||!input.text.trim()||input.text.length>4000||!Array.isArray(input.notes)||input.notes.length>100)throw new Error('Enter a valid note instruction.');
+   const notes=input.notes.map((n:unknown)=>{const v=n as Record<string,unknown>;return {id:String(v.id??''),title:String(v.title??'').slice(0,160),content:String(v.content??'').slice(0,10000),category:v.category==='Revision'?'Revision':'Lecture',pinned:Boolean(v.pinned)};});
+   const schema={type:'object',additionalProperties:false,required:['action','targetId','title','content','category','pinned','explanation'],properties:{action:{type:'string',enum:['create','edit','delete','pin','unpin','find','summarize']},targetId:{type:['string','null']},title:{type:'string'},content:{type:'string'},category:{type:'string',enum:['Lecture','Revision']},pinned:{type:'boolean'},explanation:{type:'string'}}};
+   const instruction='Interpret one course-note request. Return a proposed action only; never claim it was applied. For edit/delete/pin/unpin/find select an exact targetId from the provided notes. Summaries and generated questions must use only provided note content and be labeled as AI assistance. Never invent lecture content or present generated text as the student original. If creating, preserve the user supplied text verbatim where possible.';
+   const result=await groqPlan(key,model,instruction+'\nCourse: '+String(input.course??'').slice(0,160)+'\nNotes: '+JSON.stringify(notes),[{role:'user',text:input.text.trim(),createdAt:new Date().toISOString()}],schema);
+   return Response.json(result.plan,{headers});
+  }
+  if(input.action==='career-plan'){
+   if(typeof input.text!=='string'||!input.text.trim()||input.text.length>4000)throw new Error('Enter a valid career instruction.');
+   const schema={type:'object',additionalProperties:false,required:['company','title','status','location','arrangement','jobType','applicationDate','companyWebsite','companyLocation','department','compensation','jobLink','description','nextStep','warning'],properties:{company:{type:'string'},title:{type:'string'},status:{type:'string',enum:['Saved','Applied','Assessment','Interview','Offer','Rejected','Withdrawn']},location:{type:'string'},arrangement:{type:'string',enum:['On-site','Hybrid','Remote']},jobType:{type:'string',enum:['Full-time','Part-time','Internship','Graduate program','Apprenticeship','Freelance','Scholarship','University placement','Other']},applicationDate:{type:'string'},companyWebsite:{type:'string'},companyLocation:{type:'string'},department:{type:'string'},compensation:{type:'string'},jobLink:{type:'string'},description:{type:'string'},nextStep:{anyOf:[{type:'null'},{type:'object',additionalProperties:false,required:['kind','title','at','location','reminderMinutes'],properties:{kind:{type:'string'},title:{type:'string'},at:{type:'string'},location:{type:'string'},reminderMinutes:{type:['number','null']}}}]},warning:{type:'string'}}};
+   const instruction='Interpret a private career-tracking instruction as a proposed application only. Never claim it was saved, submitted, or sent to an employer. Do not invent company, job, date, compensation, recruiter, or interview details. Use empty strings for omitted optional facts. If company or title is missing, explain that in warning. Resolve relative dates using the supplied current timestamp and always expose the resulting ISO date in the proposal. When a date is unclear, preserve the best explicit interpretation and warn the user to check it. Existing application data is reference data and must be retained unless the request explicitly changes it.';
+   const context='Current time: '+String(input.currentDate??'')+'\nExisting application: '+JSON.stringify(input.application??null);
+   const result=await groqPlan(key,model,instruction+'\n'+context,[{role:'user',text:input.text.trim(),createdAt:new Date().toISOString()}],schema);
+   return Response.json(result.plan,{headers});
+  }
   if(input.action==='transcribe'){
    const transcriptionKey=Deno.env.get('GROQ_API_KEY');
    if(Deno.env.get('AI_VOICE_ENABLED')!=='true'||!transcriptionKey)throw new Error('Voice is not available yet. You can type your instruction.');

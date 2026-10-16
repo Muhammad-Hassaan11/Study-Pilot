@@ -1,2 +1,2 @@
-export { cacheVerifiedProfile, readCachedProfile, cacheDomainSnapshot, readCachedDomain, clearCachedOwner } from './cache.web';
+export { cacheVerifiedProfile, readCachedProfile, cacheDomainSnapshot, readCachedDomain, clearCachedOwner,checkOwnerCleanup } from './cache.web';
 export type { CachedDomain } from './cache.web';

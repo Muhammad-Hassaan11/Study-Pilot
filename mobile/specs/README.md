@@ -1,5 +1,7 @@
 # StudyPilot mobile specifications
 
+- **Offline/error interface (2026-10-14): [Reference-style recovery screens](013-offline-interface/spec.md)** — Four phases covering Overview offline status, AI interruption, saved project previews and room drafts. See [implementation and verification](013-offline-interface/verification.md).
+
 - **Offline mobile scope (2026-10-13): [SQLite storage and synchronization](012-offline-sqlite/README.md)** — Detailed six-phase specification, existing-code baseline, implementation checklist, and native acceptance matrix. Phase 1 database foundation and Phase 2 native cache/access work are in progress; full offline editing remains pending.
 
 - **Exams scope (2026-10-12): [Datesheet and preparation](011-exams/README.md)** — Detailed three-phase specification; datesheet implementation started.

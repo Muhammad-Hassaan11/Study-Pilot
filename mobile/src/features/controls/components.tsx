@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { View,Platform } from 'react-native';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { getNetworkStateAsync } from 'expo-network';
@@ -15,16 +15,32 @@ import type { Course } from '../courses/model';
 import type { Room } from '../rooms/model';
 import { occurrenceOn } from '../planner/model';
 import { Choices } from '../planner/components';
+import { pendingOperations,previewOfflineArchive,saveOfflineArchive } from '@/lib/offline/sync-runtime';
+import type { ArchiveReview } from '@/lib/offline/archive-review';
 
-type Preview={token:string;kind:string;target:string;impact:Record<string,unknown>;args:Record<string,unknown>};
+type Preview={token:string;kind:string;target:string;impact:Record<string,unknown>;args:Record<string,unknown>;review?:ArchiveReview};
 function useControl(){
   const courses=useCourses(),planner=usePlanner(),grading=useGrading(),study=useStudy(),rooms=useRooms(),{account}=useFoundation();
   const [preview,setPreview]=useState<Preview|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[word,setWord]=useState('');
   const working=useRef(false),alive=useRef(true),operation=useRef('');
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[account?.id]);
   async function request(name:string,args:Record<string,unknown>){
+    if(Platform.OS!=='web'&&account?.kind==='google'){
+      if(name==='mobile_controls_preview'&&['course-archive','course-restore'].includes(String(args.kind))){
+        const local=await previewOfflineArchive(account.id,String(args.target),args.kind==='course-archive');
+        if(!alive.current)throw new Error('Account changed.');
+        return {token:randomUUID(),kind:args.kind,target:args.target,args:args.args,...local};
+      }
+      if(name==='mobile_controls_commit'&&preview?.review){
+        await saveOfflineArchive(account.id,preview.target,preview.kind==='course-archive',String(args.operation),preview.review);
+        return {ok:true};
+      }
+    }
     const network=await getNetworkStateAsync();if(network.isConnected===false||network.isInternetReachable===false)throw new Error('Connect to continue. Your confirmation is retained.');
     if(!supabase||!alive.current||account?.kind!=='google')throw new Error('Sign in with Google to continue.');
+    const kind=name==='mobile_controls_commit'?preview?.kind:args.kind;
+    if(typeof kind==='string' && !kind.startsWith('room-') && (await pendingOperations(account.id)).length)
+      throw new Error('Sync or review your pending study changes before applying this account control.');
     const {data:auth}=await supabase.auth.getSession();if(auth.session?.user.id!==account.id)throw new Error('Account changed. Reopen this action.');
     const result=await supabase.rpc(name,args);if(!alive.current)throw new Error('Account changed.');if(result.error)throw new Error(result.error.message);return result.data;
   }

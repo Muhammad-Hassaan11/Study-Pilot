@@ -2,14 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePathname } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState } from 'react-native';
+import { AccessibilityInfo, AppState, Platform } from 'react-native';
 import { useFoundation } from '../foundation/provider';
 import { supabase } from '@/lib/supabase';
 import { activeSession, applyOperation, DURATION, elapsed, emptyStudy, nextOrdinal, studySummary, validateStudy, type Operation, type Study } from './model';
-import { cancelReminder, enableReminder, scheduleReminder } from './reminders';
-import { createReminderQueue } from './reminder-queue';
+import { enableReminder } from './reminders';
+import { reconcileReminder } from './reminder-runtime';
+import { loadOfflineStudy, saveOfflineStudy, requestSync, refreshOfflineDomain } from '@/lib/offline/sync-runtime';
+import { onOfflineChange } from '@/lib/offline/sync-session';
 
-const reconcileReminder = createReminderQueue(cancelReminder, scheduleReminder);
 
 type Stored = { data: Study; pending: Operation[]; checked: number };
 type Value = { data: Study; summary: ReturnType<typeof studySummary>; session: ReturnType<typeof activeSession>; latest: Study['sessions'][number] | undefined; now: number; ready: boolean; historyReady: boolean; busy: boolean; error: string; recovery: boolean; pending: boolean; refresh: () => Promise<void>; transition: (kind: 'pause'|'resume'|'end'|'complete') => Promise<void>; start: (courseId: string|null, courseName: string) => Promise<void>; preferences: (goal: number, reminder: boolean) => Promise<void> };
@@ -18,14 +19,22 @@ export function StudyProvider({children}:{children:ReactNode}) { const {account}
 function Owned({children}:{children:ReactNode}) {
   const pathname=usePathname();
   const {account,profile}=useFoundation(), owner=account?.id ?? '', key=`studypilot.study.v1.${owner}`;
+  const native=Platform.OS!=='web'&&account?.kind==='google';
   const [saved,setSaved]=useState<Stored>({data:emptyStudy(owner),pending:[],checked:0}), ref=useRef(saved);
   const [historyReady,setHistoryReady]=useState(false);
   const [ready,setReady]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState(''), [recovery,setRecovery]=useState(false), [now,setNow]=useState(Date.now);
   const [initialAnchor]=useState(()=>({wall:Date.now(),mono:performance.now()}));
   const locked=useRef(false), syncing=useRef(false), alive=useRef(true), anchor=useRef(initialAnchor), foreground=useRef(true);
+  const loadSequence=useRef(0);
   const currentTime=()=>anchor.current.wall+performance.now()-anchor.current.mono;
   async function persist(value: Stored) { await AsyncStorage.setItem(key,JSON.stringify(value)); if(alive.current){ref.current=value;setSaved(value);setHistoryReady(true);} }
   async function sync() {
+    if(native){
+      await requestSync(owner);
+      await refreshOfflineDomain(owner,'study');
+      await loadLocal();
+      return;
+    }
     if(!supabase || !owner || account?.kind==='device') return;
     const auth=await supabase.auth.getSession();
     if(!alive.current || auth.data.session?.user.id!==owner) return;
@@ -63,9 +72,19 @@ function Owned({children}:{children:ReactNode}) {
     if(alive.current&&!locked.current&&!ref.current.pending.length) {locked.current=true;try{await persist({data:validateStudy(result.data?.document ?? emptyStudy(owner),owner),pending:[],checked:Date.now()});}finally{locked.current=false;}}
   }
   async function loadLocal() {
+    const ticket=++loadSequence.current;
     try {
       const raw=await AsyncStorage.getItem(key);
-      if(!alive.current)return;
+      if(!alive.current||ticket!==loadSequence.current)return;
+      if(native){
+        let value=await loadOfflineStudy(owner,raw);
+        if(!value){await refreshOfflineDomain(owner,'study');value=await loadOfflineStudy(owner,raw);}
+        if(!value)throw new Error('Connect once to download Focus for offline use.');
+        if(!alive.current||ticket!==loadSequence.current)return;
+        ref.current=value;setSaved(value);setHistoryReady(true);
+        if(Date.now()<value.checked-60000)setRecovery(true);
+        setReady(true);setError('');return;
+      }
       if(raw){
         const value=JSON.parse(raw) as Stored;
         validateStudy(value.data,owner);
@@ -74,7 +93,7 @@ function Owned({children}:{children:ReactNode}) {
         if(Date.now()<value.checked-60000)setRecovery(true);
       } else if(account?.kind==='device')setHistoryReady(true);
       setReady(true);setError('');
-    } catch(e){if(alive.current)setError((e as Error).message);}
+    } catch(e){if(alive.current&&ticket===loadSequence.current)setError((e as Error).message);}
   }
   async function refresh() {
     if(syncing.current)return;
@@ -86,10 +105,15 @@ function Owned({children}:{children:ReactNode}) {
   useEffect(()=>{
     alive.current=true;
     const initial=setTimeout(()=>void loadLocal(),0);
-    return()=>{clearTimeout(initial);alive.current=false;void reconcileReminder(owner,null).catch(()=>{});};
+    return()=>{clearTimeout(initial);alive.current=false;};
     // The owner-keyed component isolates every account's disk and network work.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[key,owner]);
+  useEffect(()=>onOfflineChange((changedOwner,domain)=>{
+    if(native&&changedOwner===owner&&(domain===null||domain==='study')&&!locked.current)void loadLocal();
+    // Owner-keyed lifecycle and loadLocal's alive check isolate stale results.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }),[native,owner]);
   useEffect(()=>{const timer=setTimeout(()=>{if(ready)void refresh();},0);return()=>clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[ready]);
@@ -107,10 +131,14 @@ function Owned({children}:{children:ReactNode}) {
   async function commit(op: Operation) {
     if(!alive.current)throw new Error('Study account changed.');
     if(locked.current || !ready || !owner)throw new Error('Study data is busy. Please try again.');
+    loadSequence.current++;
     locked.current=true;setBusy(true);
     try {
-      const data=applyOperation(ref.current.data,op);
-      await persist({data,pending:account?.kind==='device'?[]:[...ref.current.pending,op],checked:Date.now()});
+      if(native){await saveOfflineStudy(owner,op);await loadLocal();}
+      else{
+        const data=applyOperation(ref.current.data,op);
+        await persist({data,pending:account?.kind==='device'?[]:[...ref.current.pending,op],checked:Date.now()});
+      }
       if(!alive.current)return;
       if(op.kind==='end'){setRecovery(false);anchor.current={wall:Date.now(),mono:performance.now()};}
       if(op.kind==='complete')AccessibilityInfo.announceForAccessibility('Session complete. 25 minutes added.');
@@ -129,13 +157,14 @@ function Owned({children}:{children:ReactNode}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[now,ready,busy,recovery,session?.id,session?.status]);
   useEffect(()=>{
+    if(!historyReady)return;
     let current=true;
     const expiry=saved.data.reminder&&session?.status==='running'&&!recovery?session.expiry:null;
     void reconcileReminder(owner,expiry,()=>current&&alive.current).catch(()=>{
       if(current&&alive.current)setError('Completion reminder could not be scheduled. Your timer still works.');
     });
     return()=>{current=false;};
-  },[owner,saved.data.reminder,session?.status,session?.expiry,recovery]);
+  },[owner,historyReady,saved.data.reminder,session?.status,session?.expiry,recovery]);
   async function start(courseId:string|null,courseName:string) {
     if(recovery)return;const at=currentTime(), id=randomUUID(), next=nextOrdinal(ref.current.data);
     await commit({id:randomUUID(),owner,sessionId:id,revision:0,kind:'start',at,session:{id,owner,courseId,courseName,setId:next.setId||randomUUID(),ordinal:next.ordinal,duration:DURATION,status:'running',active:0,resumed:at,expiry:at+DURATION*1000,finished:null,timezone:profile?.timezone||'UTC',revision:0,created:at,updated:at}});

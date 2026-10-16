@@ -3,11 +3,16 @@ import { type Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 import { getNetworkStateAsync } from 'expo-network';
+import { randomUUID } from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/lib/supabase';
 import { DEVICE_KEY, IdentityEpoch, newProfile, parseDeviceProfile, validTimezone, validateProfile, type Account, type Appearance, type Profile, type ProfileDraft } from './model';
-import { cancelReminder } from '../study/reminders';
-import { cacheVerifiedProfile, readCachedProfile } from '@/lib/offline/cache';
+import { cancelFocusReminders } from '../study/reminder-runtime';
+import { cancelOwner as cancelPlannerReminders } from '../planner/schedule-platform';
+import { cacheVerifiedProfile, readCachedProfile, clearCachedOwner, checkOwnerCleanup } from '@/lib/offline/cache';
+import { onOfflineChange, setOfflineOwner } from '@/lib/offline/sync-session';
+import { pendingOperations, saveOfflineChange, loadOfflineStudy, stopSync } from '@/lib/offline/sync-runtime';
+import { profileDocument, type ProfileChange } from '@/lib/offline/personal-domain';
 
 WebBrowser.maybeCompleteAuthSession();
 type Snapshot = { account: Account | null; profile: Profile | null; loading: boolean; error: string | null; cached?: boolean };
@@ -15,14 +20,26 @@ type Foundation = Snapshot & {
   retry: () => Promise<void>; legacy: {id:string;kind:"anonymous"|"device"}|null;
   saveProfile: (draft: ProfileDraft, revision: number) => Promise<void>;
   setAppearance: (value: Appearance) => Promise<void>;
-  google: (separate?:boolean) => Promise<void>; signOut: () => Promise<void>;
-  refresh: () => Promise<void>; lastDestination: string; academicDestination: 'attendance' | 'gpa'; visit: (destination: string) => void;
+  google: (separate?:boolean) => Promise<void>; signOut: (discard?:boolean) => Promise<void>;
+  refresh: () => Promise<void>; lastDestination: string; visit: (destination: string) => void;
 };
 const Context = createContext<Foundation | null>(null);
 const initial: Snapshot = { account: null, profile: null, loading: true, error: null };
 const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 const verifiedKey=(id:string)=>`studypilot.foundation.verified.${id}`;
 const localOwnerKey='studypilot.foundation.lastVerifiedOwner';
+const cleanupKey='studypilot.foundation.cleanup';
+async function finishCleanup(raw:string){
+  const {owner,discard}=JSON.parse(raw) as {owner:string;discard:boolean};
+  if(typeof owner!=='string'||!owner||typeof discard!=='boolean')throw new Error('Cleanup record needs recovery.');
+  await cancelFocusReminders(owner);await cancelPlannerReminders(owner);
+  await clearCachedOwner(owner,discard);
+  const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith('studypilot.')&&(key.endsWith(owner)||key.startsWith('studypilot.ai.'+owner+'.')));
+  await AsyncStorage.multiRemove(keys);
+  await AsyncStorage.removeItem(localOwnerKey);
+  if(supabase){const result=await supabase.auth.signOut({scope:'local'});if(result.error)throw result.error;}
+  await AsyncStorage.removeItem(cleanupKey);
+}
 function fromRow(row: Record<string, unknown>): Profile {
   return { id: String(row.id), name: String(row.display_name), university: String(row.university), timezone: String(row.study_timezone), appearance: row.appearance as Appearance, revision: Number(row.revision) };
 }
@@ -32,10 +49,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
   const legacyRef=useRef<Foundation['legacy']>(null);
   const rememberLegacy=(value:Foundation['legacy'])=>{legacyRef.current=value;setLegacy(value);};
   const [lastDestination, setLastDestination] = useState('overview');
-  const [academicDestination, setAcademicDestination] = useState<'attendance' | 'gpa'>('attendance');
   const visit = useCallback((destination: string) => {
-    setLastDestination(destination === 'gpa' ? 'attendance' : destination);
-    if (destination === 'attendance' || destination === 'gpa') setAcademicDestination(destination);
+    setLastDestination(destination);
   }, []);
   const stateRef = useRef(state);
   const epoch = useRef(new IdentityEpoch());
@@ -43,7 +58,9 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
   const signingOut = useRef(false);
 
   const publish = useCallback((next: Snapshot) => {
-    if (stateRef.current.account?.id !== next.account?.id) setAcademicDestination('attendance');
+    const previousOwner=stateRef.current.account?.id;
+    if(previousOwner&&previousOwner!==next.account?.id)void cancelFocusReminders(previousOwner).catch(()=>{});
+    setOfflineOwner(next.account?.kind==='google'?next.account.id:null);
     stateRef.current = next; setState(next);
   }, []);
 
@@ -65,13 +82,20 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
         !['light','dark','system'].includes(profile.appearance) ||
         !Number.isSafeInteger(profile.revision) || profile.revision < 0) return false;
     if (ticket !== undefined && !epoch.current.isCurrent(ticket)) return false;
+    await cacheVerifiedProfile(owner,raw,()=>ticket===undefined||epoch.current.isCurrent(ticket));
     if (!knownOwner && email) await AsyncStorage.setItem(localOwnerKey,owner);
+    if (ticket !== undefined && !epoch.current.isCurrent(ticket)) return false;
     publish({account:{id:owner,kind:'google',email},profile,loading:false,error:null,cached:true});
     return true;
   }, [publish]);
 
   const loadSession = useCallback(async (session: Session | null) => {
+    if(signingOut.current)return;
     const ticket = epoch.current.advance();
+    if(await AsyncStorage.getItem(cleanupKey)){
+      if(epoch.current.isCurrent(ticket))publish({account:null,profile:null,loading:false,error:'Sign-out cleanup is incomplete. Retry to finish before opening an account.'});
+      return;
+    }
     const id = session?.user.id;
     const previous = stateRef.current;
     // Keep the same identity's current data during token refresh; clear immediately on a switch.
@@ -83,6 +107,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     }
     let serverDenied=false;
     try {
+      if(await loadOfflineOwner(id!,session.user.email,ticket))return;
       const { data: verified, error: authError } = await supabase.auth.getUser();
       if (verified.user && verified.user.id !== id) serverDenied=true;
       if (authError || verified.user?.id !== id) throw new Error('Your session has ended. Please sign in again.');
@@ -101,10 +126,15 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       }
       if (error || !data) throw new Error('Your profile could not be loaded. Please try again.');
       if (!epoch.current.isCurrent(ticket)) return;
-      const profile = fromRow(data);
+      let profile = fromRow(data);
       let cacheError=false;
-      try { await cacheVerifiedProfile(id!,JSON.stringify(profile)); }
+      try {
+        await cacheVerifiedProfile(id!,JSON.stringify(profile),()=>epoch.current.isCurrent(ticket));
+        const cached=await readCachedProfile(id!);
+        if(cached)profile=profileDocument(JSON.parse(cached),id!);
+      }
       catch { cacheError=true; }
+      if (!epoch.current.isCurrent(ticket)) return;
       await AsyncStorage.setItem(localOwnerKey,id!);
       await AsyncStorage.setItem(verifiedKey(id!),JSON.stringify({profile,expires:session.expires_at})).catch(()=>{});
       if (!epoch.current.isCurrent(ticket)) return;
@@ -121,6 +151,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     const ticket = epoch.current.advance();
     publish({ ...initial });
     try {
+      const cleanup=await AsyncStorage.getItem(cleanupKey);
+      if(cleanup){signingOut.current=true;try{await finishCleanup(cleanup);}finally{signingOut.current=false;}}
       if (supabase) {
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
@@ -132,6 +164,10 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
         if (epoch.current.isCurrent(ticket)) publish({ account:null,profile:null,loading:false,error:null });
       }
     } catch (error) {
+      if(await AsyncStorage.getItem(cleanupKey)){
+        if(epoch.current.isCurrent(ticket))publish({account:null,profile:null,loading:false,error:'Sign-out cleanup could not finish. Retry before opening an account.'});
+        return;
+      }
       const knownOwner=await AsyncStorage.getItem(localOwnerKey).catch(()=>null);
       if(knownOwner && await loadOfflineOwner(knownOwner,undefined,ticket).catch(()=>false))return;
       if (epoch.current.isCurrent(ticket)) publish({ account: null, profile: null, loading: false, error: message(error) });
@@ -166,6 +202,15 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     return () => { clearTimeout(initialLoad); activeEpoch.advance(); auth?.data.subscription.unsubscribe(); app.remove(); supabase?.auth.stopAutoRefresh(); };
   }, [retry, loadSession, publish, visit, loadOfflineOwner]);
 
+  useEffect(()=>onOfflineChange((owner,domain)=>{
+    if(Platform.OS==='web'||(domain!==null&&domain!=='profile')||stateRef.current.account?.id!==owner)return;
+    const ticket=epoch.current.capture();
+    void readCachedProfile(owner).then(raw=>{
+      if(raw&&epoch.current.isCurrent(ticket)&&stateRef.current.account?.id===owner)
+        publish({...stateRef.current,profile:profileDocument(JSON.parse(raw),owner)});
+    }).catch(()=>{});
+  }),[publish]);
+
   const persist = async (next: Profile, expectedRevision: number) => {
     const owner = stateRef.current.account;
     if (!owner || owner.id !== next.id) throw new Error('Your account changed. Reopen your profile.');
@@ -174,7 +219,11 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     const ticket = epoch.current.capture();
     try {
       let saved: Profile;
-      {
+      if(Platform.OS!=='web'){
+        const change:ProfileChange={operation:randomUUID(),id:owner.id,kind:'profile',revision:expectedRevision,
+          draft:{name:next.name,university:next.university,timezone:next.timezone,appearance:next.appearance}};
+        saved=profileDocument(await saveOfflineChange(owner.id,'profile',change),owner.id);
+      }else{
         if (!supabase) throw new Error('Sign-in is not configured.');
         const { data, error } = await supabase.rpc('save_student_profile', {
           expected_revision: expectedRevision, profile_name: next.name, profile_university: next.university, profile_timezone: next.timezone, profile_appearance: next.appearance,
@@ -184,7 +233,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       }
       if (!epoch.current.isCurrent(ticket) || stateRef.current.account?.id !== owner.id) throw new Error('Your account changed. The previous profile will not be shown.');
       publish({ ...stateRef.current, profile: saved, error: null });
-      void cacheVerifiedProfile(owner.id,JSON.stringify(saved)).catch(()=>{
+      if(Platform.OS==='web')void cacheVerifiedProfile(owner.id,JSON.stringify(saved)).catch(()=>{
         if(epoch.current.isCurrent(ticket))publish({...stateRef.current,error:'Profile saved online, but the offline copy could not be updated.'});
       });
     } finally { busy.current = false; }
@@ -201,6 +250,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     await persist({ ...current, appearance }, current.revision);
   };
   const google = async (separate=false) => {
+    if(await AsyncStorage.getItem(cleanupKey))throw new Error('Retry sign-out cleanup before changing accounts.');
     if (!supabase) throw new Error('Google sign-in is not configured. Contact the app operator.');
     if (busy.current) return;
     busy.current = true;
@@ -229,22 +279,28 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
         : 'Google sign-in could not finish. Please try again.');
     } finally { busy.current = false; }
   };
-  const signOut = async () => {
+  const signOut = async (discard=false) => {
+    if(busy.current)throw new Error('A profile change is saving. Please try again.');
+    const previous=stateRef.current;
+    if(!previous.account)return;
+    if(Platform.OS!=='web'){
+      await loadOfflineStudy(previous.account.id,await AsyncStorage.getItem(`studypilot.study.v1.${previous.account.id}`));
+      if(!discard&&(await pendingOperations(previous.account.id)).length)
+        throw new Error('Sync or review pending changes first, or explicitly discard them before signing out.');
+    }
     signingOut.current=true;
-    const previous = stateRef.current;
     epoch.current.advance();
+    setOfflineOwner(null);stopSync();
+    const cleanup=JSON.stringify({owner:previous.account.id,discard});
+    try{
+      await checkOwnerCleanup(previous.account.id,discard);
+      await AsyncStorage.setItem(cleanupKey,cleanup);
+    }catch(error){signingOut.current=false;publish(previous);throw error;}
     publish({ account: null, profile: null, loading: true, error: null });
     let failure:Error|null=null;
     try{
-      if(previous.account){
-        await cancelReminder(previous.account.id);
-        const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith('studypilot.')&&(key.endsWith(previous.account!.id)||key.startsWith('studypilot.ai.'+previous.account!.id+'.')));
-        await AsyncStorage.multiRemove(keys);
-        await AsyncStorage.removeItem(localOwnerKey);
-      }
+      await finishCleanup(cleanup);
     }catch{failure=new Error('Local account data could not be cleared. Retry sign-out before changing accounts.');}
-    try{if(supabase){const result=await supabase.auth.signOut({scope:'local'});if(result.error)throw result.error;}}
-    catch{failure??=new Error('Sign-out could not be confirmed. Retry before changing accounts.');}
     visit('overview');
     publish({ account: null, profile: null, loading: false, error: failure?.message??null });
     signingOut.current=false;
@@ -254,7 +310,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     if (supabase) { const { data } = await supabase.auth.getSession(); await loadSession(data.session); }
     else await retry();
   };
-  return <Context.Provider value={{ ...state, retry, legacy, saveProfile, setAppearance, google, signOut, refresh, lastDestination, academicDestination, visit }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ...state, retry, legacy, saveProfile, setAppearance, google, signOut, refresh, lastDestination, visit }}>{children}</Context.Provider>;
 }
 export function useFoundation() {
   const value = useContext(Context);
