@@ -1,0 +1,31 @@
+import { usePlannerClock } from '@/features/planner/clock';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { router } from 'expo-router';
+import { Brand,Button,Card,Dialog,Field,Notice,Screen,Touch,Txt } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { useJournal } from '@/features/journal/provider';
+import { useFoundation } from '@/features/foundation/provider';
+import { useStudyTheme } from '@/theme/provider';
+import { addDays,localParts } from '@/features/planner/time';
+import { openDownloaded } from '@/features/rooms/file-device';
+import { WritingAssistant } from '@/features/writing/assistant';
+export default function Journal(){
+ const journal=useJournal(),{profile}=useFoundation(),{colors}=useStudyTheme();const today=localParts(usePlannerClock(),profile?.timezone||'UTC').date;
+ const [date,setDate]=useState(''),[query,setQuery]=useState(''),[remove,setRemove]=useState(false),[error,setError]=useState('');
+ const entries=[...journal.entries].filter(e=>(!date||e.date===date)&&`${e.title} ${e.body} ${e.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>b.date.localeCompare(a.date)||b.updatedAt-a.updatedAt);
+ const start=addDays(today,-((new Date(today+'T12:00:00').getDay()+6)%7));
+ async function exportJournal(){try{await openDownloaded(new TextEncoder().encode(JSON.stringify({entries:journal.entries,conflicts:journal.conflicts},null,2)),`studypilot-journal-${today}.json`,'application/json');}catch{setError('Export could not be opened. Please try again.');}}
+ return <Screen tab="Daily Journal" decorated={false}><Brand back/><View style={{gap:18}}><View style={{gap:6}}><Txt variant="small" style={{letterSpacing:3,color:colors.success}}>PRIVATE SPACE</Txt><Txt variant="title">Daily Journal</Txt><Txt variant="muted" style={{fontSize:18}}>Your day, in your words.</Txt></View>
+ <Card style={{padding:20,gap:16,backgroundColor:colors.mint}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}><View style={{flex:1,gap:10}}><Txt variant="section" style={{fontSize:19}}>{new Date(today+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}</Txt><Txt variant="section" style={{fontSize:29}}>What happened today?</Txt><Txt variant="muted">Write about anything you’d like to remember.</Txt></View><Icon name="document" size={48} color={colors.success}/></View><Button title="Write today’s entry" disabled={!journal.ready} onPress={()=>router.push({pathname:'/journal-entry' as never,params:{date:today}})}/></Card>
+ <View style={{flexDirection:'row',gap:3}}>{Array.from({length:7},(_,i)=>addDays(start,i)).map(day=><Touch key={day} label={`Entries on ${day}`} selected={date===day} onPress={()=>setDate(date===day?'':day)} style={{flex:1,minWidth:0,paddingVertical:10,alignItems:'center',gap:7,backgroundColor:(date||today)===day?colors.mint:'transparent'}}><Txt variant="small">{new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})}</Txt><Txt variant="label">{Number(day.slice(-2))}</Txt><View style={{width:5,height:5,borderRadius:3,backgroundColor:journal.entries.some(e=>e.date===day)?colors.success:'transparent'}}/></Touch>)}</View>
+ <Field label="Search journal" placeholder="Find a memory" value={query} onChangeText={setQuery}/>{!!date&&<Button title="Show all dates" secondary onPress={()=>setDate('')}/>}
+ {!!(journal.error||error)&&<Notice error>{error||journal.error}</Notice>}{journal.pending>0&&<Txt variant="small">Saved on this device · Pending sync</Txt>}{!!journal.error&&<Button title="Retry sync" secondary onPress={()=>void journal.retry()}/>}
+ {journal.conflicts.map(c=><Card key={c.id} style={{padding:16,gap:10}}><Txt variant="section">Two versions to review</Txt><Txt variant="small">This device · {c.local.date}</Txt><Txt>{c.local.title}</Txt><Txt>{c.local.body}</Txt><Txt variant="small">Other device{c.remote.deleted?' · Deleted':''}</Txt><Txt>{c.remote.title}</Txt><Txt>{c.remote.body}</Txt><Button title="Keep both versions" onPress={()=>void journal.keepBoth(c.id).catch(e=>setError(e.message))}/></Card>)}
+ <Txt variant="section">{date?'Entries for this day':'Recent entries'}</Txt>{!journal.ready&&<Txt>Opening your private journal…</Txt>}{journal.ready&&!entries.length&&<Card style={{padding:22,gap:10}}><Txt variant="section">{query?'No matching entries.':'A page for your day.'}</Txt><Txt variant="muted">{query?'Try another word or date.':'Write as much or as little as you want.'}</Txt><Button title="Write an entry" onPress={()=>router.push({pathname:'/journal-entry' as never,params:{date:date||today}})}/></Card>}
+ {entries.map(entry=><Card key={entry.id}><Touch label={`Open entry ${entry.title||entry.date}`} onPress={()=>router.push({pathname:'/journal-entry' as never,params:{id:entry.id}})} style={{padding:16}}><View style={{flexDirection:'row',alignItems:'center',gap:10}}><View style={{flex:1,gap:4}}><Txt variant="small">{new Date(entry.date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}{entry.draft?' · Draft':''}</Txt>{!!entry.title&&<Txt variant="section">{entry.title}</Txt>}<Txt variant="muted" numberOfLines={2}>{entry.body||'Continue your draft'}</Txt>{entry.tags.length>0&&<Txt variant="small">{entry.tags.join(' · ')}</Txt>}</View><Icon name="chevron" size={19}/></View></Touch></Card>)}
+ <WritingAssistant kind="journal" entries={entries}/>
+ <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}}><Icon name="shield" size={17}/><Txt variant="small">Only you can see your journal.</Txt></View>
+ <Button title="Export journal" secondary disabled={!journal.ready} onPress={()=>void exportJournal()}/><Button title="Delete all journal data" secondary disabled={!journal.ready||!journal.entries.length} onPress={()=>setRemove(true)}/>
+ </View><Dialog visible={remove} title="Delete your journal?" onClose={()=>setRemove(false)} actions={<View style={{gap:10}}><Button title="Delete all entries" danger onPress={()=>void journal.removeAll().then(()=>setRemove(false)).catch(e=>{setError(e.message);setRemove(false);})}/><Button title="Keep journal" secondary onPress={()=>setRemove(false)}/></View>}>This removes every entry and attachment. Deletions sync when online. Export first if you want a copy.</Dialog></Screen>;
+}

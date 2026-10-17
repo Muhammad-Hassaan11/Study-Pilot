@@ -1,3 +1,4 @@
+import { JournalProvider } from '@/features/journal/provider';
 import { PlannerReminderScheduler } from '@/features/planner/reminder-provider';
 import { StudyProvider } from '@/features/study/provider';
 import { RoomsProvider } from '@/features/rooms/provider';
@@ -42,7 +43,7 @@ export default function RootLayout() {
   if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   if(databaseError)return <SafeAreaProvider><Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Local storage is unavailable</Txt><Notice error>{databaseError} Your existing data has not been reset.</Notice><Button title="Try again" onPress={()=>{setDatabaseError('');setDatabaseAttempt(value=>value+1);}}/></View></Screen></SafeAreaProvider>;
   if(!databaseReady)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
-  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></StudyProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></StudyProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
 }
 function AppRoutes(){
   const {loading,error,retry,account}=useFoundation();
@@ -66,7 +67,7 @@ function AppRoutes(){
       <Stack.Screen name="exams"/><Stack.Screen name="timetable"/><Stack.Screen name="deadlines"/>
       <Stack.Screen name="class-editor" options={{gestureEnabled:false}}/><Stack.Screen name="deadline-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="courses"/><Stack.Screen name="course/[id]"/>
-      <Stack.Screen name="notes"/><Stack.Screen name="customize-navigation"/>
+      <Stack.Screen name="notes"/><Stack.Screen name="journal"/><Stack.Screen name="journal-entry" options={{gestureEnabled:false}}/><Stack.Screen name="cv-builder"/><Stack.Screen name="customize-navigation"/>
       <Stack.Screen name="career"/><Stack.Screen name="career/[id]"/><Stack.Screen name="career-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-note" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-editor" options={{gestureEnabled:false}}/>

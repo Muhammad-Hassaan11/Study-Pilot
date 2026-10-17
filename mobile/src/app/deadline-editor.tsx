@@ -46,7 +46,7 @@ export default function DeadlineEditor() {
 function Editor() {
   const notifications=useNotifications();
   const now = usePlannerClock();
-  const params = useLocalSearchParams<{ id?: string; course?: string; type?: string }>(),
+  const params = useLocalSearchParams<{ id?: string; course?: string; type?: string; title?:string; fromJournal?:string }>(),
     { data } = usePlanner(),
     { data: academics } = useCourses(),
     { profile } = useFoundation(),
@@ -57,7 +57,7 @@ function Editor() {
     existing
       ? { ...existing }
       : {
-          title: "",
+          title: params.title || "",
           courseId:
             params.course ||
             academics.courses.find((c) => !c.archived)?.id ||
@@ -69,7 +69,7 @@ function Editor() {
           timezone: profile?.timezone || "UTC",
           fold: "",
           notes: "",
-          reminders: [...notifications.preferences.offsets],
+          reminders: params.fromJournal ? [] : [...notifications.preferences.offsets],
         },
   );
   const [errors, setErrors] = useState<Record<string, string>>({}),

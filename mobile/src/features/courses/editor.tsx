@@ -7,6 +7,7 @@ import { useStudyTheme } from '@/theme/provider';
 import { CoursesGate, LoadNotice, MissingCourse, PeriodPicker, SavedConflict, useDraftGuard } from './components';
 import { useCourses } from './provider';
 import { courseColors, validateCourse, validatePeriod, type Change, type CourseDraft, type PeriodDraft } from './model';
+import {DatePickerField} from '@/components/date-time-picker';
 
 export function AcademicEditor({ kind }: { kind: 'course' | 'period' }) {
   return <CoursesGate><Editor kind={kind}/></CoursesGate>;
@@ -65,8 +66,8 @@ function Editor({ kind }: { kind: 'course' | 'period' }) {
         <Notice>Add classes from the course details after saving.</Notice>
       </> : <>
         <Field ref={ref => { fields.current.name = ref; }} label="Period name" value={period.name} onChangeText={value => editPeriod('name', value)} error={errors.name} hint="Required · up to 100 characters" editable={!saving}/>
-        <Field ref={ref => { fields.current.start = ref; }} label="Start date (optional)" value={period.start} onChangeText={value => editPeriod('start', value)} placeholder="YYYY-MM-DD" error={errors.start} editable={!saving} autoCapitalize="none"/>
-        <Field ref={ref => { fields.current.end = ref; }} label="End date (optional)" value={period.end} onChangeText={value => editPeriod('end', value)} placeholder="YYYY-MM-DD" error={errors.end} editable={!saving} autoCapitalize="none"/>
+        <DatePickerField label="Start date (optional)" value={period.start} onChange={value => editPeriod('start', value)} error={errors.start} disabled={saving} optional/>
+        <DatePickerField label="End date (optional)" value={period.end} onChange={value => editPeriod('end', value)} error={errors.end} disabled={saving} optional/>
         <Notice>Leaving dates blank keeps them unknown. Editing this period changes its label and boundaries for all its courses.</Notice>
       </>}
       {saved && !dirty && <Notice>{kind === 'course' ? 'Course saved.' : 'Academic period saved.'}</Notice>}

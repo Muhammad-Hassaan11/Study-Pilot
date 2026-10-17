@@ -3,14 +3,15 @@ import { createContext,useContext,useEffect,useState,type ReactNode } from 'reac
 import { useFoundation } from '@/features/foundation/provider';
 import type { IconName } from '@/components/icon';
 
-export const shortcutIds=['courses','focus','timetable','rooms','exams','deadlines','notes','career'] as const;
+export const shortcutIds=['courses','focus','timetable','rooms','exams','deadlines','notes','journal','career'] as const;
 export type ShortcutId=typeof shortcutIds[number];
 export type Shortcut={id:ShortcutId;name:string;icon:IconName;href:string};
 export const shortcuts:Record<ShortcutId,Shortcut>={
  courses:{id:'courses',name:'My Courses',icon:'book',href:'/courses'},focus:{id:'focus',name:'Focus',icon:'clock',href:'/focus'},
  timetable:{id:'timetable',name:'Timetable',icon:'calendar',href:'/timetable'},rooms:{id:'rooms',name:'Project Rooms',icon:'people',href:'/rooms'},
  exams:{id:'exams',name:'Exam Datesheet',icon:'document',href:'/exams'},deadlines:{id:'deadlines',name:'Deadlines',icon:'bell',href:'/deadlines'},
- notes:{id:'notes',name:'Notes',icon:'document',href:'/notes'},
+ notes:{id:'notes',name:'Study Notes',icon:'document',href:'/notes'},
+ journal:{id:'journal',name:'Daily Journal',icon:'document',href:'/journal'},
  career:{id:'career',name:'Careers',icon:'briefcase',href:'/career'},
 };
 export const defaultShortcuts:[ShortcutId,ShortcutId]=['courses','focus'];

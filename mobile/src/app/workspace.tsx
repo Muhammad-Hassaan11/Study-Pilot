@@ -1,23 +1,18 @@
-import { useStudy } from '@/features/study/provider';
 import { View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Avatar, Brand, Card, Screen, Touch, Txt } from '@/components/ui';
-import { Icon, Orbit } from '@/components/icon';
-import { destinations } from '@/features/foundation/model';
-import { useFoundation } from '@/features/foundation/provider';
+import { Brand, Card, Screen, Touch, Txt } from '@/components/ui';
+import { Icon, type IconName } from '@/components/icon';
 import { useStudyTheme } from '@/theme/provider';
-
+const groups: { title:string; rows:[string,string,IconName,string][] }[] = [
+ {title:'Study',rows:[['My Courses','View and manage your courses','book','/courses'],['Study Notes','Lecture material by course','book','/notes'],['Daily Journal','Your private daily record','document','/journal'],['Exam Datesheet','View upcoming exams and preparation','calendar','/exams'],['Focus','Focus timer and study sessions','clock','/focus']]},
+ {title:'Plan',rows:[['Deadlines','Tasks, assignments, and due dates','bell','/deadlines'],['Timetable','Classes and weekly schedule','calendar','/timetable']]},
+ {title:'Collaborate',rows:[['Project Rooms','Work together on group projects','people','/rooms']]},
+ {title:'Career',rows:[['Career Tracker','Track applications and opportunities','briefcase','/career'],['CV Builder','Create and manage CVs','document','/cv-builder']]},
+ {title:'Preferences',rows:[['Customize Navigation','Choose your bottom-navigation shortcuts','more','/customize-navigation'],['Settings','Account, notifications, privacy, and app preferences','settings','/settings']]},
+];
 export default function Workspace(){
-  const study=useStudy();
-  const {profile,lastDestination}=useFoundation();const {colors}=useStudyTheme();
-  return <Screen tab="More"><Brand back/><View style={{marginTop:7,marginBottom:25,gap:7}}><Txt variant="title" accessibilityRole="header">Your workspace</Txt><Txt variant="muted" style={{fontSize:18}}>All your study tools in one place.</Txt></View>
-    <View style={{gap:8}}>{destinations.map(item=>{
-      const selected=lastDestination===item.id;
-      const title=item.id==='focus'?(study.session?'Resume focus':'Start focus'):item.title;
-      const content=<View style={{flexDirection:'row',alignItems:'center',gap:20,paddingVertical:15,paddingHorizontal:18,minHeight:62}}><Icon name={item.icon} size={28}/><Txt variant="label" style={{flex:1,fontSize:18}}>{title}</Txt>{item.available?<>{selected&&<View style={{height:8,width:8,borderRadius:4,backgroundColor:colors.ink}}/>}<Icon name="chevron" size={19}/></>:<Txt variant="small" style={{fontSize:10}}>SOON</Txt>}</View>;
-      return <Card key={item.id} style={{backgroundColor:selected?colors.mint:colors.surface,opacity:item.available?1:.58}}>{item.available?<Touch label={title} selected={selected} onPress={()=>router.navigate(item.href as Href)}>{content}</Touch>:<View accessibilityLabel={item.title+', coming soon'}>{content}</View>}</Card>;
-    })}</View>
-    <View style={{marginTop:22,borderTopWidth:1,borderColor:colors.border,paddingTop:16}}><Touch label="Open profile" onPress={()=>router.push('/profile')}><View style={{flexDirection:'row',gap:16,alignItems:'center',paddingVertical:3}}><Avatar name={profile?.name??''} size={56}/><View style={{flex:1,gap:2}}><Txt variant="label">{profile?.name||'Your profile'}</Txt><Txt variant="muted">Student workspace</Txt></View></View></Touch></View>
-    <View style={{flex:1,minHeight:35}}><Orbit bottom/></View>
-  </Screen>;
+ const {colors}=useStudyTheme();
+ return <Screen tab="More" decorated={false}><Brand/><View style={{gap:7,marginBottom:24}}><Txt variant="title">Your workspace</Txt><Txt variant="muted" style={{fontSize:18}}>Everything else, in one place.</Txt></View>
+  <View style={{gap:22}}>{groups.map(group=><View key={group.title} style={{gap:10}}><Txt variant="section">{group.title}</Txt><Card>{group.rows.map(([title,description,icon,href],index)=><Touch key={href} label={title} onPress={()=>router.navigate(href as Href)} style={{borderRadius:0,backgroundColor:['/notes','/journal'].includes(href)?colors.mint:colors.surface}}><View style={{flexDirection:'row',alignItems:'center',gap:14,padding:14,borderBottomWidth:index<group.rows.length-1?1:0,borderColor:colors.border}}><View style={{width:44,height:44,borderRadius:22,backgroundColor:colors.muted,alignItems:'center',justifyContent:'center'}}><Icon name={icon} size={25}/></View><View style={{flex:1,gap:3}}><Txt variant="section" style={{fontSize:20}}>{title}</Txt><Txt variant="muted" style={{fontSize:13}}>{description}</Txt></View><Icon name="chevron" size={18}/></View></Touch>)}</Card></View>)}</View>
+ </Screen>;
 }

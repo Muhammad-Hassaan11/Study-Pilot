@@ -1,3 +1,4 @@
+import { readPrivate } from '@/features/writing/private-storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -34,7 +35,7 @@ async function finishCleanup(raw:string){
   if(typeof owner!=='string'||!owner||typeof discard!=='boolean')throw new Error('Cleanup record needs recovery.');
   await cancelFocusReminders(owner);await cancelPlannerReminders(owner);
   await clearCachedOwner(owner,discard);
-  const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith('studypilot.')&&(key.endsWith(owner)||key.startsWith('studypilot.ai.'+owner+'.')));
+  const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith('studypilot.')&&(key.endsWith(owner)||key===`studypilot.notes.v1.${owner}.encrypted`||key.startsWith('studypilot.ai.'+owner+'.')));
   await AsyncStorage.multiRemove(keys);
   await AsyncStorage.removeItem(localOwnerKey);
   if(supabase){const result=await supabase.auth.signOut({scope:'local'});if(result.error)throw result.error;}
@@ -283,6 +284,12 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     if(busy.current)throw new Error('A profile change is saving. Please try again.');
     const previous=stateRef.current;
     if(!previous.account)return;
+    if(!discard){
+      for(const key of [`studypilot.journal.v1.${previous.account.id}`,`studypilot.notes.v1.${previous.account.id}.encrypted`]){
+        const raw=await readPrivate(previous.account.id,key);
+        if(raw){const writing=JSON.parse(raw);if(writing.pending?.length||writing.conflicts?.length)throw new Error('Sync or review your notes and journal before signing out, or explicitly discard pending changes.');}
+      }
+    }
     if(Platform.OS!=='web'){
       await loadOfflineStudy(previous.account.id,await AsyncStorage.getItem(`studypilot.study.v1.${previous.account.id}`));
       if(!discard&&(await pendingOperations(previous.account.id)).length)

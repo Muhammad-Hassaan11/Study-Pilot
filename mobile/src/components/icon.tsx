@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useStudyTheme } from '@/theme/provider';
 const decorative = Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false };
-export type IconName = 'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'globe'|'logout'|'close';
+export type IconName = 'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'link'|'globe'|'logout'|'close';
 const paths: Record<IconName, string> = {
   'cloud-off': 'M3 3l18 18M5 8a6 6 0 0 0 0 12h12M9 4a7 7 0 0 1 11 7 4 4 0 0 1 1 7',
   refresh: 'M20 7A9 9 0 0 0 4 6L2 9m0-6v6h6M4 17a9 9 0 0 0 16 1l2-3m0 6v-6h-6',
@@ -27,7 +27,7 @@ const paths: Record<IconName, string> = {
   clock: 'M12 6v6l4 3M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
   trash: 'M3 6h18M9 6V2h6v4M6 6l1 16h10l1-16M10 10v8M14 10v8',
   shield: 'M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6l9-4zm-5 9l3 3 7-7',
-  check: 'M4 12l5 5L20 5', globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM2 12h20M12 2c6 6 6 14 0 20-6-6-6-14 0-20z',
+  check: 'M4 12l5 5L20 5', link: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2', globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM2 12h20M12 2c6 6 6 14 0 20-6-6-6-14 0-20z',
   logout: 'M10 3H3v18h7M8 12h14M17 7l5 5-5 5', close: 'M5 5l14 14M19 5L5 19',
 };
 export function Icon({ name, size=24, color, filled=false }: { name: IconName; size?: number; color?: string; filled?: boolean }) {

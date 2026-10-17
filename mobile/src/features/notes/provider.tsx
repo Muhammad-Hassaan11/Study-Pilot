@@ -1,31 +1,33 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { randomUUID } from 'expo-crypto';
-import { addNetworkStateListener } from 'expo-network';
-import { AppState } from 'react-native';
-import { createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode } from 'react';
-import { useFoundation } from '@/features/foundation/provider';
-import { supabase } from '@/lib/supabase';
-import { emptyNotes,notesKey,parseNotes,type CourseNote,type NoteDraft,type NoteStore } from './model';
-
-type NotesContext={notes:CourseNote[];pending:number;ready:boolean;error:string;save:(draft:NoteDraft,id?:string)=>Promise<CourseNote>;remove:(id:string)=>Promise<void>;refresh:()=>Promise<void>};
+import {randomUUID} from 'expo-crypto';
+import {addNetworkStateListener} from 'expo-network';
+import {AppState} from 'react-native';
+import {createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
+import {useFoundation} from '@/features/foundation/provider';
+import {supabase} from '@/lib/supabase';
+import {readPrivate,writePrivate} from '@/features/writing/private-storage';
+import {emptyNotes,notesKey,parseNotes,type CourseNote,type NoteDraft,type NoteStore} from './model';
+type Conflict={id:string;local:CourseNote;remote:CourseNote};
+type NotesContext={notes:CourseNote[];conflicts:Conflict[];pending:number;ready:boolean;error:string;save:(draft:NoteDraft,id?:string,expectedRevision?:number)=>Promise<CourseNote>;remove:(id:string,expectedRevision?:number)=>Promise<void>;refresh:()=>Promise<void>;keepBoth:(id:string)=>Promise<void>};
 const Context=createContext<NotesContext|null>(null);
+function fromRow(row:Record<string,any>):CourseNote{return {id:row.id,owner:row.owner,courseId:row.course_id,title:row.title,content:row.content,category:row.category,pinned:row.pinned,draft:row.draft,aiAssisted:row.ai_assisted,noteDate:row.note_date??row.created_at.slice(0,10),createdAt:Date.parse(row.created_at),updatedAt:Date.parse(row.updated_at),revision:row.revision,deleted:row.deleted,attachments:row.attachments??[],relatedTopic:row.related_topic??''};}
 export function NotesProvider({children}:{children:ReactNode}){const {account}=useFoundation();return <Owned key={account?.id??'none'} owner={account?.kind==='google'?account.id:''}>{children}</Owned>;}
 function Owned({owner,children}:{owner:string;children:ReactNode}){
- const [store,setStore]=useState<NoteStore>(emptyNotes(owner)),[ready,setReady]=useState(!owner),[error,setError]=useState('');const current=useRef(store),syncing=useRef(false);
- const persist=useCallback(async(next:NoteStore)=>{current.current=next;setStore(next);await AsyncStorage.setItem(notesKey(owner),JSON.stringify(next));},[owner]);
- const sync=useCallback(async()=>{if(!owner||!supabase||syncing.current)return;syncing.current=true;try{
-   let local=current.current;
-   for(const pending of [...local.pending]){const result=await supabase.rpc('mutate_mobile_note',{change:{operation:pending.operation,...pending.note}});if(result.error)throw new Error(result.error.message);local={...local,pending:local.pending.filter(item=>item.operation!==pending.operation)};await persist(local);}
-   const result=await supabase.from('mobile_course_notes').select('*').eq('owner',owner);if(result.error)throw new Error(result.error.message);
-   const remote=(result.data??[]).map(row=>({id:row.id,owner:row.owner,courseId:row.course_id,title:row.title,content:row.content,category:row.category,pinned:row.pinned,draft:row.draft,aiAssisted:row.ai_assisted,noteDate:row.note_date??row.created_at.slice(0,10),createdAt:Date.parse(row.created_at),updatedAt:Date.parse(row.updated_at),revision:row.revision,deleted:row.deleted})) as CourseNote[];
-   const pendingIds=new Set(local.pending.map(item=>item.note.id)),merged=new Map(local.notes.map(note=>[note.id,note]));for(const note of remote)if(!pendingIds.has(note.id))merged.set(note.id,note);
-   await persist({...local,notes:[...merged.values()]});setError('');
- }catch(e){setError(e instanceof Error?e.message:'Notes will sync when the connection returns.');}finally{syncing.current=false;}},[owner,persist]);
- const refresh=useCallback(async()=>{await sync();},[sync]);
- useEffect(()=>{let active=true;void AsyncStorage.getItem(notesKey(owner)).then(raw=>{if(active){const next=parseNotes(raw,owner);current.current=next;setStore(next);setReady(true);void sync();}}).catch(e=>{if(active){setError(String(e));setReady(true);}});const app=AppState.addEventListener('change',v=>{if(v==='active')void sync();});const net=addNetworkStateListener(v=>{if(v.isConnected!==false&&v.isInternetReachable!==false)void sync();});return()=>{active=false;app.remove();net.remove();};},[owner,sync]);
- async function queue(note:CourseNote){const next={...current.current,notes:[...current.current.notes.filter(n=>n.id!==note.id),note],pending:[...current.current.pending.filter(p=>p.note.id!==note.id),{operation:randomUUID(),note}]};await persist(next);void sync();return note;}
- async function save(draft:NoteDraft,id=randomUUID()){const prior=current.current.notes.find(n=>n.id===id),now=Date.now();return queue({...draft,id,owner,createdAt:prior?.createdAt??now,updatedAt:now,revision:(prior?.revision??0)+1,deleted:false});}
- async function remove(id:string){const prior=current.current.notes.find(n=>n.id===id);if(prior)await queue({...prior,deleted:true,updatedAt:Date.now(),revision:prior.revision+1});}
- return <Context.Provider value={{notes:store.notes.filter(n=>!n.deleted),pending:store.pending.length,ready,error,save,remove,refresh}}>{children}</Context.Provider>;
+ const [store,setStore]=useState<NoteStore>(emptyNotes(owner)),[ready,setReady]=useState(false),[error,setError]=useState('');
+ const current=useRef(store),syncing=useRef(false),loaded=useRef(false),alive=useRef(true),tail=useRef(Promise.resolve());
+ const mutate=useCallback((change:(s:NoteStore)=>NoteStore)=>{const work=tail.current.then(async()=>{if(!alive.current)throw new Error('Account changed.');const next=change(current.current);await writePrivate(owner,notesKey(owner)+'.encrypted',JSON.stringify(next));current.current=next;if(alive.current)setStore(next);});tail.current=work.catch(()=>{});return work;},[owner]);
+ const sync=useCallback(async function runSync(){if(!owner||!supabase||!loaded.current||syncing.current||!alive.current)return;syncing.current=true;try{
+  for(const pending of [...current.current.pending]){const result=await supabase.rpc('mutate_mobile_note',{change:{operation:pending.operation,...pending.note,baseRevision:pending.baseRevision??pending.note.revision-1}});if(result.error)throw new Error(result.error.message);if(!alive.current)return;
+   if(result.data?.conflict)await mutate(s=>({...s,pending:s.pending.filter(p=>p.note.id!==pending.note.id),conflicts:[...(s.conflicts??[]).filter(c=>c.id!==pending.note.id),{id:pending.note.id,local:s.notes.find(n=>n.id===pending.note.id)??pending.note,remote:fromRow(result.data.entry)}]}));
+   else await mutate(s=>({...s,pending:s.pending.filter(p=>p.operation!==pending.operation).map(p=>p.note.id===pending.note.id?{...p,baseRevision:pending.note.revision}:p)}));
+  }
+  const result=await supabase.from('mobile_course_notes').select('*').eq('owner',owner);if(result.error)throw new Error(result.error.message);if(!alive.current)return;
+  await mutate(s=>{const protectedIds=new Set([...s.pending.map(p=>p.note.id),...(s.conflicts??[]).map(c=>c.id)]),merged=new Map(s.notes.map(n=>[n.id,n]));for(const row of result.data??[]){const note=fromRow(row);if(!protectedIds.has(note.id))merged.set(note.id,note);}return {...s,notes:[...merged.values()]};});setError('');if(current.current.pending.length)setTimeout(()=>void runSync(),250);
+ }catch(e){if(alive.current)setError(e instanceof Error?e.message:'Notes will sync when the connection returns.');}finally{syncing.current=false;}},[owner,mutate]);
+ useEffect(()=>{alive.current=true;void (async()=>{let raw=await readPrivate(owner,notesKey(owner)+'.encrypted');if(!raw){raw=await AsyncStorage.getItem(notesKey(owner));if(raw){parseNotes(raw,owner);await writePrivate(owner,notesKey(owner)+'.encrypted',raw);await AsyncStorage.removeItem(notesKey(owner));}}if(!alive.current)return;current.current=parseNotes(raw,owner);setStore(current.current);loaded.current=true;setReady(true);void sync();})().catch(()=>setError('Saved notes could not be opened. Stored data has not been changed. Restart to retry.'));const app=AppState.addEventListener('change',v=>{if(v==='active')void sync();});const net=addNetworkStateListener(v=>{if(v.isConnected&&v.isInternetReachable!==false)void sync();});return()=>{alive.current=false;app.remove();net.remove();};},[owner,sync]);
+ async function save(draft:NoteDraft,id=randomUUID(),expectedRevision?:number){if(!loaded.current||!owner)throw new Error('Wait for your notes to open.');if(!draft.courseId||!draft.title.trim())throw new Error('Choose a course and give your note a title.');let note!:CourseNote;await mutate(s=>{if(s.conflicts?.some(c=>c.id===id))throw new Error('Keep both versions before editing this note.');const prior=s.notes.find(n=>n.id===id),pending=s.pending.find(p=>p.note.id===id);note={...prior,...draft,id,owner,createdAt:prior?.createdAt??Date.now(),updatedAt:Date.now(),revision:(prior?.revision??0)+1,deleted:false};if(expectedRevision!==undefined&&prior&&prior.revision!==expectedRevision)return {...s,notes:[...s.notes.filter(n=>n.id!==id),note],pending:s.pending.filter(p=>p.note.id!==id),conflicts:[...(s.conflicts??[]),{id,local:note,remote:prior}]};return {...s,notes:[...s.notes.filter(n=>n.id!==id),note],pending:[...s.pending.filter(p=>p.note.id!==id),{operation:randomUUID(),note,baseRevision:pending?.baseRevision??prior?.revision??0}]};});void sync();return note;}
+ async function remove(id:string,expectedRevision?:number){await mutate(s=>{const prior=s.notes.find(n=>n.id===id);if(!prior)return s;if(expectedRevision!==undefined&&prior.revision!==expectedRevision)throw new Error('This writing changed on another device. Return to the list to review it before deleting.');if(s.conflicts?.some(c=>c.id===id))throw new Error('Keep both versions before deleting this note.');const note={...prior,deleted:true,updatedAt:Date.now(),revision:prior.revision+1};return {...s,notes:s.notes.map(n=>n.id===id?note:n),pending:[...s.pending.filter(p=>p.note.id!==id),{operation:randomUUID(),note,baseRevision:s.pending.find(p=>p.note.id===id)?.baseRevision??prior.revision}]};});void sync();}
+ async function keepBoth(id:string){await mutate(s=>{const c=s.conflicts?.find(c=>c.id===id);if(!c)return s;const copy={...c.local,id:randomUUID(),title:c.local.title.slice(0,140)+' (device copy)',revision:1,deleted:false};return {...s,notes:[...s.notes.filter(n=>n.id!==id),c.remote,copy],conflicts:s.conflicts?.filter(c=>c.id!==id),pending:[...s.pending,{operation:randomUUID(),note:copy,baseRevision:0}]};});void sync();}
+ return <Context.Provider value={{notes:store.notes.filter(n=>!n.deleted),conflicts:store.conflicts??[],pending:store.pending.length,ready,error,save,remove,refresh:sync,keepBoth}}>{children}</Context.Provider>;
 }
 export function useNotes(){const value=useContext(Context);if(!value)throw new Error('NotesProvider is missing.');return value;}

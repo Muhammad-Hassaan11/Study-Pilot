@@ -44,14 +44,14 @@ export function Brand({back=false}: {back?:boolean}) {
 export function PageHeader({title,back,onCancel}: {title:string;back:()=>void;onCancel?:()=>void}) {
   return <View style={[styles.brand,{marginBottom:25}]}><Touch label="Back" onPress={back} style={{marginLeft:-12}}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{flex:1}}>{title}</Txt>{onCancel&&<Touch label="Cancel" onPress={onCancel}><Txt>Cancel</Txt></Touch>}</View>;
 }
-type TabName='Overview'|'Timetable'|'AI'|'Exams'|'Deadlines'|'Rooms'|'Courses'|'Focus'|'Notes'|'Careers'|'More';
+type TabName='Overview'|'Timetable'|'AI'|'Exams'|'Deadlines'|'Rooms'|'Courses'|'Focus'|'Notes'|'Daily Journal'|'Careers'|'More';
 export function BottomTabs({active}: {active:TabName}) {
   const {colors}=useStudyTheme();const insets=useSafeAreaInsets(),preferences=useNavigationPreferences();
   const custom=preferences.value.map(id=>shortcuts[id]);
   const tabs:{name:string;icon:IconName;href:Href}[]=[{name:'Overview',icon:'home',href:'/overview'},{name:custom[0].name,icon:custom[0].icon,href:custom[0].href as Href},{name:'AI',icon:'sparkle',href:'/ai-planner'},{name:custom[1].name,icon:custom[1].icon,href:custom[1].href as Href},{name:'More',icon:'more',href:'/workspace'}];
-  const selected=active==='Rooms'?'Project Rooms':active==='Exams'?'Exam Datesheet':active==='Courses'?'My Courses':active;
+  const selected=active==='Notes'?'Study Notes':active==='Rooms'?'Project Rooms':active==='Exams'?'Exam Datesheet':active==='Courses'?'My Courses':active;
   return <View style={{backgroundColor:colors.background,borderTopWidth:1,borderTopColor:colors.border,paddingTop:5,paddingHorizontal:10,paddingBottom:Math.max(insets.bottom,8),flexDirection:'row'}}>{tabs.map(tab=>
-    <Touch key={tab.name} label={tab.name==='AI'?'StudyPilot AI':tab.name} selected={selected===tab.name} onPress={()=>router.navigate(tab.href)} style={{flex:1,paddingVertical:7,gap:4,alignItems:'center',backgroundColor:selected===tab.name?colors.mint:'transparent'}}>{tab.name==='AI'?<View style={{height:54,width:54,borderRadius:27,backgroundColor:'#FFC35C',marginTop:-24,alignItems:'center',justifyContent:'center',borderWidth:4,borderColor:colors.background}}><Icon name="sparkle" size={28} color="#103747" filled/></View>:<Icon name={tab.icon} size={24} filled={selected===tab.name&&tab.name==='Overview'}/>}<Txt variant="small" numberOfLines={1} style={{fontSize:10,color:colors.ink,fontFamily:selected===tab.name?fonts.semibold:fonts.regular}}>{tab.name}</Txt></Touch>
+    <Touch key={tab.name} label={tab.name==='AI'?'StudyPilot AI':tab.name} selected={selected===tab.name} onPress={()=>router.navigate(tab.href)} style={{flex:1,paddingVertical:7,gap:4,alignItems:'center',backgroundColor:(selected===tab.name||(tab.name==='More'&&!tabs.some(t=>t.name===selected)))?colors.mint:'transparent'}}>{tab.name==='AI'?<View style={{height:54,width:54,borderRadius:27,backgroundColor:'#FFC35C',marginTop:-24,alignItems:'center',justifyContent:'center',borderWidth:4,borderColor:colors.background}}><Icon name="sparkle" size={28} color="#103747" filled/></View>:<Icon name={tab.icon} size={24} filled={selected===tab.name&&tab.name==='Overview'}/>}<Txt variant="small" numberOfLines={1} style={{fontSize:10,color:colors.ink,fontFamily:selected===tab.name?fonts.semibold:fonts.regular}}>{tab.name}</Txt></Touch>
   )}</View>;
 }
 export function Screen({children,tab,footer,decorated=true}: {children:ReactNode;tab?:TabName;footer?:ReactNode;decorated?:boolean}) {

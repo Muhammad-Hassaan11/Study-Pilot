@@ -35,6 +35,7 @@ import {
 } from "@/features/planner/model";
 import { addDays, localParts, weekday } from "@/features/planner/time";
 import { useStudyTheme } from "@/theme/provider";
+import {DatePickerField,TimePickerField} from '@/components/date-time-picker';
 export default function ClassEditor() {
   return (
     <PlannerGate>
@@ -325,7 +326,7 @@ function Editor() {
         {field("room", "Room (optional)", "Up to 160 characters")}
         {field("instructor", "Instructor (optional)")}
         {!single&&<Choices label="Recurrence" options={[{id:'once',name:'Once'},{id:'weekly',name:'Weekly'}]} value={draft.recurrence??'weekly'} onChange={v=>update('recurrence',v as 'once'|'weekly')}/>}
-        {!single&&draft.recurrence!=='once'&&field("until", "Repeat until (optional)", "YYYY-MM-DD; blank means the period end or no end date")}
+        {!single&&draft.recurrence!=='once'&&<DatePickerField label="Repeat until (optional)" value={draft.until??''} onChange={value=>update('until',value)} error={errors.until} disabled={editor.saving} optional/>}
 
         {!single && (
           <View style={{ gap: 10 }}>
@@ -371,8 +372,8 @@ function Editor() {
             {errors.days && <Notice error>{errors.days}</Notice>}
           </View>
         )}
-        {field("start", "Start time", "24-hour HH:MM")}
-        {field("end", "End time", "24-hour HH:MM")}
+        <TimePickerField label="Start time" value={draft.start} onChange={value=>update('start',value)} error={errors.start} disabled={editor.saving}/>
+        <TimePickerField label="End time" value={draft.end} onChange={value=>update('end',value)} error={errors.end} disabled={editor.saving}/>
         <Card style={{ padding: 15, gap: 5 }}>
           <Txt variant="label">Academic period</Txt>
           <Txt>
@@ -387,24 +388,7 @@ function Editor() {
           </Txt>
         </Card>
         {!single && (
-          <Field
-            ref={(r) => {
-              fields.current.from = r;
-            }}
-            label={series ? "Apply from date" : "First recurrence date"}
-            value={from}
-            onChangeText={(v) => {
-              setFrom(v);
-              confirm("");
-            }}
-            error={errors.from}
-            hint={
-              series
-                ? "YYYY-MM-DD · tomorrow or later; history is preserved"
-                : "YYYY-MM-DD · period dates bound this schedule"
-            }
-            editable={!editor.saving}
-          />
+          <DatePickerField label={series ? "Apply from date" : "First recurrence date"} value={from} onChange={value=>{setFrom(value);confirm('');}} error={errors.from} disabled={editor.saving}/>
         )}
         {field(
           "timezone",
