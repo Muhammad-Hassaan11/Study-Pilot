@@ -3,7 +3,7 @@
 **Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
 **Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
 
-**Note**: This template is filled in by the `/sp.plan` command. See `.chatgpt/commands/sp.plan.md` for the execution workflow. Product phases are defined in `specs/spec.md`; research/design stages below are planning stages, not replacement product phases.
+**Note**: This template is filled in by the `/sp.plan` command. See `.chatgpt/commands/sp.plan.md` for the execution workflow. Product phases are defined in `specs/web/spec.md`; research/design stages below are planning stages, not replacement product phases.
 
 ## Summary
 
@@ -38,7 +38,7 @@
 - Address persistence, retry, stale edits, recovery, deletion, and applicable retention/reporting decisions.
 - Include phone/keyboard/theme verification and realistic performance measurement for affected journeys.
 - For Study Help, cover source revision/coverage, output evaluation, explicit external sharing, and bounded quota/generation work.
-- Resolve applicable launch decisions in `specs/spec.md`; do not invent privileges, provider behavior, or retention promises.
+- Resolve applicable launch decisions in `specs/web/spec.md`; do not invent privileges, provider behavior, or retention promises.
 - Trace planned changes to the affected phase requirement IDs. Document any constitutional exception below.
 
 ## Project Structure
@@ -46,7 +46,7 @@
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
+specs/web/[###-feature]/
 ├── plan.md              # This file (/sp.plan command output)
 ├── research.md          # Phase 0 output (/sp.plan command)
 ├── data-model.md        # Phase 1 output (/sp.plan command)

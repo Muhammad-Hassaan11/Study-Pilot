@@ -8,6 +8,8 @@ export type Message = {
     resource_id: string | null;
     at: string;
 };
+export type Reaction={message:string;emoji:string;count:number;mine:boolean};
+export const reactionEmojis=['👍','❤️','😂','🎉','👏','✅','😮','😢'] as const;
 export type Resource = {
     id: string;
     room_id: string;
@@ -29,6 +31,8 @@ export type Resource = {
 };
 export const reminderTypes = ['Task', 'Practice session', 'Meeting', 'Submission'] as const;
 export type Reminder = {
+    completed_at?:string|null;
+    assignees?:string[];
     id: string;
     room_id: string;
     kind: typeof reminderTypes[number];
@@ -60,7 +64,13 @@ export function mergeMessages(current: Message[], incoming: Message[]) {
     return [...new Map([...current, ...incoming].map(m => [m.id, m])).values()].sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
 }
 export function upcomingReminders(items: Reminder[], tasks: RoomTask[], now: number) {
-    return items.filter(r => !r.cancelled && Date.parse(r.due) >= now && (!r.task_id || tasks.some(t => t.id === r.task_id && t.deletedAt === null && t.status !== 'Done'))).sort((a, b) => Date.parse(a.due) - Date.parse(b.due) || a.id.localeCompare(b.id));
+    return items.filter(r => !r.cancelled && !r.completed_at && Date.parse(r.due) >= now && (!r.task_id || tasks.some(t => t.id === r.task_id && t.deletedAt === null && t.status !== 'Done'))).sort((a, b) => Date.parse(a.due) - Date.parse(b.due) || a.id.localeCompare(b.id));
+}
+export function resourceSize(bytes?:number){if(bytes===undefined)return '';return bytes>=1000000?`${(bytes/1000000).toFixed(1)} MB`:`${Math.max(1,Math.round(bytes/1000))} KB`;}
+export function resourceLabel(resource:Resource){return resource.kind==='file'?(resource.filename?.split('.').at(-1)?.toUpperCase()||'File'):resource.kind==='link'?'Link':'Note';}
+export function librarySections(items:Resource[],query:string,kind:'all'|'file'|'link'|'note',sort:'latest'|'oldest'|'name'){
+ const filtered=searchResources(items,query).filter(r=>kind==='all'||r.kind===kind).sort((a,b)=>sort==='name'?a.title.localeCompare(b.title):sort==='oldest'?a.at.localeCompare(b.at):b.at.localeCompare(a.at));
+ return {pinned:filtered.filter(r=>!!r.pinned_by),recent:filtered.filter(r=>!r.pinned_by)};
 }
 export function searchResources(items: Resource[], query: string) {
     const term = query.trim().toLocaleLowerCase();

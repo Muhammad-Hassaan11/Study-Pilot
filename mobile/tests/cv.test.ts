@@ -1,0 +1,8 @@
+import {test} from 'node:test';
+import {strict as assert} from 'node:assert';
+import {cvCompletion,emptyCv,moveSection,parseCvs} from '../src/features/cv/model.ts';
+import {cvPdf,encodePdf,decodePdf} from '../src/features/cv/pdf.ts';
+test('CV completion is based on saved fields and missing requirements',()=>{const cv=emptyCv('one');assert.equal(cvCompletion(cv).percent,0);assert.deepEqual(cvCompletion(cv).missing,['Name','Email','Education']);cv.name='Sara Ahmed';cv.email='sara@example.com';cv.education=[{id:'e',title:'BS Computer Science',subtitle:'University',dates:'2021–2025',location:'',bullets:[]}];assert.equal(cvCompletion(cv).ready,true);assert.equal(cvCompletion(cv).percent,43);});
+test('reordering and legacy import preserve content',()=>{const cv=emptyCv('one');const moved=moveSection(cv,'projects',-1);assert.equal(moved.order.indexOf('projects'),cv.order.indexOf('projects')-1);assert.equal(cv.order.indexOf('projects'),5);const old=parseCvs(null,'Sara\nExperience');assert.equal(old[0].summary,'Sara\nExperience');assert.equal(old[0].title,'Imported CV');});
+test('attached PDF stores the exact generated snapshot',()=>{const cv=emptyCv('one');cv.name='Sara Ahmed';cv.summary='Built a student planner.';const first=cvPdf(cv),saved=encodePdf(first);cv.summary='Changed later';assert.equal(new TextDecoder().decode(decodePdf(saved)),new TextDecoder().decode(first));assert.ok(new TextDecoder().decode(first).startsWith('%PDF-1.4'));assert.notEqual(encodePdf(cvPdf(cv)),saved);});
+test('PDF export reports characters it cannot draw',()=>{const cv=emptyCv('one');cv.name='علی';assert.throws(()=>cvPdf(cv),/cannot render/);});

@@ -1,4 +1,5 @@
 node_modules/
+.npm-cache/
 .next/
 .next-study-tests/
 .next-study-build/
@@ -8,3 +9,4 @@ node_modules/
 *.tsbuildinfo
 test-results/
 playwright-report/
+.tmp/

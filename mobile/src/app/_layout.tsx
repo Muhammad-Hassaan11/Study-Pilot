@@ -65,9 +65,10 @@ function AppRoutes(){
       <Stack.Screen name="room-editor" options={{gestureEnabled:false}}/><Stack.Screen name="room-task-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="profile" options={{gestureEnabled:false}}/><Stack.Screen name="account"/>
       <Stack.Screen name="exams"/><Stack.Screen name="timetable"/><Stack.Screen name="deadlines"/>
+      <Stack.Screen name="timetable-import" options={{gestureEnabled:false}}/>
       <Stack.Screen name="class-editor" options={{gestureEnabled:false}}/><Stack.Screen name="deadline-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="courses"/><Stack.Screen name="course/[id]"/>
-      <Stack.Screen name="notes"/><Stack.Screen name="journal"/><Stack.Screen name="journal-entry" options={{gestureEnabled:false}}/><Stack.Screen name="cv-builder"/><Stack.Screen name="customize-navigation"/>
+      <Stack.Screen name="notes"/><Stack.Screen name="journal"/><Stack.Screen name="journal-entry" options={{gestureEnabled:false}}/><Stack.Screen name="cv-list"/><Stack.Screen name="cv-builder" options={{gestureEnabled:false}}/><Stack.Screen name="cv-preview"/><Stack.Screen name="cv-improve"/><Stack.Screen name="cv-attach"/><Stack.Screen name="cv-attached"/><Stack.Screen name="customize-navigation"/>
       <Stack.Screen name="career"/><Stack.Screen name="career/[id]"/><Stack.Screen name="career-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-note" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-editor" options={{gestureEnabled:false}}/>

@@ -10,7 +10,7 @@ description: "Task list template for feature implementation"
 
 **Tests**: Follow `specs/constitution.md` and the affected phase specification. Meaningful tests are REQUIRED for applicable academic calculations, authorization, persistence/retry/conflict behavior, deletion and AI source/usage invariants. Include relevant accessible end-to-end and mobile verification. Do not add tests that only mirror implementation or test trivial documentation edits.
 
-**StudyPilot phase scope**: Read `specs/spec.md` and the selected phase. The Setup/Foundational/User Story sections below organize implementation work within that product phase; they do not renumber the product roadmap. Include applicable retention/reporting launch decisions, source-grounding evaluation, and privacy-safe diagnostics. Trace tasks to phase requirement IDs.
+**StudyPilot phase scope**: Read `specs/web/spec.md` and the selected phase. The Setup/Foundational/User Story sections below organize implementation work within that product phase; they do not renumber the product roadmap. Include applicable retention/reporting launch decisions, source-grounding evaluation, and privacy-safe diagnostics. Trace tasks to phase requirement IDs.
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 

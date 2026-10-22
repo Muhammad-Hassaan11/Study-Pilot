@@ -11,7 +11,7 @@ user: SUPREME TRADERS
 command: Start building studypilot based on specs folder
 labels: [implementation, foundation, planner, nextjs]
 links:
-  spec: specs/spec.md
+  spec: specs/web/spec.md
   ticket: null
   adr: null
   pr: null
@@ -30,8 +30,8 @@ files:
   - src/app/error.tsx
   - src/app/globals.css
   - src/components/workspace.tsx
-  - specs/001-foundation/plan.md
-  - specs/001-foundation/tasks.md
+  - specs/web/001-foundation/plan.md
+  - specs/web/001-foundation/tasks.md
   - tests/planner.test.ts
   - tests/browser/planner.spec.ts
   - playwright.config.ts

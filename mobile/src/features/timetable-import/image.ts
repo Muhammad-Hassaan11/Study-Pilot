@@ -1,0 +1,35 @@
+import * as Picker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
+import { supabase } from '@/lib/supabase';
+import { parseExtraction } from './schema';
+import { scanErrorMessage } from './errors';
+
+export type ImportImage = { uri: string; base64: string };
+export async function pickTimetable(camera: boolean): Promise<ImportImage|null> {
+  if (camera && !(await Picker.requestCameraPermissionsAsync()).granted) throw new Error('Allow camera access in Settings, or choose an existing image.');
+  const result = await (camera ? Picker.launchCameraAsync : Picker.launchImageLibraryAsync)({ mediaTypes:['images'], quality:1, allowsMultipleSelection:false });
+  if (result.canceled) return null;
+  const asset = result.assets[0];
+  const context=ImageManipulator.manipulate(asset.uri);
+  if(Math.max(asset.width,asset.height)>1600) context.resize(asset.width>=asset.height?{width:1600}:{height:1600});
+  const rendered=await context.renderAsync();
+  const output=await rendered.saveAsync({format:SaveFormat.JPEG,compress:0.8,base64:true});
+  const image={uri:output.uri,base64:output.base64||''};
+  if(!image.base64||image.base64.length>6*1024*1024*4/3){discardImage(image);throw new Error('Choose a clearer, smaller image under 6 MB.');}
+  return image;
+}
+export function discardImage(image:ImportImage|null) {
+  if(image&&Platform.OS!=='web')try{const file=new File(image.uri);if(file.exists)file.delete();}catch{/* OS cache cleanup is a backup. */}
+}
+export async function scanTimetable(image:ImportImage,signal:AbortSignal) {
+  if(!supabase)throw new Error('Sign in to scan your timetable.');
+  const result=await supabase.functions.invoke('timetable-import',{body:{mimeType:'image/jpeg',image:image.base64},signal});
+  if(result.error) {
+    throw new Error(await scanErrorMessage(result.error));
+  }
+  const parsed=parseExtraction({timetable_found:result.data?.timetable_found,classes:result.data?.classes});
+  if(!parsed.timetable_found||!parsed.classes.length)throw new Error('No classes were found. Choose a photo showing the full timetable.');
+  return parsed;
+}

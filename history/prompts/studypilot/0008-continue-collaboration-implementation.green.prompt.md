@@ -11,7 +11,7 @@ user: SUPREME TRADERS
 command: Phase 5 and 6 implementation
 labels: [rooms, community, moderation, notifications]
 links:
-  spec: specs/spec.md
+  spec: specs/web/spec.md
   ticket: null
   adr: null
   pr: null
@@ -25,8 +25,8 @@ files:
   - src/app/api/moderation/route.ts
   - src/app/moderation/page.tsx
   - src/app/rules/page.tsx
-  - specs/005-project-rooms/verification.md
-  - specs/006-community-notifications/verification.md
+  - specs/web/005-project-rooms/verification.md
+  - specs/web/006-community-notifications/verification.md
 tests:
   - tests/social.test.ts
   - tests/browser/social.spec.ts

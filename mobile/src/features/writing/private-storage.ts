@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AESEncryptionKey,AESSealedData,aesEncryptAsync,aesDecryptAsync } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
+import {legacyPrivateText} from './private-format';
 async function loadKey(owner:string){
  const name=`studypilot.private-key.${owner}`;const saved=await SecureStore.getItemAsync(name);
  if(saved)return AESEncryptionKey.import(saved,'hex');
@@ -9,5 +10,10 @@ async function loadKey(owner:string){
 }
 const keys=new Map<string,Promise<AESEncryptionKey>>();
 function key(owner:string){let pending=keys.get(owner);if(!pending){pending=loadKey(owner);keys.set(owner,pending);pending.catch(()=>keys.delete(owner));}return pending;}
-export async function readPrivate(owner:string,name:string){const raw=await AsyncStorage.getItem(name);if(!raw)return null;return new TextDecoder().decode(await aesDecryptAsync(AESSealedData.fromCombined(raw),await key(owner)));}
+export async function readPrivate(owner:string,name:string){
+ if(!owner)return null;
+ const raw=await AsyncStorage.getItem(name);if(!raw)return null;
+ const legacy=legacyPrivateText(raw);if(legacy!==null)return legacy;
+ return new TextDecoder().decode(await aesDecryptAsync(AESSealedData.fromCombined(raw),await key(owner)));
+}
 export async function writePrivate(owner:string,name:string,value:string){const encrypted=await aesEncryptAsync(new TextEncoder().encode(value),await key(owner));await AsyncStorage.setItem(name,await encrypted.combined('base64'));}

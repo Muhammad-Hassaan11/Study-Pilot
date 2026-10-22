@@ -1,0 +1,36 @@
+const {test,expect}=require('./google-fixture.cjs');
+const button=(page,name)=>page.getByRole('button',{name,exact:true});
+test('photo import reviews uncertain fields and persists only after confirmation',async({page,backend})=>{
+  test.setTimeout(120000);
+  await page.clock.setFixedTime(new Date('2026-10-21T09:35:00Z'));
+  const owner=backend.owner;
+  const academics={owner,revision:0,periods:[{id:'fall',name:'Fall',start:'2026-10-01',end:'2026-12-31'}],courses:[{id:'math',periodId:'fall',name:'Calculus II',code:'MATH201',credits:'3',color:'',archived:false}],receipts:{}};
+  await backend.db.query('insert into public.mobile_academics(owner,document) values($1,$2::jsonb)',[owner,JSON.stringify(academics)]);
+  await page.route('**/functions/v1/timetable-import',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({timetable_found:true,classes:[{course:'Calculus II',day:'monday',start:'10:00',end:'11:30',room:null,needs_review:true,review_reason:'Room unclear'}]})}));
+  await page.goto('/timetable-import');
+  await expect(button(page,'Scan timetable')).toBeDisabled();
+  const data=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=600;canvas.height=300;
+    const context=canvas.getContext('2d');context.fillStyle='white';context.fillRect(0,0,600,300);context.fillStyle='black';context.font='24px sans-serif';context.fillText('Monday | Calculus II | 10:00 - 11:30',20,100);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const picker=page.waitForEvent('filechooser');await button(page,'Choose image').click();
+  await (await picker).setFiles({name:'timetable.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
+  await expect(button(page,'Scan timetable')).toBeEnabled();
+  await button(page,'Scan timetable').click();
+  await expect(page.getByText('Review your classes',{exact:true})).toBeVisible();
+  await expect(button(page,'Continue to final review')).toBeDisabled();
+  await button(page,'Edit details').click();
+  await page.getByRole('textbox',{name:'Room (optional)',exact:true}).fill('B-204');
+  await button(page,'Save correction').click();
+  await button(page,'Continue to final review').click();
+  await expect(page.getByText('No duplicate or overlapping classes found in the selected date range.')).toBeVisible();
+  const before=await backend.db.query('select document from public.mobile_planner where owner=$1',[owner]);
+  expect(before.rows[0]?.document.series||[]).toHaveLength(0);
+  await page.screenshot({path:'test-results/timetable-import-review.png',fullPage:true});
+  await button(page,'Add 1 class').click();
+  await expect(page.getByText('Timetable added',{exact:true})).toBeVisible();
+  const after=await backend.db.query('select document from public.mobile_planner where owner=$1',[owner]);
+  expect(after.rows[0].document.series).toHaveLength(1);
+  expect(after.rows[0].document.series[0].versions[0].room).toBe('B-204');
+});

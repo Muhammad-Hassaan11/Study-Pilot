@@ -11,29 +11,29 @@ user: SUPREME TRADERS
 command: sp.specify guidance applied to documentation-only phased scope
 labels: [studypilot, specifications, phases, acceptance]
 links:
-  spec: specs/spec.md
+  spec: specs/web/spec.md
   ticket: null
   adr: null
   pr: null
 files:
-  - specs/spec.md
-  - specs/checklists/requirements.md
-  - specs/001-foundation/spec.md
-  - specs/002-planner-overview/spec.md
-  - specs/003-attendance/spec.md
-  - specs/004-grading-gpa/spec.md
-  - specs/005-project-rooms/spec.md
-  - specs/006-community-notifications/spec.md
-  - specs/007-study-summaries/spec.md
-  - specs/008-practice-ask-ai/spec.md
-  - specs/001-foundation/checklists/requirements.md
-  - specs/002-planner-overview/checklists/requirements.md
-  - specs/003-attendance/checklists/requirements.md
-  - specs/004-grading-gpa/checklists/requirements.md
-  - specs/005-project-rooms/checklists/requirements.md
-  - specs/006-community-notifications/checklists/requirements.md
-  - specs/007-study-summaries/checklists/requirements.md
-  - specs/008-practice-ask-ai/checklists/requirements.md
+  - specs/web/spec.md
+  - specs/web/checklists/requirements.md
+  - specs/web/001-foundation/spec.md
+  - specs/web/002-planner-overview/spec.md
+  - specs/web/003-attendance/spec.md
+  - specs/web/004-grading-gpa/spec.md
+  - specs/web/005-project-rooms/spec.md
+  - specs/web/006-community-notifications/spec.md
+  - specs/web/007-study-summaries/spec.md
+  - specs/web/008-practice-ask-ai/spec.md
+  - specs/web/001-foundation/checklists/requirements.md
+  - specs/web/002-planner-overview/checklists/requirements.md
+  - specs/web/003-attendance/checklists/requirements.md
+  - specs/web/004-grading-gpa/checklists/requirements.md
+  - specs/web/005-project-rooms/checklists/requirements.md
+  - specs/web/006-community-notifications/checklists/requirements.md
+  - specs/web/007-study-summaries/checklists/requirements.md
+  - specs/web/008-practice-ask-ai/checklists/requirements.md
 tests:
   - Review against four supplied source documents and command templates
   - Local-link and unresolved-placeholder validation

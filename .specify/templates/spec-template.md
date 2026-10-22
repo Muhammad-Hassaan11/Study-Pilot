@@ -5,7 +5,7 @@
 **Status**: Draft  
 **Input**: User description: "$ARGUMENTS"
 
-**Project guidance**: Follow `specs/constitution.md` and the phase boundaries in `specs/spec.md`.
+**Project guidance**: Follow `specs/constitution.md` and the phase boundaries in `specs/web/spec.md`.
 Keep technical choices in a separate constraints reference; describe requirements and success
 criteria as user-observable behavior. Distinguish confirmed requirements, adopted defaults,
 and unresolved release gates. Document applicable privacy, arithmetic, persistence,

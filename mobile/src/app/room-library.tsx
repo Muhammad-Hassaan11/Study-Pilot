@@ -1,16 +1,14 @@
-import { FileTransfer } from '@/features/rooms/files';
+import {LibraryList} from '@/features/rooms/library-list';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, View, type TextInput } from 'react-native';
+import { View, type TextInput } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { Button, Card, Dialog, Field, Notice, PageHeader, Screen, Txt } from '@/components/ui';
+import { Button, Dialog, Field, Notice, PageHeader, Screen } from '@/components/ui';
 import { useRooms } from '@/features/rooms/provider';
 import { useCollaboration, useRoomCollection } from '@/features/rooms/collaboration-provider';
-import { RoomTabs, SafeLink } from '@/features/rooms/collaboration-components';
-import { searchResources, safeUrl, type Resource } from '@/features/rooms/collaboration';
+import { safeUrl, type Resource } from '@/features/rooms/collaboration';
 import { Choices } from '@/features/planner/components';
 import { useDraftGuard } from '@/features/courses/components';
-import { exactDue } from '@/features/planner/time';
 export default function Library() {
     const { id } = useLocalSearchParams<{
         id: string;
@@ -19,32 +17,12 @@ export default function Library() {
         return <Screen><PageHeader title="Library" back={() => router.back()}/><Notice>This room is unavailable.</Notice></Screen>;
     return <LibraryContent key={id} id={id}/>;
 }
-function LibraryContent({ id }: {
-    id: string;
-}) {
-    const data = useRoomCollection<Resource>(id, 'resources'), { request } = useCollaboration(), room = useRooms().rooms.find(r => r.id === id)!;
-    const [query, setQuery] = useState(''), [editing, setEditing] = useState<Resource | 'new' | null>(null), [remove, setRemove] = useState<Resource | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-    const removing = useRef(false), operation = useRef('');
-    async function removeEntry() { if (!remove || removing.current)
-        return; removing.current = true; setBusy(true); setError(''); try {
-        await request('remove-resource', { room: id, id: remove.id, revision: remove.revision, operation: operation.current });
-        setRemove(null);
-        data.refresh();
-    }
-    catch (e) {
-        setError((e as Error).message);
-    }
-    finally {
-        removing.current = false;
-        setBusy(false);
-    } }
-    if (editing && editing !== 'new' && !data.loading && !data.error && !data.items.some(r => r.id === editing.id))
-        return <Screen><PageHeader title="Resource unavailable" back={() => setEditing(null)}/><Notice>This resource is no longer available.</Notice></Screen>;
-    if (editing)
-        return <ResourceEditor key={editing === 'new' ? 'new' : editing.id} room={id} current={editing === 'new' ? undefined : editing} latest={data.items} finish={() => { setEditing(null); data.refresh(); }}/>;
-    const items = searchResources(data.items, query), name = (author: string) => room.members.find(m => m.id === author)?.name ?? 'Former member';
-    return <Screen><PageHeader title={`${room.name} · Library`} back={() => router.back()}/><View style={{ gap: 14 }}><RoomTabs room={id} active="Library"/><Field label="Search Library" value={query} onChangeText={setQuery}/><Button title="Add link or note" onPress={() => setEditing('new')}/><FileTransfer room={id} onSaved={data.refresh}/><Notice>PDF, PNG, JPEG, WebP, DOCX, XLSX, PPTX · up to 10,000,000 bytes. Downloads recheck membership. Copies you export cannot be revoked.</Notice>{data.loading && <ActivityIndicator />}{!!(error || data.error) && <><Notice error>{error || data.error}</Notice><Button title="Reload Library" onPress={data.refresh}/></>}{!data.loading && !data.error && !items.length && <Notice>{query ? 'No matching Library entries.' : 'No resources yet.'}</Notice>}{items.map(r => <Card key={r.id} style={{ padding: 16, gap: 8 }}><Txt variant="section">{r.title}</Txt><Txt variant="small">{r.kind} · {name(r.author)} · {exactDue(Date.parse(r.at), room.timezone)}</Txt><Txt selectable>{r.body}</Txt><SafeLink url={r.url} onError={setError}/><Txt variant="small">Edited by {name(r.editor)} · {exactDue(Date.parse(r.edited_at), room.timezone)}</Txt>{r.pinned_by && <Txt variant="small">Pinned by {name(r.pinned_by)} · {exactDue(Date.parse(r.pinned_at!), room.timezone)}</Txt>}<Button title="Report resource" secondary onPress={() => router.push({ pathname: '/room-report', params: { id, target: r.id, kind: 'resource' } })}/>{r.kind === 'file' ? <FileTransfer room={id} current={r} onSaved={data.refresh}/> : <Button title={`Edit ${r.title}`} secondary onPress={() => setEditing(r)}/>}<Button title={r.source ? 'Remove pin' : `Remove ${r.title}`} secondary onPress={() => { setRemove(r); operation.current = randomUUID(); }}/></Card>)}{data.hasMore&&<Button title={data.loadingMore?'Loading more?':'Load more Library entries'} secondary busy={data.loadingMore} onPress={()=>void data.loadMore()}/>} {query&&data.hasMore&&<Txt variant="small">Search covers loaded entries. Load more to search older items.</Txt>}</View><Dialog visible={!!remove} title="Remove Library entry?" onClose={() => { if (!busy)
-        setRemove(null); }} actions={<><Button title="Remove entry" danger busy={busy} onPress={() => void removeEntry()}/><Button title="Keep entry" secondary disabled={busy} onPress={() => setRemove(null)}/></>}>This removes the Library entry. The original chat message remains.</Dialog></Screen>;
+function LibraryContent({id}:{id:string}) {
+ const room=useRooms().rooms.find(r=>r.id===id)!;
+ const data=useRoomCollection<Resource>(id,'resources');
+ const [editing,setEditing]=useState<Resource|'new'|null>(null);
+ if(editing)return <ResourceEditor key={editing==='new'?'new':editing.id} room={id} current={editing==='new'?undefined:editing} latest={data.items} finish={()=>{setEditing(null);data.refresh();}}/>;
+ return <LibraryList room={room} onEdit={setEditing} data={data}/>;
 }
 function ResourceEditor({ room, current, latest, finish }: {
     room: string;

@@ -3,8 +3,8 @@
 Expo SDK 57 / React Native application with account profiles, courses, timetable,
 deadlines, attendance, grading/GPA, private rooms, chat, Library, reminders and notifications.
 
-Read the [eight-phase specification](specs/README.md) and the
-[implementation audit and remaining release gates](specs/implementation-audit.md).
+Read the [eight-phase specification](../specs/mobile/README.md) and the
+[implementation audit and remaining release gates](../specs/mobile/implementation-audit.md).
 Implementation is present; this is no longer the Expo starter. It is not yet a verified native release.
 
 ## Run and check
@@ -36,7 +36,7 @@ node ../web/node_modules/@playwright/test/cli.js test --config playwright.config
 ```
 
 The separate `rooms.spec.cjs` suite needs the intercepted fake backend configuration
-explained in [Phase 6 verification](specs/006-room-board/verification.md).
+explained in [Phase 6 verification](../specs/mobile/006-room-board/verification.md).
 Do not run it against a real account. Backend tests use isolated PGlite:
 
 ```powershell

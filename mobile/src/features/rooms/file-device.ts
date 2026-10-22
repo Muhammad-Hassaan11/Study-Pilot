@@ -2,6 +2,8 @@ import { File, Paths } from 'expo-file-system';
 import * as LegacyFileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import type { DocumentPickerAsset } from 'expo-document-picker';
+// Native previews use the system's document viewer / Open in chooser.
+export const previewDownloaded=(bytes:Uint8Array,filename:string,type:string)=>openDownloaded(bytes,filename,type);
 export async function readPicked(asset: DocumentPickerAsset) {
     const info = await LegacyFileSystem.getInfoAsync(asset.uri);
     if (!info.exists)

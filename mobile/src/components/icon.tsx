@@ -2,8 +2,15 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useStudyTheme } from '@/theme/provider';
 const decorative = Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false };
-export type IconName = 'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'link'|'globe'|'logout'|'close';
+export type IconName = 'plus'|'eye'|'external'|'lock'|'smile'|'info'|'video'|'user-plus'|'sort'|'down'|'more-vertical'|'pdf'|'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'folder'|'upload'|'download'|'search'|'edit'|'chat'|'pin'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'link'|'globe'|'logout'|'close';
 const paths: Record<IconName, string> = {
+  plus:'M12 4v16M4 12h16', eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  external:'M14 3h7v7M21 3l-11 11M10 5H3v16h16v-7',lock:'M7 10V6a5 5 0 0 1 10 0v4M5 10h14v12H5V10zm7 5v3',
+  smile:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M8 14c2 3 6 3 8 0M8 8h.01M16 8h.01',
+  info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6M12 7h.01',video:'M3 5h12v14H3V5zm12 5 6-4v12l-6-4',
+  'user-plus':'M11 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0M2 20v-2a6 6 0 0 1 12 0v2M18 8v10M13 13h10',
+  sort:'M3 5h10M3 11h7M3 17h4M18 3v18m-4-4 4 4 4-4',down:'M5 9l7 7 7-7','more-vertical':'M12 5h.01M12 12h.01M12 19h.01',
+  pdf:'M5 2h9l5 5v15H5V2zm9 0v6h5M8 18c4-4 6-10 4-9-2 1 0 7 4 7 3 0 0-3-4-1-4 2-6 5-4 3',
   'cloud-off': 'M3 3l18 18M5 8a6 6 0 0 0 0 12h12M9 4a7 7 0 0 1 11 7 4 4 0 0 1 1 7',
   refresh: 'M20 7A9 9 0 0 0 4 6L2 9m0-6v6h6M4 17a9 9 0 0 0 16 1l2-3m0 6v-6h-6',
   sparkle: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z',
@@ -13,6 +20,13 @@ const paths: Record<IconName, string> = {
   home: 'M3 10l9-8 9 8v11h-6v-7H9v7H3V10z',
   calendar: 'M4 5h16v16H4V5zm0 5h16M8 2v6M16 2v6',
   document: 'M6 2h8l5 5v15H6V2zm8 0v6h5M9 12h7M9 16h5',
+  folder: 'M3 5h7l2 3h9v12H3V5z',
+  upload: 'M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7',
+  download: 'M12 3v13m-5-5 5 5 5-5M4 19v2h16v-2',
+  search: 'M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0z',
+  edit: 'M4 20h4L20 8l-4-4L4 16v4zm10-14 4 4',
+  chat: 'M3 4h18v13H8l-5 4V4z',
+  pin: 'M9 3h6l-1 6 4 4H6l4-4-1-6zm3 10v9',
   book: 'M12 5C8 2 4 3 2 4v16c3-2 7-2 10 0 3-2 7-2 10 0V4c-2-1-6-2-10 1v15',
   briefcase: 'M9 6V4h6v2M3 7h18v13H3V7zm0 5c5 3 13 3 18 0M10 12h4v3h-4v-3z',
   chart: 'M5 20V12M12 20V4M19 20V8',

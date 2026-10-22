@@ -57,7 +57,7 @@ Spoken replies use the existing device speech feature.
 
 Planning API reference: https://console.groq.com/docs/structured-outputs
 
-Migration spec: [Phase 6](../../../../mobile/specs/010-ai-planner/phase-6-groq-migration.md).
+Migration spec: [Phase 6](../../../../specs/mobile/010-ai-planner/phase-6-groq-migration.md).
 No new database migration is introduced by this provider switch. For an existing
 installation whose migrations are current, configure the secrets, refresh domain
 copies and deploy the function. Test typed creation, clarification, read-only text,

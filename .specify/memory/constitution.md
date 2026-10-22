@@ -8,7 +8,7 @@ Updated: .specify/memory/constitution.md (exact mirror), plan-template.md,
 spec-template.md, tasks-template.md, and Chatgpt.md constitution references.
 Reviewed: .chatgpt/commands/sp.constitution.md and sp.specify.md.
 .specify/templates/commands/ does not exist; supplied commands remain unchanged.
-Deferred: operational decisions are recorded in specs/spec.md; no template placeholders remain.
+Deferred: operational decisions are recorded in specs/web/spec.md; no template placeholders remain.
 Scope override: user requested documentation in specs only; no feature branch, application
 scaffolding, implementation plan, or executable task list is created. Supporting SpecKit
 memory/template synchronization and prompt records follow the supplied command guidance.

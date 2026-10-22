@@ -11,7 +11,7 @@ user: SUPREME TRADERS
 command: sp.constitution guidance applied to requested specs location
 labels: [studypilot, constitution, nextjs, documentation]
 links:
-  spec: specs/spec.md
+  spec: specs/web/spec.md
   ticket: null
   adr: null
   pr: null

@@ -11,7 +11,7 @@ user: SUPREME TRADERS
 command: Complete phase 3 and 4
 labels: [attendance, grading, gpa, implementation, verification]
 links:
-  spec: specs/spec.md
+  spec: specs/web/spec.md
   ticket: null
   adr: null
   pr: null
@@ -33,12 +33,12 @@ files:
   - tests/academics.test.ts
   - tests/browser/academics.spec.ts
   - playwright.config.ts
-  - specs/003-attendance/plan.md
-  - specs/003-attendance/tasks.md
-  - specs/003-attendance/verification.md
-  - specs/004-grading-gpa/plan.md
-  - specs/004-grading-gpa/tasks.md
-  - specs/004-grading-gpa/verification.md
+  - specs/web/003-attendance/plan.md
+  - specs/web/003-attendance/tasks.md
+  - specs/web/003-attendance/verification.md
+  - specs/web/004-grading-gpa/plan.md
+  - specs/web/004-grading-gpa/tasks.md
+  - specs/web/004-grading-gpa/verification.md
   - README.md
 tests:
   - npm.cmd test — 22 passed

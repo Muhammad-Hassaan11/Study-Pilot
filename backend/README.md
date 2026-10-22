@@ -1,5 +1,7 @@
 # Shared StudyPilot backend
 
+[Shared backend specification index](../specs/backend/README.md).
+
 This folder owns shared Supabase schema and authentication setup for web and mobile. The existing web API routes remain in `web/src/app/api/`; their server modules are in `web/backend/lib/`.
 
 ## Mobile implementation audit (2026-10-09)

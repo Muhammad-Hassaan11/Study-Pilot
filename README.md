@@ -1,5 +1,7 @@
 # StudyPilot
 
+[All specifications](specs/README.md) · [Web specifications](specs/web/spec.md) · [Mobile specifications](specs/mobile/README.md) · [Supabase/backend specifications](specs/backend/README.md)
+
 A working guest planner with attendance, fixed grading/GPA, private project rooms, subject Q&A, notifications and a private moderator queue. These are local development workflows; public release still depends on the account lifecycle, operations and validation gates below.
 
 ## Run locally
@@ -82,7 +84,7 @@ Use `.env.example` as the configuration reference. Set a real `STUDYPILOT_REPORT
 
 Files are capped at exactly 10,000,000 bytes; the allowlist is PDF/PNG/JPEG/WebP/DOCX/XLSX/PPTX. Extension/content structure checks run on the server, Office package inflation is bounded, and private bytes plus metadata commit in SQLite together. Downloads recheck membership and force attachment delivery without public storage URLs. This is not antivirus scanning. Replacing a file overwrites prior bytes and records attribution; it does not provide file version history.
 
-Remaining phase gates: real moderation configuration/staffing, chosen recovery duration and purge/backup policy, shared-account removal/attribution, creator/final-member lifecycle, Google-link preservation, comprehensive accessibility, and representative performance/usability studies. See `specs/005-project-rooms/verification.md` and `specs/006-community-notifications/verification.md` for evidence and implementation limits.
+Remaining phase gates: real moderation configuration/staffing, chosen recovery duration and purge/backup policy, shared-account removal/attribution, creator/final-member lifecycle, Google-link preservation, comprehensive accessibility, and representative performance/usability studies. See `specs/web/005-project-rooms/verification.md` and `specs/web/006-community-notifications/verification.md` for evidence and implementation limits.
 
 ## Phase 7: private study sources (initial increment)
 
@@ -103,4 +105,4 @@ attempt counts until account deletion to prevent retries or deletion resetting l
 
 Run the isolated source-browser suite with `npx.cmd playwright test --config playwright.study.config.ts`.
 It uses port 3107 and a separate test database/build directory. See
-`specs/007-study-summaries/verification.md` and `tasks.md` for evidence and remaining work.
+`specs/web/007-study-summaries/verification.md` and `tasks.md` for evidence and remaining work.

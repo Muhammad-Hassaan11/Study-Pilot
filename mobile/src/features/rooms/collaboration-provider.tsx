@@ -46,10 +46,12 @@ function Owned({ children }: {
             throw new Error('You are offline. Reconnect and retry; your draft is retained.');
         if (!alive.current)
             throw new Error('Your account changed.');
-        const { data, error } = await supabase.rpc('mobile_collaboration_api', { action, args });
+        const details=['react','reactions','pin-resource','save-reminder','reminder-status'].includes(action);
+        const { data, error } = await supabase.rpc(details?'mobile_room_details':'mobile_collaboration_api', { action, args });
         if (!alive.current)
             throw new Error('Your account changed.');
         if (error) {
+            if(['PGRST202','PGRST205','42883','42P01'].includes(error.code))throw new Error('Project collaboration needs a server update. Your draft is kept here. Please retry after the update.');
             if (['42501', '28000', 'PGRST301'].includes(error.code)) {
                 if (typeof args.room === 'string')
                     delete drafts.current[args.room];

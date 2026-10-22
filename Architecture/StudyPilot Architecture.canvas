@@ -1,0 +1,283 @@
+{
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "x": 0,
+      "y": -280,
+      "width": 1440,
+      "height": 160,
+      "text": "# StudyPilot · Code architecture\n\nRead top to bottom within each column. Follow labeled arrows between layers. Click a card’s source-note link to explore modules.\n\n**Cyan** mobile · **Purple** backend · **Green** web · **Orange** quality"
+    },
+    {
+      "id": "mobile-group",
+      "type": "group",
+      "x": -25,
+      "y": -35,
+      "width": 410,
+      "height": 1130,
+      "label": "01 · MOBILE / EXPO",
+      "color": "5"
+    },
+    {
+      "id": "backend-group",
+      "type": "group",
+      "x": 515,
+      "y": -35,
+      "width": 410,
+      "height": 1130,
+      "label": "02 · SHARED BACKEND",
+      "color": "6"
+    },
+    {
+      "id": "web-group",
+      "type": "group",
+      "x": 1055,
+      "y": -35,
+      "width": 410,
+      "height": 1130,
+      "label": "03 · WEB / NEXT.JS",
+      "color": "4"
+    },
+    {
+      "id": "m",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 360,
+      "height": 190,
+      "color": "5",
+      "text": "## Mobile App\n\nExpo Router screens\n`mobile/src/app/`\n\n[[Architecture/Mobile App|Explore source notes →]]"
+    },
+    {
+      "id": "mf",
+      "type": "text",
+      "x": 0,
+      "y": 280,
+      "width": 360,
+      "height": 190,
+      "color": "5",
+      "text": "## Mobile Features\n\nAcademics · rooms · writing · career\n`mobile/src/features/`\n\n[[Architecture/Mobile Features|Explore source notes →]]"
+    },
+    {
+      "id": "off",
+      "type": "text",
+      "x": 0,
+      "y": 560,
+      "width": 360,
+      "height": 190,
+      "color": "5",
+      "text": "## Offline and Sync\n\nLocal storage adapters + queued changes\n`mobile/src/lib/offline/`\n\n[[Architecture/Offline and Sync|Explore source notes →]]"
+    },
+    {
+      "id": "ai",
+      "type": "text",
+      "x": 0,
+      "y": 840,
+      "width": 360,
+      "height": 190,
+      "color": "5",
+      "text": "## AI and Import\n\nAI planner + timetable import\n`mobile/src/features/ai/`\n\n[[Architecture/AI and Import|Explore source notes →]]"
+    },
+    {
+      "id": "auth",
+      "type": "text",
+      "x": 540,
+      "y": 0,
+      "width": 360,
+      "height": 190,
+      "color": "6",
+      "text": "## Authentication\n\nFoundation state + auth entry points\nMobile and web integration\n\n[[Architecture/Authentication|Explore source notes →]]"
+    },
+    {
+      "id": "sb",
+      "type": "text",
+      "x": 540,
+      "y": 280,
+      "width": 360,
+      "height": 190,
+      "color": "6",
+      "text": "## Supabase Backend\n\nSQL migrations · RPCs · policies\n`backend/supabase/`\n\n[[Architecture/Supabase Backend|Explore source notes →]]"
+    },
+    {
+      "id": "edge",
+      "type": "text",
+      "x": 540,
+      "y": 560,
+      "width": 360,
+      "height": 190,
+      "color": "6",
+      "text": "## Edge Functions\n\nAI planner · files · timetable import\n`backend/supabase/functions/`\n\n[[Architecture/Edge Functions|Explore source notes →]]"
+    },
+    {
+      "id": "domain",
+      "type": "text",
+      "x": 540,
+      "y": 840,
+      "width": 360,
+      "height": 190,
+      "color": "6",
+      "text": "## Shared Domain\n\nBackend domain models + rules\n`functions/_shared/domain/`\n\n[[Architecture/Shared Domain|Explore source notes →]]"
+    },
+    {
+      "id": "w",
+      "type": "text",
+      "x": 1080,
+      "y": 0,
+      "width": 360,
+      "height": 190,
+      "color": "4",
+      "text": "## Web App\n\nNext.js routes + layouts\n`web/src/app/`\n\n[[Architecture/Web App|Explore source notes →]]"
+    },
+    {
+      "id": "wf",
+      "type": "text",
+      "x": 1080,
+      "y": 280,
+      "width": 360,
+      "height": 190,
+      "color": "4",
+      "text": "## Web Frontend\n\nReact screens + components\n`web/frontend/components/`\n\n[[Architecture/Web Frontend|Explore source notes →]]"
+    },
+    {
+      "id": "api",
+      "type": "text",
+      "x": 1080,
+      "y": 560,
+      "width": 360,
+      "height": 190,
+      "color": "4",
+      "text": "## Web API\n\nWorkspace · social · study handlers\n`web/src/app/api/`\n\n[[Architecture/Web API|Explore source notes →]]"
+    },
+    {
+      "id": "store",
+      "type": "text",
+      "x": 1080,
+      "y": 840,
+      "width": 360,
+      "height": 190,
+      "color": "4",
+      "text": "## Web Persistence\n\nSQLite stores + calculation modules\n`web/backend/lib/`\n\n[[Architecture/Web Persistence|Explore source notes →]]"
+    },
+    {
+      "id": "quality",
+      "type": "text",
+      "x": 0,
+      "y": 1200,
+      "width": 1440,
+      "height": 180,
+      "color": "2",
+      "text": "## Quality & navigation\n\n[[Architecture/Quality and Specifications|Tests and specifications]] · [[Architecture/StudyPilot|Full architecture index]] · [[Architecture/START HERE|How to use this map]]\n\nSource snapshot: 2026-10-21. Arrows describe selected architectural relationships, not every import. Web SQLite storage is a separate persistence boundary."
+    }
+  ],
+  "edges": [
+    {
+      "id": "m-mf",
+      "fromNode": "m",
+      "fromSide": "bottom",
+      "toNode": "mf",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "composes"
+    },
+    {
+      "id": "mf-off",
+      "fromNode": "mf",
+      "fromSide": "bottom",
+      "toNode": "off",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "local persistence"
+    },
+    {
+      "id": "auth-sb",
+      "fromNode": "auth",
+      "fromSide": "bottom",
+      "toNode": "sb",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "identity"
+    },
+    {
+      "id": "sb-edge",
+      "fromNode": "sb",
+      "fromSide": "bottom",
+      "toNode": "edge",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "function layer"
+    },
+    {
+      "id": "edge-domain",
+      "fromNode": "edge",
+      "fromSide": "bottom",
+      "toNode": "domain",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "domain helpers"
+    },
+    {
+      "id": "w-wf",
+      "fromNode": "w",
+      "fromSide": "bottom",
+      "toNode": "wf",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "renders"
+    },
+    {
+      "id": "wf-api",
+      "fromNode": "wf",
+      "fromSide": "bottom",
+      "toNode": "api",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "requests"
+    },
+    {
+      "id": "api-store",
+      "fromNode": "api",
+      "fromSide": "bottom",
+      "toNode": "store",
+      "toSide": "top",
+      "toEnd": "arrow",
+      "label": "server operations"
+    },
+    {
+      "id": "m-auth",
+      "fromNode": "m",
+      "fromSide": "right",
+      "toNode": "auth",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "session"
+    },
+    {
+      "id": "w-auth",
+      "fromNode": "w",
+      "fromSide": "left",
+      "toNode": "auth",
+      "toSide": "right",
+      "toEnd": "arrow",
+      "label": "auth routes"
+    },
+    {
+      "id": "off-sb",
+      "fromNode": "off",
+      "fromSide": "right",
+      "toNode": "sb",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "sync RPC"
+    },
+    {
+      "id": "ai-edge",
+      "fromNode": "ai",
+      "fromSide": "right",
+      "toNode": "edge",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "invoke"
+    }
+  ]
+}

@@ -6,7 +6,8 @@ import { getNetworkStateAsync } from 'expo-network';
 import { Button, Notice, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { useFoundation } from '../foundation/provider';
-import { readPicked, openDownloaded } from './file-device';
+import { readPicked, openDownloaded, previewDownloaded } from './file-device';
+import {RoomButton,RoomIconButton} from './presentation';
 import type { Resource } from './collaboration';
 async function transfer(payload: Record<string, unknown>, signal: AbortSignal, owner: string) {
     const network = await getNetworkStateAsync();
@@ -29,10 +30,12 @@ async function transfer(payload: Record<string, unknown>, signal: AbortSignal, o
     }
     return response;
 }
-export function FileTransfer({ room, current, onSaved }: {
+export function FileTransfer({ room, current, onSaved,mode='all',compact=false }: {
     room: string;
     current?: Resource;
     onSaved: () => void;
+    mode?:'all'|'upload'|'download'|'preview'|'replace';
+    compact?:boolean;
 }) {
     const { account } = useFoundation(), [status, setStatus] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [canRetry, setCanRetry] = useState(false);
     const active = useRef(true), controller = useRef<AbortController | null>(null), working = useRef(false), attempt = useRef<Record<string, unknown> | null>(null);
@@ -82,13 +85,13 @@ export function FileTransfer({ room, current, onSaved }: {
                 setBusy(false);
         }
     }
-    async function download() { if (working.current || !current)
+    async function download(preview=false) { if (working.current || !current)
         return; working.current = true; setBusy(true); setError(''); controller.current = new AbortController(); try {
         setStatus('Checking access and downloading…');
         const response = await transfer({ action: 'download', room, id: current.id }, controller.current.signal, account!.id);
         const bytes = new Uint8Array(await response.arrayBuffer());
         if (active.current) {
-            await openDownloaded(bytes, current.filename ?? 'resource', current.file_type ?? 'application/octet-stream');
+            await (preview?previewDownloaded:openDownloaded)(bytes, current.filename ?? 'resource', current.file_type ?? 'application/octet-stream');
             setStatus('Download opened.');
         }
     }
@@ -101,5 +104,11 @@ export function FileTransfer({ room, current, onSaved }: {
         if (active.current)
             setBusy(false);
     } }
+    if(mode!=='all'){
+      const title=mode==='upload'?'Upload file':mode==='replace'?'Replace file':mode==='preview'?'Preview':'Download';
+      const icon=mode==='preview'?'eye':mode==='download'?'download':'upload';
+      const press=()=>void (mode==='download'||mode==='preview'?download(mode==='preview'):upload());
+      return <View style={{gap:6}}>{compact?<RoomIconButton label={`${title} ${current?.title??'file'}`} icon={icon} busy={busy} onPress={press} style={{borderRadius:24,backgroundColor:'#F1F4F2'}}/>:<RoomButton title={title} icon={icon} tone={mode==='download'?'teal':'outline'} busy={busy} onPress={press}/ >}{!!error&&<Notice error>{error}</Notice>}{canRetry&&<Button title="Retry upload" secondary busy={busy} onPress={()=>void upload(true)}/>}</View>;
+    }
     return <View style={{ gap: 8 }}>{current && <><Txt variant="small">Ready · {current.filename} · {current.file_size} bytes</Txt><Button title={`Download ${current.title}`} secondary busy={busy} onPress={() => void download()}/></>}<Button title={current ? 'Replace file' : 'Upload private file'} secondary busy={busy} onPress={() => void upload()}/>{busy && <Button title="Cancel transfer" secondary onPress={() => controller.current?.abort()}/>}{!!status && <Txt accessibilityLiveRegion="polite">{status}</Txt>}{!!error && <><Notice error>{error}</Notice>{canRetry && <Button title="Retry same upload" secondary onPress={() => void upload(true)}/>}</>}</View>;
 }

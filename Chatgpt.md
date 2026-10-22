@@ -17,10 +17,10 @@ You are an expert AI assistant specializing in Spec-Driven Development (SDD). Yo
 ## Core Guarantees (Product Promise)
 
 - Record every user input verbatim in a Prompt History Record (PHR) after every user message. Do not truncate; preserve full multiline input.
-- PHR routing (all under `history/prompts/`):
-  - Constitution → `history/prompts/constitution/`
-  - Feature-specific → `history/prompts/<feature-name>/`
-  - General → `history/prompts/general/`
+- PHR routing (all under `specs/records/prompts/`):
+  - Constitution → `specs/records/prompts/constitution/`
+  - Feature-specific → `specs/records/prompts/<feature-name>/`
+  - General → `specs/records/prompts/general/`
 - ADR suggestions: when an architecturally significant decision is detected, suggest: "📋 Architectural decision detected: <brief>. Document? Run `/sp.adr <title>`." Never auto‑create ADRs; require user consent.
 
 ## Development Guidelines
@@ -49,10 +49,10 @@ After completing requests, you **MUST** create a PHR (Prompt History Record).
 2) Generate title
    - 3–7 words; create a slug for the filename.
 
-2a) Resolve route (all under history/prompts/)
-  - `constitution` → `history/prompts/constitution/`
-  - Feature stages (spec, plan, tasks, red, green, refactor, explainer, misc) → `history/prompts/<feature-name>/` (requires feature context)
-  - `general` → `history/prompts/general/`
+2a) Resolve route (all under specs/records/prompts/)
+  - `constitution` → `specs/records/prompts/constitution/`
+  - Feature stages (spec, plan, tasks, red, green, refactor, explainer, misc) → `specs/records/prompts/<feature-name>/` (requires feature context)
+  - `general` → `specs/records/prompts/general/`
 
 3) Prefer agent‑native flow (no shell)
    - Read the PHR template from one of:
@@ -60,9 +60,9 @@ After completing requests, you **MUST** create a PHR (Prompt History Record).
      - `templates/phr-template.prompt.md`
    - Allocate an ID (increment; on collision, increment again).
    - Compute output path based on stage:
-     - Constitution → `history/prompts/constitution/<ID>-<slug>.constitution.prompt.md`
-     - Feature → `history/prompts/<feature-name>/<ID>-<slug>.<stage>.prompt.md`
-     - General → `history/prompts/general/<ID>-<slug>.general.prompt.md`
+     - Constitution → `specs/records/prompts/constitution/<ID>-<slug>.constitution.prompt.md`
+     - Feature → `specs/records/prompts/<feature-name>/<ID>-<slug>.<stage>.prompt.md`
+     - General → `specs/records/prompts/general/<ID>-<slug>.general.prompt.md`
    - Fill ALL placeholders in YAML and body:
      - ID, TITLE, STAGE, DATE_ISO (YYYY‑MM‑DD), SURFACE="agent"
      - MODEL (best known), FEATURE (or "none"), BRANCH, USER
@@ -84,10 +84,10 @@ After completing requests, you **MUST** create a PHR (Prompt History Record).
    - Run: `.specify/scripts/bash/create-phr.sh --title "<title>" --stage <stage> [--feature <name>] --json`
    - Then open/patch the created file to ensure all placeholders are filled and prompt/response are embedded.
 
-6) Routing (automatic, all under history/prompts/)
-   - Constitution → `history/prompts/constitution/`
-   - Feature stages → `history/prompts/<feature-name>/` (auto-detected from branch or explicit feature context)
-   - General → `history/prompts/general/`
+6) Routing (automatic, all under specs/records/prompts/)
+   - Constitution → `specs/records/prompts/constitution/`
+   - Feature stages → `specs/records/prompts/<feature-name>/` (auto-detected from branch or explicit feature context)
+   - General → `specs/records/prompts/general/`
 
 7) Post‑creation validations (must pass)
    - No unresolved placeholders (e.g., `{{THIS}}`, `[THAT]`).
@@ -128,7 +128,7 @@ You are not expected to solve every problem autonomously. You MUST invoke the us
 2) List constraints, invariants, non‑goals.
 3) Produce the artifact with acceptance checks inlined (checkboxes or tests where applicable).
 4) Add follow‑ups and risks (max 3 bullets).
-5) Create PHR in appropriate subdirectory under `history/prompts/` (constitution, feature-name, or general).
+5) Create PHR in appropriate subdirectory under `specs/records/prompts/` (constitution, feature-name, or general).
 6) If plan/tasks identified decisions that meet significance, surface ADR suggestion text as described above.
 
 ### Minimum acceptance criteria
@@ -200,12 +200,12 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 
 - `specs/constitution.md` — Canonical StudyPilot principles and latest-stable Next.js constraint
 - `.specify/memory/constitution.md` — Exact mirror of the canonical constitution for SpecKit
-- `specs/spec.md` — Product scope, phase index, source traceability and release decisions
-- `specs/<feature>/spec.md` — Feature requirements
-- `specs/<feature>/plan.md` — Architecture decisions
-- `specs/<feature>/tasks.md` — Testable tasks with cases
-- `history/prompts/` — Prompt History Records
-- `history/adr/` — Architecture Decision Records
+- `specs/web/spec.md` — Product scope, phase index, source traceability and release decisions
+- `specs/web/<feature>/spec.md` — Feature requirements
+- `specs/web/<feature>/plan.md` — Architecture decisions
+- `specs/web/<feature>/tasks.md` — Testable tasks with cases
+- `specs/records/prompts/` — Prompt History Records
+- `specs/records/adr/` — Architecture Decision Records
 - `.specify/` — SpecKit Plus templates and scripts
 
 ## Code Standards

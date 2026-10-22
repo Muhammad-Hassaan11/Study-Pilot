@@ -1,0 +1,48 @@
+@startuml
+title StudyPilot - UML Component Diagram
+left to right direction
+skinparam componentStyle uml2
+skinparam packageStyle rectangle
+
+actor Student
+
+package "Mobile / Expo" {
+  [Expo Router screens] as MobileUI
+  [Feature modules] as MobileFeatures
+  [Offline storage + sync] as Offline
+  MobileUI --> MobileFeatures : composes
+  MobileFeatures --> Offline : queues changes
+}
+
+package "Shared backend / Supabase" {
+  [Supabase Auth] as Auth
+  [Postgres + RLS + RPCs] as DB
+  [Edge Functions] as Edge
+  Auth --> DB : authorizes
+  Edge --> DB : validates and writes
+}
+
+package "Web / Next.js" {
+  [Next.js app] as WebUI
+  [Web API] as WebAPI
+  database "Web SQLite stores" as SQLite
+  WebUI --> WebAPI : requests
+  WebAPI --> SQLite : reads / writes
+}
+
+cloud "Gemini API" as Gemini
+
+Student --> MobileUI : uses
+Student --> WebUI : uses
+MobileUI --> Auth : session
+MobileFeatures --> DB : RPCs
+Offline --> DB : sync
+MobileFeatures --> Edge : AI and import
+WebUI --> Auth : login
+Edge --> Gemini : image extraction
+
+note bottom of SQLite
+  Separate persistence boundary from
+  Supabase mobile workspace data.
+end note
+@enduml

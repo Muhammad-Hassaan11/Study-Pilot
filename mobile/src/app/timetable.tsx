@@ -93,6 +93,7 @@ function Calendar() {
           </Txt>
           <Button title="+ Add class" secondary onPress={add} />
         </View>
+        <Button title="Import from photo" secondary onPress={() => router.push('/timetable-import')} />
         <PlannerNotice />
         {!courseFilter && <Touch label="Include archived courses" selected={includeArchived} onPress={() => setIncludeArchived(!includeArchived)}><Txt>{includeArchived ? '✓ ' : ''}Include archived courses</Txt></Touch>}
         <View
