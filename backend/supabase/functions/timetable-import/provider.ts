@@ -34,6 +34,7 @@ export function geminiProvider(key: string, model: string, request: typeof fetch
       const timeout=e instanceof Error && (e.name==='TimeoutError'||e.name==='AbortError');
       throw new ImportError(timeout?'AI_TIMEOUT':'AI_UNAVAILABLE',timeout?504:503,'The scan service could not respond. Please try later.');
     }
+    if (!response.ok) console.error('Gemini error', response.status, (await response.text()).slice(0, 1200));
     if (!response.ok) throw new ImportError(response.status===429||response.status>=500?'AI_UNAVAILABLE':'AI_CONFIGURATION_ERROR',503,'The scan service is temporarily unavailable.');
     try {
       const json = await response.json();
