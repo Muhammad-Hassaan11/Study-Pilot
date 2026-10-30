@@ -1,3 +1,5 @@
+// Keep first: the boot clock starts when this module is evaluated.
+import { markBoot, markBootPainted, usePerfReport } from '@/lib/perf';
 import { JournalProvider } from '@/features/journal/provider';
 import { PlannerReminderScheduler } from '@/features/planner/reminder-provider';
 import { StudyProvider } from '@/features/study/provider';
@@ -31,24 +33,27 @@ export default function RootLayout() {
   const [databaseReady,setDatabaseReady]=useState(Platform.OS==='web');
   const [databaseError,setDatabaseError]=useState('');
   const [databaseAttempt,setDatabaseAttempt]=useState(0);
+  usePerfReport();
   useEffect(()=>{
     if(Platform.OS==='web')return;
     let active=true;
-    void openOfflineDatabase().then(()=>{if(active){setDatabaseReady(true);setDatabaseError('');}}).catch((error:unknown)=>{
+    void openOfflineDatabase().then(()=>{markBoot('database');if(active){setDatabaseReady(true);setDatabaseError('');}}).catch((error:unknown)=>{
       if(active)setDatabaseError(error instanceof Error?error.message:'Local database could not be opened.');
     });
     return()=>{active=false;};
   },[databaseAttempt]);
-  useEffect(()=>{if(fontsLoaded||fontError)void SplashScreen.hideAsync();},[fontsLoaded,fontError]);
+  useEffect(()=>{if(fontsLoaded||fontError){markBoot('fonts',fontError?'error':undefined);void SplashScreen.hideAsync();}},[fontsLoaded,fontError]);
   if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   if(databaseError)return <SafeAreaProvider><Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Local storage is unavailable</Txt><Notice error>{databaseError} Your existing data has not been reset.</Notice><Button title="Try again" onPress={()=>{setDatabaseError('');setDatabaseAttempt(value=>value+1);}}/></View></Screen></SafeAreaProvider>;
   if(!databaseReady)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></StudyProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
 }
 function AppRoutes(){
-  const {loading,error,retry,account}=useFoundation();
+  const {loading,error,retry,account,cached}=useFoundation();
   const {colors,isDark}=useStudyTheme();
   const base=isDark?DarkTheme:DefaultTheme;
+  const settled=!(loading&&!account);
+  useEffect(()=>{if(!settled)return;markBoot('account',error?'error':account?(cached?'cached':'online'):'signed-out');if(!error)markBootPainted('first-screen');},[settled,error,account,cached]);
   if(loading&&!account)return <View style={{flex:1,backgroundColor:colors.background,justifyContent:'center',alignItems:'center',gap:16}}><ActivityIndicator color={colors.accent}/><Txt variant="muted">Opening your workspace…</Txt></View>;
   if(error)return <Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Let’s try that again.</Txt><Notice error>{error}</Notice><Button title="Try again" onPress={()=>void retry()}/></View></Screen>;
   return <ThemeProvider value={{...base,colors:{...base.colors,background:colors.background,card:colors.surface,text:colors.ink,border:colors.border,primary:colors.accent}}}><StatusBar style={isDark?'light':'dark'}/><View style={{flex:1}}><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background},animation:'none'}}>

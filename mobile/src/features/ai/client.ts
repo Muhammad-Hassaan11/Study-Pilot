@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { pendingOperations } from '@/lib/offline/sync-runtime';
+import { perf } from '@/lib/perf';
 async function requireSyncedPlanner(){
  const {data}=await supabase!.auth.getSession();
  if(data.session && (await pendingOperations(data.session.user.id)).length)
@@ -13,7 +14,8 @@ export class AIServiceUnavailable extends Error {}
 export async function aiRequest<T>(body:unknown):Promise<T> {
  if(!supabase)throw new Error('Sign in to use StudyPilot AI.');
  if((body as {action?:string})?.action==='turn')await requireSyncedPlanner();
- const {data,error}=await supabase.functions.invoke('mobile-ai-planner',{body:body as Record<string,unknown>});
+ const client=supabase;
+ const {data,error}=await perf.time(`api:mobile-ai-planner:${(body as {action?:string})?.action??'unknown'}`,()=>client.functions.invoke('mobile-ai-planner',{body:body as Record<string,unknown>}),r=>r.error?`error ${r.error.context?.status??''}`:'ok');
  if(error){let message='AI planner is unavailable. Check your connection and backend setup.';try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}const status=error.context?.status;if(!status||status>=500)throw new AIServiceUnavailable(message);throw new Error(message);}
  return data as T;
 }
@@ -24,6 +26,7 @@ export async function aiState<T>(action:string,args:unknown={}):Promise<T>{
 export async function mediaBytes(id:string){
  if(!supabase)throw new Error('Sign in again.');const {data}=await supabase.auth.getSession();
  if(!data.session)throw new Error('Sign in again.');
- const response=await fetch(process.env.EXPO_PUBLIC_SUPABASE_URL+'/functions/v1/mobile-ai-planner',{method:'POST',headers:{Authorization:`Bearer ${data.session.access_token}`,apikey:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,'Content-Type':'application/json'},body:JSON.stringify({action:'media',id})});
+ const token=data.session.access_token;
+ const response=await perf.time('api:mobile-ai-planner:media',()=>fetch(process.env.EXPO_PUBLIC_SUPABASE_URL+'/functions/v1/mobile-ai-planner',{method:'POST',headers:{Authorization:`Bearer ${token}`,apikey:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,'Content-Type':'application/json'},body:JSON.stringify({action:'media',id})}),r=>String(r.status));
  if(!response.ok)throw new Error('Audio unavailable.');return {bytes:new Uint8Array(await response.arrayBuffer()),type:response.headers.get('content-type')??'audio/mp4'};
 }

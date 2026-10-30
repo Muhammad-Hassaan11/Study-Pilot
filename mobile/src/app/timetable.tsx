@@ -31,7 +31,11 @@ import {
   minutes,
   monday,
 } from "@/features/planner/time";
+import { useScreenReady } from "@/lib/perf";
 export default function Timetable() {
+  const planner = usePlanner(),
+    courses = useCourses();
+  useScreenReady("timetable", planner.ready && courses.ready);
   return (
     <PlannerGate>
       <Calendar />
@@ -75,7 +79,7 @@ function Calendar() {
       params: { date: selected, course: params.course || "" },
     });
   return (
-    <Screen tab="Timetable">
+    <Screen tab="Timetable" scrollPerf="timetable">
       <Brand />
       <View style={{ gap: 20 }}>
         {data.deadlines.filter(d=>d.type==='Exam'&&!d.done&&d.date===selected&&(!d.courseId||academic.courses.some(c=>c.id===d.courseId&&!c.archived))).map(d=><DeadlineRow key={d.id} item={d} now={now} zone={zone}/>)}

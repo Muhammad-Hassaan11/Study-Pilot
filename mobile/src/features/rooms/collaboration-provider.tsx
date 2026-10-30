@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from 'react-native';
 import { getNetworkStateAsync } from 'expo-network';
 import { supabase } from '@/lib/supabase';
+import { perf } from '@/lib/perf';
 import { useFoundation } from '../foundation/provider';
 import { useRooms } from './provider';
 type ChatDraft = {
@@ -41,13 +42,14 @@ function Owned({ children }: {
     const request = useCallback(async <T,>(action: string, args: Record<string, unknown> = {}): Promise<T> => {
         if (!supabase || !available || !alive.current)
             throw new Error('Connect a Google account to use room collaboration.');
-        const network = await getNetworkStateAsync();
+        const network = await perf.time('rpc:collaboration:network-check', () => getNetworkStateAsync());
         if (network.isConnected === false || network.isInternetReachable === false)
             throw new Error('You are offline. Reconnect and retry; your draft is retained.');
         if (!alive.current)
             throw new Error('Your account changed.');
         const details=['react','reactions','pin-resource','save-reminder','reminder-status'].includes(action);
-        const { data, error } = await supabase.rpc(details?'mobile_room_details':'mobile_collaboration_api', { action, args });
+        const client = supabase;
+        const { data, error } = await perf.time(`rpc:collaboration:${action}`, async () => await client.rpc(details?'mobile_room_details':'mobile_collaboration_api', { action, args }), r => r.error ? `error ${r.error.code}` : 'ok');
         if (!alive.current)
             throw new Error('Your account changed.');
         if (error) {

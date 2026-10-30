@@ -10,8 +10,9 @@ import { CoursesGate, LoadNotice, PeriodPicker } from '@/features/courses/compon
 import { CourseSchedule } from '@/features/planner/course-summary';
 import { CourseControls } from '@/features/controls/components';
 import { useStudyTheme } from '@/theme/provider';
+import { useScreenReady } from '@/lib/perf';
 
-export default function CoursesScreen(){return <CoursesGate><CourseList/></CoursesGate>;}
+export default function CoursesScreen(){useScreenReady('courses',useCourses().ready);return <CoursesGate><CourseList/></CoursesGate>;}
 function CourseList(){
   const {data,selectedPeriod,selectPeriod,showArchived:archived,setShowArchived:setArchived}=useCourses();
   const {visit}=useFoundation(),{colors}=useStudyTheme(),[actionsFor,setActionsFor]=useState<string|null>(null);

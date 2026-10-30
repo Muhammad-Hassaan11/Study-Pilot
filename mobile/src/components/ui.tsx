@@ -8,6 +8,7 @@ import { useFoundation } from '@/features/foundation/provider';
 import { initials } from '@/features/foundation/model';
 import { CapLogo, Icon, Orbit, type IconName } from './icon';
 import { shortcuts,useNavigationPreferences } from '@/features/navigation/preferences';
+import { useScrollFrames } from '@/lib/perf';
 
 export function Txt({ children, variant='body', style, ...props }: React.ComponentProps<typeof Text> & { variant?: 'body'|'muted'|'small'|'label'|'title'|'section'|'brand'|'hero' }) {
   const { colors } = useStudyTheme();
@@ -54,13 +55,13 @@ export function BottomTabs({active}: {active:TabName}) {
     <Touch key={tab.name} label={tab.name==='AI'?'StudyPilot AI':tab.name} selected={selected===tab.name} onPress={()=>router.navigate(tab.href)} style={{flex:1,paddingVertical:7,gap:4,alignItems:'center',backgroundColor:(selected===tab.name||(tab.name==='More'&&!tabs.some(t=>t.name===selected)))?colors.mint:'transparent'}}>{tab.name==='AI'?<View style={{height:54,width:54,borderRadius:27,backgroundColor:'#FFC35C',marginTop:-24,alignItems:'center',justifyContent:'center',borderWidth:4,borderColor:colors.background}}><Icon name="sparkle" size={28} color="#103747" filled/></View>:<Icon name={tab.icon} size={24} filled={selected===tab.name&&tab.name==='Overview'}/>}<Txt variant="small" numberOfLines={1} style={{fontSize:10,color:colors.ink,fontFamily:selected===tab.name?fonts.semibold:fonts.regular}}>{tab.name}</Txt></Touch>
   )}</View>;
 }
-export function Screen({children,tab,footer,navigation,decorated=true}: {children:ReactNode;tab?:TabName;footer?:ReactNode;navigation?:ReactNode;decorated?:boolean}) {
-  const {colors}=useStudyTheme();const insets=useSafeAreaInsets();
+export function Screen({children,tab,footer,navigation,decorated=true,scrollPerf}: {children:ReactNode;tab?:TabName;footer?:ReactNode;navigation?:ReactNode;decorated?:boolean;scrollPerf?:string}) {
+  const {colors}=useStudyTheme();const insets=useSafeAreaInsets();const frames=useScrollFrames(scrollPerf);
   return <View style={{flex:1,backgroundColor:colors.background,overflow:'hidden'}}>
     <View style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center',paddingTop:insets.top}}>
       {decorated&&<Orbit/>}
       <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:Math.max(28,insets.bottom+16),flexGrow:1}} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+        <ScrollView {...frames} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:Math.max(28,insets.bottom+16),flexGrow:1}} showsVerticalScrollIndicator={false}>{children}</ScrollView>
         {footer&&<View style={{paddingHorizontal:layout.inset,paddingTop:10,paddingBottom:Math.max(insets.bottom,16),backgroundColor:colors.background}}>{footer}</View>}
       </KeyboardAvoidingView>
       {navigation??(tab&&<BottomTabs active={tab}/>)}

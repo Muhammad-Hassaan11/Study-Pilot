@@ -23,6 +23,7 @@ import { usePlannerClock } from "@/features/planner/clock";
 import { DeadlineRow, PlannerNotice } from "@/features/planner/components";
 import { summary } from "@/features/planner/model";
 import { localParts } from "@/features/planner/time";
+import { useScreenReady } from "@/lib/perf";
 export default function Overview() {
   const notifications=useNotifications();
   const unread=notifications.items.filter(item=>!item.read).length;
@@ -30,6 +31,7 @@ export default function Overview() {
     { colors } = useStudyTheme(),
     { data: academic } = useCourses(),
     planner = usePlanner();
+  useScreenReady("overview", planner.ready);
   const now = usePlannerClock(),
     zone = profile?.timezone || "UTC";
   useEffect(() => {

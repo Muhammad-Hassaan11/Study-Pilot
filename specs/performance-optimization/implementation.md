@@ -1,0 +1,109 @@
+# Implementation — Performance Optimization
+
+Concrete task checklist. Each task: the change, the file(s), and its acceptance check. Work top-to-bottom; do not start Wave 2 until Wave 1 tasks pass. See `AGENTS.md` for guardrails, `plan.md` for rationale.
+
+Line numbers are from the snapshot at planning time — re-confirm by reading the file before editing.
+
+---
+
+## Phase 1 — Measure (do before any change)
+
+- [x] **1.0** Measurement module `mobile/src/lib/perf/` — `metrics.ts` (pure recorder, median/p95 summary, frame-drop math) + `index.ts` (RN hooks). Gated by `EXPO_PUBLIC_PERF_LOG=1` (bundle-time inlined → works in release, no-op when unset). Unit tests: `mobile/tests/perf.test.ts` (8 passing).
+- [x] **1.1** Boot timing in `_layout.tsx`, one mark per sequential gate: `boot:fonts` → `boot:database` → `boot:account` (detail `cached` / `online` / `signed-out` / `error`) → `boot:first-screen` (first frame of the real Stack). Measured from JS start (the `perf` import is first in the root layout); native launch before JS is **not** included — use `adb shell am start -W` (Android) or Xcode launch metrics for that.
+- [x] **1.2** Screen timing via `useScreenReady(name, ready)` — screen render start → first frame with data: `screen:overview` (`planner.ready`), `screen:timetable` (planner + courses ready, measured outside `PlannerGate` so gate spinner time counts), `screen:courses` (outside `CoursesGate`), `screen:chat` (`!loading`). Detail `instant` = data already there on first render (the Phase 2 goal); `waited` = a spinner was shown.
+- [x] **1.3** Network timing via `perf.time`: `api:mobile-ai-planner:<action>` (covers turn, transcribe, cv-rewrite, …), `api:mobile-ai-planner:media`, `api:timetable-import` (with upload KB), `api:mobile-room-file:<action>`, plus `rpc:collaboration:<action>` and `rpc:collaboration:network-check` (chat's 1.5 s poll path — baseline for 2.4 dedup). Logs duration + status only; no payloads or tokens.
+- [x] **1.4** Scroll jank via `useScrollFrames`: `frames:timetable` (`Screen scrollPerf`) and `frames:chat` (chat FlatList) — % dropped JS-thread frames per gesture, longest frame, duration. Frame budget auto-detects 60/90/120 Hz. UI-thread drops are not visible to JS — pair with the RN Perf Monitor overlay.
+- [ ] **1.5** Record all numbers in `spec.md`'s acceptance table (Baseline column), release build, agreed device. **Needs a device run — see how-to below.**
+  - **Accept:** a filled baseline table exists; timing logs are behind a flag (not shipped on by default). ✅ flag part done.
+
+### Phase 1 how-to: recording the baseline
+
+1. In `mobile/.env.local` set `EXPO_PUBLIC_PERF_LOG=1`.
+2. Build a **release** app on the agreed device: `npx expo run:android --variant release` / `npx expo run:ios --configuration Release` (or an EAS `preview` profile with the env var set).
+3. Read logs: Android `adb logcat -s ReactNativeJS | findstr /L "[perf]"`; iOS Console.app filtered on `[perf]`.
+4. Scenarios, each **5×** for a usable median:
+   - Cold start online (force-quit → launch), cold start offline (airplane mode).
+   - Open overview, timetable (Week mode), courses, a room chat — from a warm app.
+   - Planner turn, voice transcription, timetable scan (small / medium / large photo), room-file download.
+   - Scroll timetable Week + chat for ~3 s each while the clock / 1.5 s poll is running.
+5. Background the app → a `[perf] summary` block prints median / p95 / max per label. Copy medians (and p95 for API) into `spec.md`.
+6. Android native launch: `adb shell am start -W <package>/.MainActivity` → `TotalTime`.
+7. Re-renders per tick: React DevTools Profiler on a dev build (not instrumented).
+8. Remove `EXPO_PUBLIC_PERF_LOG` (or set empty) before any store build.
+
+---
+
+## WAVE 1
+
+### Phase 2 — Instant screen
+
+- [ ] **2.1** `_layout.tsx` — kick off `openOfflineDatabase()` at module scope (parallel with `useFonts`); collapse double spinner to one; keep DB-error recovery.
+  - **Accept:** cold-start → first paint drops vs baseline; DB-error screen still shows on forced failure.
+- [ ] **2.2** For each `features/*/provider.tsx` that awaits network before first publish, switch to cache-first (model: `courses/provider.tsx:30-50`). Confirm `AppRoutes` paints from cached account (`foundation/provider.tsx:111`).
+  - **Accept:** tap → cached data visible, no spinner, on overview/timetable/chat/courses.
+- [ ] **2.3** Defer non-overview providers' initial read fetch to route entry; keep `OfflineSyncLifecycle` eager (`_layout.tsx:47`).
+  - **Accept:** failure test #7 (lazy screen never opened → queued writes still sync).
+- [ ] **2.4** Add single-in-flight dedup + min-interval staleness guard to refresh paths (`courses:56`, `rooms:69`, `study:124`, `collaboration:88`, notifications).
+  - **Accept:** rapid mount+foreground+tick triggers one network request (verify via network log).
+- [ ] **2.5** Extend optimistic-op + rebase-on-`40001` + revision-guard/epoch pattern to notes/journal/wellness writes.
+  - **Accept:** failure tests #1, #4.
+- [ ] **2.6** Verify all cache keys are user-specific; account switch drops prior owner's slices immediately.
+  - **Accept:** failure test #4 (no flash of previous user's data).
+
+### Phase 3 — Smooth interactions
+
+- [ ] **3.1** Move the per-second/focus clock out of `study/provider.tsx` into its own context/leaf. Then `useMemo` provider values (`study:177`, `foundation:320`, `rooms:74`, `courses`, `wellness:180`) and `studySummary`/session sorts.
+  - **Accept:** re-renders per tick on timetable/overview sharply down (React DevTools/counter) vs baseline.
+- [ ] **3.2a** Timetable (`timetable.tsx`): `Map<courseId,course>` via `useMemo`, replace `find` at 202/209/220/232 + `Timeline` 350-388; `useMemo` `occurrences()` (60) with deps = classes + week + timezone + midnight signal.
+  - **Accept:** failure test #5 (week/timezone/midnight all update the view).
+- [ ] **3.2b** Chat: `React.memo(ChatMessage)`, `useCallback` renderItem, reactions `Map<messageId,...>`, memoize URL regex (`chat-message.tsx:12`).
+  - **Accept:** no scroll frame drops during the 1.5s tick; messages still deliver/order correctly.
+- [ ] **3.2c** Migrate growable `.map()`-in-`ScrollView` lists to `ListScreen` (`components/ui.tsx:70`); leave capped lists.
+  - **Accept:** long list scrolls smoothly; virtualization active.
+- [ ] **3.3** Image optimization: sized images, `expo-image` disk cache + lazy load for carousel/thumbnails.
+  - **Accept:** list rows don't load full-res; scroll memory stable.
+
+**→ Verify all Wave 1 acceptance + failure tests before Wave 2.**
+
+---
+
+## WAVE 2
+
+### Phase 4 — Backend
+
+- [ ] **4.1** Measure slow RPCs (`backend/supabase/migrations/`); add indexes, trim selected fields, cap payloads. Measurement-first.
+  - **Accept:** targeted RPC latency down, measured.
+- [ ] **4.2a** Planner (`mobile-ai-planner/index.ts`): read body concurrently with auth; fold identity+access+`begin` toward one RPC where safe; keep `mobile_google_access`.
+  - **Accept:** fewer round-trips (network trace); access check still enforced (denied user rejected).
+- [ ] **4.2b** Auth: check project JWT key type; use `getClaims()` only if asymmetric; keep `getUser()` for fresh server data.
+  - **Accept:** failure test #3 (expired session handled); identity still verified.
+- [ ] **4.2c** Timetable (`timetable-import/index.ts:41-46`): `Promise.all(auth, body)`. Confirm `jpeg.decode` (26) purpose; if removing, add file-size + dimension limits + corrupt-image rejection.
+  - **Accept:** corrupt/oversized image → clear rejection, never reaches LLM.
+- [ ] **4.3** `capabilities` → `Cache-Control`; private files → versioned URLs + short private cache + logout/membership-loss cache clear; lazy `import()` `pdf-lib`/`fflate` (`mobile-room-file/index.ts:25`); drop double `JSON.stringify` (`ai-engine.ts:125`).
+  - **Accept:** headers correct; revoked-membership user can't read cached file; download path doesn't load pdf-lib.
+- [ ] **4.4** Pagination + incremental sync (chat/notes/journal/career) with cursors; deletions via tombstones.
+  - **Accept:** large history loads in pages; a deleted record disappears locally after sync.
+- [ ] **4.5** Retry: exponential backoff + jitter; stable client IDs for write idempotency.
+  - **Accept:** failure test #2 (repeated Save taps → one record).
+
+### Phase 5 — Notifications & AI
+
+- [ ] **5.1a** Foreground: authorized Supabase Realtime subscriptions; reconnect fetches missed changes; private channels keep RLS/channel auth.
+  - **Accept:** foreground update arrives quickly; unauthorized user can't subscribe to a private channel; reconnect backfills.
+- [ ] **5.1b** Background/closed: push notifications (`expo-notifications` + push service), verified against SDK 57 docs.
+  - **Accept:** push received with app closed.
+- [ ] **5.1c** Scheduled reminders: local notifications.
+  - **Accept:** planner reminder fires at scheduled time offline.
+- [ ] **5.2a** Chat replies: `stream: true`.
+  - **Accept:** first tokens visible quickly vs baseline.
+- [ ] **5.2b** Timetable extraction stays non-streaming; measure token limit on small/medium/large; truncation → clear error.
+  - **Accept:** failure test #6 (large timetable → complete JSON or clear error, never partial save).
+
+---
+
+## Done criteria
+
+- All Phase tasks checked, each acceptance met.
+- `npx tsc --noEmit` and `npx expo lint` pass from `mobile/`.
+- `spec.md` acceptance table filled (before/after) with real device numbers.
+- All 7 correctness/failure tests pass.

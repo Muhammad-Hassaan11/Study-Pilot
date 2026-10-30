@@ -5,6 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import { getNetworkStateAsync } from 'expo-network';
 import { Button, Notice, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { perf } from '@/lib/perf';
 import { useFoundation } from '../foundation/provider';
 import { readPicked, openDownloaded, previewDownloaded } from './file-device';
 import {RoomButton,RoomIconButton} from './presentation';
@@ -16,7 +17,8 @@ async function transfer(payload: Record<string, unknown>, signal: AbortSignal, o
     const { data } = await supabase!.auth.getSession();
     if (!data.session || data.session.user.id !== owner)
         throw new Error('Sign in to continue.');
-    const response = await fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/mobile-room-file`, { method: 'POST', signal, headers: { Authorization: `Bearer ${data.session.access_token}`, apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const token = data.session.access_token;
+    const response = await perf.time(`api:mobile-room-file:${String(payload.action ?? 'unknown')}`, () => fetch(`${process.env.EXPO_PUBLIC_SUPABASE_URL}/functions/v1/mobile-room-file`, { method: 'POST', signal, headers: { Authorization: `Bearer ${token}`, apikey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }), r => String(r.status));
     if (!response.ok) {
         const value = await response.json().catch(() => ({ error: 'File service unavailable.' }));
         if (response.status === 404)

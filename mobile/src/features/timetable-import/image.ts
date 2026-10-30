@@ -3,6 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { perf } from '@/lib/perf';
 import { parseExtraction } from './schema';
 import { scanErrorMessage } from './errors';
 
@@ -25,7 +26,8 @@ export function discardImage(image:ImportImage|null) {
 }
 export async function scanTimetable(image:ImportImage,signal:AbortSignal) {
   if(!supabase)throw new Error('Sign in to scan your timetable.');
-  const result=await supabase.functions.invoke('timetable-import',{body:{mimeType:'image/jpeg',image:image.base64},signal});
+  const client=supabase;
+  const result=await perf.time('api:timetable-import',()=>client.functions.invoke('timetable-import',{body:{mimeType:'image/jpeg',image:image.base64},signal}),r=>r.error?`error ${r.error.context?.status??''}`:`ok ${Math.round(image.base64.length*3/4/1024)}KB`);
   if(result.error) {
     throw new Error(await scanErrorMessage(result.error));
   }
