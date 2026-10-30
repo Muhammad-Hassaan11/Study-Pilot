@@ -47,8 +47,9 @@ Line numbers are from the snapshot at planning time — re-confirm by reading th
   - **Accept:** `screen:chat` reports `instant` on re-open within a session; first open is one round-trip shorter. Overview/timetable/courses should already report `instant` after first launch. *(device check pending)*
 - [ ] **2.3** Defer non-overview providers' initial read fetch to route entry; keep `OfflineSyncLifecycle` eager (`_layout.tsx:47`).
   - **Accept:** failure test #7 (lazy screen never opened → queued writes still sync).
-- [ ] **2.4** Add single-in-flight dedup + min-interval staleness guard to refresh paths (`courses:56`, `rooms:69`, `study:124`, `collaboration:88`, notifications).
-  - **Accept:** rapid mount+foreground+tick triggers one network request (verify via network log).
+- [x] **2.4** Done **centrally in the offline engine** instead of per provider: `refreshOfflineDomain` (`lib/offline/sync-runtime.native.ts`), which courses/planner/grading/study all call, now goes through `createPullGate` (`lib/offline/pull-gate.ts`, tests in `tests/pull-gate.test.ts`). Concurrent callers for the same `owner:domain` share one network pull, and a pull that succeeded < 15 s ago is not repeated. Every caller still reads the **current** SQLite projection afterwards, so a skipped pull can never hide a newer local edit (guardrail 1). Failed pulls aren't remembered and retry next time; keys include the owner, so accounts never share a pull. Real pulls are timed as `rpc:pull:<domain>`.
+  - Already guarded, unchanged: `requestSync` (coalesces via `starting`/`rerun`), rooms (`refreshing`), study (`syncing`), notes/journal/career (`syncing`), notifications and collaboration lists (`busy`), chat poll (`polling`). Collaboration lists clear on background, so their foreground reload is intentional (no staleness skip).
+  - **Accept:** cold start or app foreground logs **at most one** `rpc:pull:<domain>` per domain within 15 s. *(device check pending)*
 - [ ] **2.5** Extend optimistic-op + rebase-on-`40001` + revision-guard/epoch pattern to notes/journal/wellness writes.
   - **Accept:** failure tests #1, #4.
 - [ ] **2.6** Verify all cache keys are user-specific; account switch drops prior owner's slices immediately.

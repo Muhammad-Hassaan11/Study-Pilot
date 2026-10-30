@@ -10,6 +10,11 @@ import { importStudy, readStudy } from './study-storage';
 import { studyDocument, type StudyChange } from './personal-domain';
 import type { Operation } from '../../features/study/model';
 import { archiveImpact,archiveVersions,type ArchiveWorkspace,type ArchiveReview } from './archive-review';
+import { createPullGate } from './pull-gate';
+import { perf } from '../perf';
+
+// Concurrent refreshes of a domain share one pull; a pull that succeeded within this window is not repeated.
+const pulls=createPullGate({freshFor:15000,now:()=>Date.now()});
 
 export async function previewOfflineArchive(owner:string,target:string,archived:boolean){
   const {active}=await services(owner);
@@ -98,9 +103,13 @@ export async function saveOfflineChange(owner:string,domain:SyncDomain,change:{o
 }
 export async function refreshOfflineDomain(owner:string,domain:SyncDomain){
   const {store,transport,active}=await services(owner);
-  const document=await transport.pull(domain);
+  await pulls.run(`${owner}:${domain}`,async()=>{
+    const document=await perf.time(`rpc:pull:${domain}`,()=>transport.pull(domain));
+    if(!active())throw new Error('Account changed.');
+    await store.merge(domain,document);
+  });
   if(!active())throw new Error('Account changed.');
-  await store.merge(domain,document);
+  // Always read the current projection, so local edits made after the pull are never hidden.
   const db=await openOfflineDatabase();
   const row=await db.getFirstAsync<{projected_json:string}>('SELECT projected_json FROM domain_documents WHERE owner=? AND domain=?',owner,domain);
   if(!row)throw new Error('This section has not been downloaded.');
