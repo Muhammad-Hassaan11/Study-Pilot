@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { perf } from '@/lib/perf';
 import { useFoundation } from '../foundation/provider';
 import { useRooms } from './provider';
+import type { Message } from './collaboration';
 type ChatDraft = {
     body: string;
     task: string;
@@ -22,6 +23,9 @@ type Collaboration = {
         id: string;
         operation: string;
     }>>;
+    /** Last loaded messages per room, in memory only, so reopening a chat paints at once. Cleared like drafts and on background. */
+    recentMessages: (room: string) => Message[] | undefined;
+    rememberMessages: (room: string, items: Message[]) => void;
 };
 const Context = createContext<Collaboration | null>(null);
 export function CollaborationProvider({ children }: {
@@ -33,12 +37,17 @@ export function CollaborationProvider({ children }: {
 function Owned({ children }: {
     children: ReactNode;
 }) {
-    const { available, rooms, ready, refresh } = useRooms(), alive = useRef(true), drafts = useRef<Collaboration['drafts']['current']>({});
-    useEffect(() => { alive.current = true; return () => { alive.current = false; drafts.current = {}; }; }, []);
+    const { available, rooms, ready, refresh } = useRooms(), alive = useRef(true), drafts = useRef<Collaboration['drafts']['current']>({}), messages = useRef<Record<string, Message[]>>({});
+    const recentMessages = useCallback((room: string) => messages.current[room], []);
+    const rememberMessages = useCallback((room: string, items: Message[]) => { if (!alive.current || (AppState.currentState !== 'active' && AppState.currentState !== null)) return; if (items.length) messages.current[room] = items; else delete messages.current[room]; }, []);
+    useEffect(() => { alive.current = true; return () => { alive.current = false; drafts.current = {}; messages.current = {}; }; }, []);
+    // Collaboration content is never kept while the app is in the background.
+    useEffect(() => { const subscription = AppState.addEventListener('change', state => { if (state !== 'active') messages.current = {}; }); return () => subscription.remove(); }, []);
     useEffect(() => { if (ready)
-        for (const id of Object.keys(drafts.current))
-            if (!rooms.some(r => r.id === id))
-                delete drafts.current[id]; }, [rooms, ready]);
+        for (const store of [drafts.current, messages.current])
+            for (const id of Object.keys(store))
+                if (!rooms.some(r => r.id === id))
+                    delete store[id]; }, [rooms, ready]);
     const request = useCallback(async <T,>(action: string, args: Record<string, unknown> = {}): Promise<T> => {
         if (!supabase || !available || !alive.current)
             throw new Error('Connect a Google account to use room collaboration.');
@@ -55,15 +64,17 @@ function Owned({ children }: {
         if (error) {
             if(['PGRST202','PGRST205','42883','42P01'].includes(error.code))throw new Error('Project collaboration needs a server update. Your draft is kept here. Please retry after the update.');
             if (['42501', '28000', 'PGRST301'].includes(error.code)) {
-                if (typeof args.room === 'string')
+                if (typeof args.room === 'string') {
                     delete drafts.current[args.room];
+                    delete messages.current[args.room];
+                }
                 void refresh();
             }
             throw new Error(['42501', '28000', '22023', '40001', 'P0002'].includes(error.code) ? error.message : 'Collaboration could not save or load. Check your connection and retry.');
         }
         return data as T;
     }, [available, refresh]);
-    return <Context.Provider value={{ request, drafts, setDraft: (room, draft) => { drafts.current[room] = draft; } }}>{children}</Context.Provider>;
+    return <Context.Provider value={{ request, drafts, recentMessages, rememberMessages, setDraft: (room, draft) => { drafts.current[room] = draft; } }}>{children}</Context.Provider>;
 }
 export function useCollaboration() { const value = useContext(Context); if (!value)
     throw new Error('CollaborationProvider missing'); return value; }

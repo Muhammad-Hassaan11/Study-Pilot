@@ -28,6 +28,9 @@ import { NavigationPreferencesProvider } from '@/features/navigation/preferences
 import { CareerProvider } from '@/features/career/provider';
 
 void SplashScreen.preventAutoHideAsync();
+// Open SQLite while fonts load instead of after the first render. openOfflineDatabase() shares this
+// in-flight promise with the effect below, and clears it on failure so the effect retries and reports.
+if(Platform.OS!=='web')void openOfflineDatabase().catch(()=>{});
 export default function RootLayout() {
   const [fontsLoaded,fontError]=useFonts({DMSerifDisplay_400Regular,DMSans_400Regular,DMSans_500Medium,DMSans_600SemiBold,DMSans_700Bold});
   const [databaseReady,setDatabaseReady]=useState(Platform.OS==='web');
@@ -42,7 +45,10 @@ export default function RootLayout() {
     });
     return()=>{active=false;};
   },[databaseAttempt]);
-  useEffect(()=>{if(fontsLoaded||fontError){markBoot('fonts',fontError?'error':undefined);void SplashScreen.hideAsync();}},[fontsLoaded,fontError]);
+  useEffect(()=>{if(fontsLoaded||fontError)markBoot('fonts',fontError?'error':undefined);},[fontsLoaded,fontError]);
+  // One continuous splash instead of splash → spinner → spinner while fonts and the database finish.
+  const bootSettled=(fontsLoaded||!!fontError)&&(databaseReady||!!databaseError);
+  useEffect(()=>{if(bootSettled)void SplashScreen.hideAsync();},[bootSettled]);
   if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   if(databaseError)return <SafeAreaProvider><Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Local storage is unavailable</Txt><Notice error>{databaseError} Your existing data has not been reset.</Notice><Button title="Try again" onPress={()=>{setDatabaseError('');setDatabaseAttempt(value=>value+1);}}/></View></Screen></SafeAreaProvider>;
   if(!databaseReady)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;

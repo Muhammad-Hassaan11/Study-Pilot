@@ -37,10 +37,14 @@ Line numbers are from the snapshot at planning time — re-confirm by reading th
 
 ### Phase 2 — Instant screen
 
-- [ ] **2.1** `_layout.tsx` — kick off `openOfflineDatabase()` at module scope (parallel with `useFonts`); collapse double spinner to one; keep DB-error recovery.
-  - **Accept:** cold-start → first paint drops vs baseline; DB-error screen still shows on forced failure.
-- [ ] **2.2** For each `features/*/provider.tsx` that awaits network before first publish, switch to cache-first (model: `courses/provider.tsx:30-50`). Confirm `AppRoutes` paints from cached account (`foundation/provider.tsx:111`).
-  - **Accept:** tap → cached data visible, no spinner, on overview/timetable/chat/courses.
+> ⚠️ Phase 2 was started before the Phase 1 baseline (1.5) was recorded (no Android SDK / adb on the dev machine). To get "before" numbers, measure a build of the pre-Phase-2 code.
+
+- [x] **2.1** `_layout.tsx`: `openOfflineDatabase()` now starts at module load, running in parallel with `useFonts` (the call is memoized and clears on failure, so the effect reuses or retries it). The native splash stays up until fonts **and** DB settle, so there's one continuous splash instead of splash → spinner → spinner. The DB-error screen is unchanged.
+  - **Accept:** `boot:database` ≈ `boot:fonts` (overlapping, not sequential); DB-error screen still shows on forced failure. *(device check pending)*
+- [x] **2.2** Audit result: **providers were already cache-first.** `courses`/`planner`/`grading` read the SQLite cache, then refresh; `study` loads local first; `notes`/`journal` (encrypted local) and `career` (AsyncStorage) mark ready from local data, then sync; `rooms` publishes its cached list; `foundation` returns early on the cached owner (`provider.tsx:111`). No provider waits on the network before first paint, except on the first-ever download. The outlier was **chat**:
+  - Messages render as soon as they arrive; reactions load **after** (the first load used to wait on messages → reactions sequentially).
+  - In-memory, per-room recent-message cache in `collaboration-provider.tsx` (`recentMessages` / `rememberMessages`) seeds `room-chat.tsx`, so a reopened chat paints instantly; the poll then reconciles via `message-states`. **Never written to disk.** It has the same lifecycle as drafts: cleared on account switch, app background (matching the existing `setItems([])` privacy behavior), lost access (`42501`/`28000`/`PGRST301`), and a room leaving the list.
+  - **Accept:** `screen:chat` reports `instant` on re-open within a session; first open is one round-trip shorter. Overview/timetable/courses should already report `instant` after first launch. *(device check pending)*
 - [ ] **2.3** Defer non-overview providers' initial read fetch to route entry; keep `OfflineSyncLifecycle` eager (`_layout.tsx:47`).
   - **Accept:** failure test #7 (lazy screen never opened → queued writes still sync).
 - [ ] **2.4** Add single-in-flight dedup + min-interval staleness guard to refresh paths (`courses:56`, `rooms:69`, `study:124`, `collaboration:88`, notifications).

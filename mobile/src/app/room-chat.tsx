@@ -29,18 +29,19 @@ export default function Chat() {
 function ChatContent({ id }: {
     id: string;
 }) {
-    const { request, drafts, setDraft: keepDraft } = useCollaboration(), { rooms } = useRooms(), room = rooms.find(r => r.id === id)!, colors=useRoomColors(), insets = useSafeAreaInsets();
+    const { request, drafts, recentMessages, rememberMessages, setDraft: keepDraft } = useCollaboration(), { rooms } = useRooms(), room = rooms.find(r => r.id === id)!, colors=useRoomColors(), insets = useSafeAreaInsets();
     const resources = useRoomCollection<Resource>(id, 'resources');
     const reminders=useRoomCollection<Reminder>(id,'reminders');
     const [reactions,setReactions]=useState<Reaction[]>([]),[reactionTarget,setReactionTarget]=useState<Message|null>(null),[reactionBusy,setReactionBusy]=useState(false),[menu,setMenu]=useState<Message|null>(null),[meeting,setMeeting]=useState(false),[emojis,setEmojis]=useState(false);
     const reactionWork=useRef(false),reactionAttempt=useRef({key:'',operation:''});
     const [draft, setDraft] = useState(() => drafts.current[id] ?? { body: '', task: '', resource: '', id: randomUUID(), operation: randomUUID() });
-    const [items, setItems] = useState<Message[]>([]), [error, setError] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false), [chooser, setChooser] = useState(false), [more, setMore] = useState(true), [newMessages, setNewMessages] = useState(false), [retry, setRetry] = useState(0), [pinning, setPinning] = useState(''), [notice, setNotice] = useState('');
+    // Seed from this session's in-memory copy so reopening a chat paints at once; the poll below refreshes it.
+    const [items, setItems] = useState<Message[]>(() => recentMessages(id) ?? []), [error, setError] = useState(''), [loading, setLoading] = useState(() => !recentMessages(id)), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false), [chooser, setChooser] = useState(false), [more, setMore] = useState(true), [newMessages, setNewMessages] = useState(false), [retry, setRetry] = useState(0), [pinning, setPinning] = useState(''), [notice, setNotice] = useState('');
     const loaded = useRef<string[]>([]);
     useScreenReady('chat', !loading);
     const chatFrames = useScrollFrames('chat');
-    const list = useRef<FlatList<Message>>(null), atBottom = useRef(true), working = useRef(false), alive = useRef(true), oldest = useRef<Message | undefined>(undefined), pinOps = useRef<Record<string, string>>({});
-    useEffect(() => { loaded.current = items.map(m => m.id); }, [items]);
+    const list = useRef<FlatList<Message>>(null), atBottom = useRef(true), working = useRef(false), alive = useRef(true), oldest = useRef<Message | undefined>(recentMessages(id)?.at(-1)), pinOps = useRef<Record<string, string>>({});
+    useEffect(() => { loaded.current = items.map(m => m.id); rememberMessages(id, items); }, [items, id, rememberMessages]);
     useEffect(() => { keepDraft(id, draft); }, [draft, keepDraft, id]);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
     useEffect(() => {
@@ -53,14 +54,15 @@ function ChatContent({ id }: {
                 const recent = await request<Message[]>('messages', { room: id });
                 const checked = loaded.current.length ? await request<Message[]>('message-states', { room: id, ids: loaded.current }) : [];
                 const value = mergeMessages(checked, recent);
-                // Reaction availability must not prevent the conversation from opening.
-                const reactionValues=await request<Reaction[]>('reactions',{room:id,ids:value.map(m=>m.id)}).catch(()=>null);
                 if (active) {
-                    if(reactionValues&&!reactionWork.current)setReactions(reactionValues);
                     setItems(previous => { if (previous.length && value.some(m => !previous.some(p => p.id === m.id)) && !atBottom.current)
                         setNewMessages(true); const merged = mergeMessages(previous, value); oldest.current = merged.at(-1); return merged; });
                     setError('');
+                    setLoading(false);
                 }
+                // Reaction availability must not prevent the conversation from opening, so messages show first.
+                const reactionValues=active?await request<Reaction[]>('reactions',{room:id,ids:value.map(m=>m.id)}).catch(()=>null):null;
+                if(active&&reactionValues&&!reactionWork.current)setReactions(reactionValues);
             }
             catch (e) {
                 if (active) {
