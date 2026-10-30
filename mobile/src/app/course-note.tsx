@@ -1,6 +1,7 @@
 import { Attachments } from '@/features/writing/attachments';
 import { useRef, useState } from 'react';
 import { Linking, ScrollView, TextInput, View } from 'react-native';
+import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Dialog, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
@@ -27,6 +28,8 @@ function OpenedNote({requestedId,initialCourse}:{requestedId?:string;initialCour
 function CourseNoteEditor({existing,initialCourse}:{existing?:CourseNote;initialCourse:string}){
  const courses=useCourses(),notes=useNotes(),{colors}=useStudyTheme(),editor=useRef<NoteEditorHandle>(null);
  const openedRevision=useRef(existing?.revision??0);
+ // One id per editor and a synchronous guard: repeated Save taps update this note instead of creating copies.
+ const [noteId]=useState(()=>existing?.id??randomUUID()),saving=useRef(false);
  const [courseId,setCourseId]=useState(existing?.courseId??initialCourse??''),[title,setTitle]=useState(existing?.title??''),[noteDate,setNoteDate]=useState(existing?.noteDate?.slice(0,10)??iso(new Date()));
  const [initialHTML]=useState(()=>noteToHTML(existing?.content??'')),[html,setHTML]=useState(initialHTML),[pinned,setPinned]=useState(existing?.pinned??false);
  const [attachments,setAttachments]=useState(existing?.attachments??[]),[relatedTopic,setRelatedTopic]=useState(existing?.relatedTopic??'');
@@ -38,13 +41,15 @@ function CourseNoteEditor({existing,initialCourse}:{existing?:CourseNote;initial
  async function save(draft=false){
   if(!title.trim()){setError('Give your note a title.');return;}
   if(!course){setError('Choose a course for this note.');return;}
-  setBusy(true);setError('');
+  if(saving.current)return;
+  saving.current=true;setBusy(true);setError('');
   try{
    const current=await editor.current!.html(),content=saveNoteHTML(current);
    if(content.length>50000)throw new Error('This note is too long. Split it into two notes before saving.');
-   await notes.save({courseId,title:title.trim(),content,category,pinned,draft,noteDate,attachments,relatedTopic,aiAssisted:existing?.aiAssisted??false},existing?.id,openedRevision.current);
+   const saved=await notes.save({courseId,title:title.trim(),content,category,pinned,draft,noteDate,attachments,relatedTopic,aiAssisted:existing?.aiAssisted??false},noteId,openedRevision.current);
+   openedRevision.current=saved.revision;
    router.dismissTo({pathname:'/notes',params:{course:courseId}});
-  }catch(e){setError(e instanceof Error?e.message:'Could not save. Your writing is still here.');}finally{setBusy(false);}
+  }catch(e){setError(e instanceof Error?e.message:'Could not save. Your writing is still here.');}finally{saving.current=false;setBusy(false);}
  }
  function format(action:EditorAction){editor.current?.format(action==='heading2'&&active.includes('heading2')?'paragraph':action);}
  function addLink(){
