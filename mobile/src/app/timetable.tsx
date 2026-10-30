@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { activePlanner } from '@/features/planner/active-planner';
 import { ScrollView, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -59,15 +59,23 @@ function Calendar() {
   useEffect(() => {
     visit("timetable");
   }, [visit]);
-  const week = monday(selected),
-    days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
-  const all = occurrences(includeArchived || courseFilter ? data : activePlanner(data, academic.courses), week, addDays(week, 6), zone).filter(
-    (o) => !courseFilter || o.courseId === courseFilter,
-  );
-  const onDate = (date: string) =>
-    all.filter(
-      (o) => (o.issue ? o.date : localParts(o.startAt, zone).date) === date,
+  const week = monday(selected);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
+  // Expanded once per week/timezone/data change, not on every minute tick. `week` follows `selected`,
+  // which follows `today`, so crossing midnight or changing week or timezone still recomputes.
+  const byDate = useMemo(() => {
+    const all = occurrences(includeArchived || courseFilter ? data : activePlanner(data, academic.courses), week, addDays(week, 6), zone).filter(
+      (o) => !courseFilter || o.courseId === courseFilter,
     );
+    const grouped = new Map<string, Occurrence[]>();
+    for (const o of all) {
+      const date = o.issue ? o.date : localParts(o.startAt, zone).date;
+      grouped.set(date, [...(grouped.get(date) ?? []), o]);
+    }
+    return grouped;
+  }, [data, academic.courses, includeArchived, courseFilter, week, zone]);
+  const courseById = useMemo(() => new Map(academic.courses.map((c) => [c.id, c])), [academic.courses]);
+  const onDate = (date: string) => byDate.get(date) ?? [];
   const open = (o: Occurrence) =>
     router.push({
       pathname: "/class-editor",
@@ -194,24 +202,24 @@ function Calendar() {
                   now={now}
                   zone={zone}
                   open={open}
+                  courseById={courseById}
                 />
               )}
               <View style={{ gap: 10 }}>
-                {list.map((o) => (
+                {list.map((o) => {
+                  const course = courseById.get(o.courseId);
+                  return (
                   <Card
                     key={o.id}
                     style={{
                       borderLeftWidth: 5,
-                      borderLeftColor:
-                        academic.courses.find((c) => c.id === o.courseId)
-                          ?.color || colors.mintStrong,
+                      borderLeftColor: course?.color || colors.mintStrong,
                     }}
                   >
                     <Touch
                       label={
                         "Open " +
-                        (academic.courses.find((c) => c.id === o.courseId)
-                          ?.name || "class") +
+                        (course?.name || "class") +
                         ", " +
                         o.date +
                         ", " +
@@ -221,8 +229,7 @@ function Calendar() {
                       style={{ padding: 14, gap: 4 }}
                     >
                       <Txt variant="section">
-                        {academic.courses.find((c) => c.id === o.courseId)
-                          ?.name || "Course unavailable"}
+                        {course?.name || "Course unavailable"}
                       </Txt>
                       <Txt>
                         {o.issue
@@ -232,10 +239,7 @@ function Calendar() {
                             localParts(o.endAt, zone).time}
                       </Txt>
                       <Txt variant="small">
-                        {
-                          academic.courses.find((c) => c.id === o.courseId)
-                            ?.code
-                        }{" "}
+                        {course?.code}{" "}
                         · {o.room || "Room not added"}
                       </Txt>
                       {o.cancelled && <Txt>Cancelled</Txt>}
@@ -251,7 +255,8 @@ function Calendar() {
                       )}
                     </Touch>
                   </Card>
-                ))}
+                  );
+                })}
               </View>
               {!list.length && (
                 <Card style={{ padding: 20, gap: 10 }}>
@@ -285,15 +290,16 @@ function Timeline({
   now,
   zone,
   open,
+  courseById,
 }: {
   items: Occurrence[];
   date: string;
   now: number;
   zone: string;
   open: (o: Occurrence) => void;
+  courseById: ReadonlyMap<string, ReturnType<typeof useCourses>["data"]["courses"][number]>;
 }) {
   const { colors } = useStudyTheme(),
-    { data } = useCourses(),
     { fontScale } = useWindowDimensions();
   const valid = items.filter((o) => !o.issue && !o.cancelled);
   if (!valid.length) return null;
@@ -355,7 +361,7 @@ function Timeline({
             <Touch
               key={o.id}
               label={
-                (data.courses.find((c) => c.id === o.courseId)?.name ||
+                (courseById.get(o.courseId)?.name ||
                   "Class") +
                 ", " +
                 o.start +
@@ -379,7 +385,7 @@ function Timeline({
                 backgroundColor: colors.mint,
                 borderLeftWidth: 4,
                 borderLeftColor:
-                  data.courses.find((c) => c.id === o.courseId)?.color ||
+                  courseById.get(o.courseId)?.color ||
                   colors.success,
                 padding: 8,
                 overflow: "hidden",
@@ -389,7 +395,7 @@ function Timeline({
                 numberOfLines={1}
                 style={{ fontSize: 14 / Math.max(1, fontScale * 0.6) }}
               >
-                {data.courses.find((c) => c.id === o.courseId)?.name}
+                {courseById.get(o.courseId)?.name}
               </Txt>
             </Touch>
           ))}

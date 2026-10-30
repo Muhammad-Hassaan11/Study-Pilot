@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { safeUrl,messageError,mergeMessages,upcomingReminders,searchResources,type Message,type Reminder,type Resource } from '../src/features/rooms/collaboration.ts';
+import { safeUrl,messageError,mergeMessages,reuseUnchanged,upcomingReminders,searchResources,type Message,type Reminder,type Resource } from '../src/features/rooms/collaboration.ts';
 import { deadlineAlerts } from '../src/features/rooms/notification-model.ts';
 import type { Deadline } from '../src/features/planner/model.ts';
 test('safe links and plain text limits',()=>{
@@ -10,6 +10,21 @@ test('safe links and plain text limits',()=>{
 test('history merges retries once and sorts stable timestamp ties',()=>{
  const base={room_id:'room',author:'a',body:'hello',task_id:null,resource_id:null,at:'2026-10-09T12:00:00Z'};
  const messages=mergeMessages([{...base,id:'a'}],[{...base,id:'b'},{...base,id:'a'}] as Message[]);assert.deepEqual(messages.map(m=>m.id),['b','a']);
+});
+test('an unchanged poll keeps the previous list so chat rows do not re-render',()=>{
+ const base={room_id:'room',author:'a',body:'hello',task_id:null,resource_id:null,at:'2026-10-09T12:00:00Z'};
+ const previous=[{...base,id:'b'},{...base,id:'a'}] as Message[];
+ const polled=mergeMessages(previous,[{...base,id:'b'},{...base,id:'a'}] as Message[]);
+ assert.notEqual(polled[0],previous[0]);
+ assert.equal(reuseUnchanged(previous,polled),previous);
+});
+test('a changed message gets its new object while unchanged neighbours keep theirs',()=>{
+ const base={room_id:'room',author:'a',body:'hello',task_id:null,resource_id:null,at:'2026-10-09T12:00:00Z'};
+ const previous=[{...base,id:'b'},{...base,id:'a'}] as Message[];
+ const next=reuseUnchanged(previous,[{...base,id:'b',body:'edited'},{...base,id:'a'}] as Message[]);
+ assert.notEqual(next,previous);assert.equal(next[0].body,'edited');assert.equal(next[1],previous[1]);
+ const added=reuseUnchanged(previous,[{...base,id:'c',at:'2026-10-09T12:01:00Z'},...previous] as Message[]);
+ assert.equal(added.length,3);assert.equal(added[1],previous[0]);assert.equal(added[2],previous[1]);
 });
 test('Library search only matches stored title URL and note, reminder previews agree',()=>{
  const resources=[{id:'1',title:'Research',url:'https://example.com',body:'Climate'}] as Resource[];

@@ -63,6 +63,19 @@ export function messageError(body: string) { return !body.trim() ? 'Write a mess
 export function mergeMessages(current: Message[], incoming: Message[]) {
     return [...new Map([...current, ...incoming].map(m => [m.id, m])).values()].sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
 }
+/** Keeps previous objects whose content is unchanged, and the previous array when nothing changed,
+ * so a poll that returns the same data does not re-render memoized rows (or the screen at all). */
+export function reuseUnchanged<T extends { id: string }>(previous: T[], next: T[]): T[] {
+    const old = new Map(previous.map(item => [item.id, item]));
+    let same = previous.length === next.length;
+    const result = next.map((item, index) => {
+        const prior = old.get(item.id);
+        const kept = prior && (prior === item || JSON.stringify(prior) === JSON.stringify(item)) ? prior : item;
+        if (previous[index] !== kept) same = false;
+        return kept;
+    });
+    return same ? previous : result;
+}
 export function upcomingReminders(items: Reminder[], tasks: RoomTask[], now: number) {
     return items.filter(r => !r.cancelled && !r.completed_at && Date.parse(r.due) >= now && (!r.task_id || tasks.some(t => t.id === r.task_id && t.deletedAt === null && t.status !== 'Done'))).sort((a, b) => Date.parse(a.due) - Date.parse(b.due) || a.id.localeCompare(b.id));
 }

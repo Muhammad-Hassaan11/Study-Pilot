@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -14,10 +14,11 @@ import {ProjectNavigation,RoomButton,RoomIconButton,useRoomColors} from '@/featu
 import { useRooms } from '@/features/rooms/provider';
 import { useFoundation } from '@/features/foundation/provider';
 import { useCollaboration, useRoomCollection } from '@/features/rooms/collaboration-provider';
-import { mergeMessages, messageError,reactionEmojis,safeUrl,type Reaction,type Reminder, type Message, type Resource } from '@/features/rooms/collaboration';
+import { mergeMessages, messageError,reactionEmojis,reuseUnchanged,safeUrl,type Reaction,type Reminder, type Message, type Resource } from '@/features/rooms/collaboration';
 import { Choices } from '@/features/planner/components';
 import { RoomHeader, RoomTabs } from '@/features/rooms/collaboration-components';
 import { useScreenReady, useScrollFrames } from '@/lib/perf';
+const noReactions: Reaction[] = [];
 export default function Chat() {
     const { id } = useLocalSearchParams<{
         id: string;
@@ -56,13 +57,13 @@ function ChatContent({ id }: {
                 const value = mergeMessages(checked, recent);
                 if (active) {
                     setItems(previous => { if (previous.length && value.some(m => !previous.some(p => p.id === m.id)) && !atBottom.current)
-                        setNewMessages(true); const merged = mergeMessages(previous, value); oldest.current = merged.at(-1); return merged; });
+                        setNewMessages(true); const merged = reuseUnchanged(previous, mergeMessages(previous, value)); oldest.current = merged.at(-1); return merged; });
                     setError('');
                     setLoading(false);
                 }
                 // Reaction availability must not prevent the conversation from opening, so messages show first.
                 const reactionValues=active?await request<Reaction[]>('reactions',{room:id,ids:value.map(m=>m.id)}).catch(()=>null):null;
-                if(active&&reactionValues&&!reactionWork.current)setReactions(reactionValues);
+                if(active&&reactionValues&&!reactionWork.current)setReactions(previous=>JSON.stringify(previous)===JSON.stringify(reactionValues)?previous:reactionValues);
             }
             catch (e) {
                 if (active) {
@@ -162,13 +163,19 @@ function ChatContent({ id }: {
         catch(e){if(alive.current)setError((e as Error).message);}
         finally{reactionWork.current=false;if(alive.current)setReactionBusy(false);}
     }
+    // Stable row props so memoized ChatMessage rows skip re-rendering on unchanged poll ticks.
+    const reactionsByMessage=useMemo(()=>{const grouped=new Map<string,Reaction[]>();for(const r of reactions)grouped.set(r.message,[...(grouped.get(r.message)??[]),r]);return grouped;},[reactions]);
+    const reactLatest=useRef(react);
+    useEffect(()=>{reactLatest.current=react;});
+    const onReact=useCallback((message:Message,emoji:string,mine:boolean)=>void reactLatest.current(message,emoji,mine),[]);
+    const renderItem=useCallback(({item}:{item:Message})=><ChatMessage item={item} room={room} resources={resources.items} reactions={reactionsByMessage.get(item.id)??noReactions} onMenu={setMenu} onPicker={setReactionTarget} onReact={onReact} onError={setError} disabled={reactionBusy}/>,[room,resources.items,reactionsByMessage,onReact,reactionBusy]);
     const meetings=reminders.items.filter(r=>!r.cancelled&&!r.completed_at&&safeUrl(r.url));
     return <View style={{flex:1,backgroundColor:colors.background}}><View style={{flex:1,width:'100%',maxWidth:540,alignSelf:'center',paddingTop:insets.top}}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
       <View style={{paddingHorizontal:16,paddingTop:14,gap:12}}><RoomHeader room={room} variant="chat" onCall={()=>setMeeting(true)}/><RoomTabs room={id} active="Chat"/>
        <Touch label="View final submission" onPress={()=>router.push({pathname:'/room-reminders',params:{id}})} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderWidth:1,borderColor:'#F1DFBD',borderRadius:11,backgroundColor:colors.amber}}><Icon name="pin" size={21} color="#BD7A09"/><Txt variant="label" style={{fontSize:13,flex:1}}>Final submission · {new Date(room.due).toLocaleDateString(undefined,{day:'numeric',month:'short',timeZone:room.timezone})}</Txt><View style={{paddingHorizontal:14,paddingVertical:7,backgroundColor:colors.gold,borderRadius:9}}><Txt variant="label" style={{fontSize:12,color:'#103747'}}>View</Txt></View></Touch>
        {!!error&&<View style={{gap:5}}><Notice error>{error}</Notice><Button title="Retry chat history" secondary onPress={()=>setRetry(v=>v+1)}/></View>}{!!notice&&<Txt accessibilityLiveRegion="polite" variant="small">{notice}</Txt>}
       </View>
-      {loading?<View style={{flex:1,justifyContent:'center'}}><ActivityIndicator/></View>:<FlatList ref={list} {...chatFrames} style={{flex:1}} data={items} inverted keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{minIndexForVisible:0}} contentContainerStyle={{padding:16,gap:22}} onScroll={event=>{atBottom.current=event.nativeEvent.contentOffset.y<60;if(atBottom.current)setNewMessages(false);}} scrollEventThrottle={100} ListEmptyComponent={<Txt variant="muted">Start the conversation. Share an idea with your group.</Txt>} ListFooterComponent={more&&items.length>=50?<Button title="Load older messages" secondary busy={busy} onPress={()=>void older()}/>:null} renderItem={({item})=><ChatMessage item={item} room={room} resources={resources.items} reactions={reactions.filter(r=>r.message===item.id)} onMenu={()=>setMenu(item)} onPicker={()=>setReactionTarget(item)} onReact={(emoji,mine)=>void react(item,emoji,mine)} onError={setError} disabled={reactionBusy}/>}/>}
+      {loading?<View style={{flex:1,justifyContent:'center'}}><ActivityIndicator/></View>:<FlatList ref={list} {...chatFrames} style={{flex:1}} data={items} inverted keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{minIndexForVisible:0}} contentContainerStyle={{padding:16,gap:22}} onScroll={event=>{atBottom.current=event.nativeEvent.contentOffset.y<60;if(atBottom.current)setNewMessages(false);}} scrollEventThrottle={100} ListEmptyComponent={<Txt variant="muted">Start the conversation. Share an idea with your group.</Txt>} ListFooterComponent={more&&items.length>=50?<Button title="Load older messages" secondary busy={busy} onPress={()=>void older()}/>:null} renderItem={renderItem}/>}
       {newMessages&&<Button title="New messages" onPress={()=>{list.current?.scrollToOffset({offset:0,animated:false});setNewMessages(false);}}/>}
       <View style={{padding:12,gap:8}}>
        {chooser&&<View style={{gap:10,padding:12,borderWidth:1,borderColor:colors.border,borderRadius:14,backgroundColor:colors.surface}}><Choices label="Task reference" value={draft.task} options={[{id:'',name:'No task'},...room.tasks.filter(t=>t.deletedAt===null).map(t=>({id:t.id,name:t.title}))]} disabled={busy} onChange={task=>update({task})}/><Choices label="Resource reference" value={draft.resource} options={[{id:'',name:'No resource'},...resources.items.map(r=>({id:r.id,name:r.title}))]} disabled={busy} onChange={resource=>update({resource})}/><Button title="Upload or add a resource" secondary onPress={()=>router.push({pathname:'/room-library',params:{id}})}/><Button title="Done attaching" secondary onPress={()=>setChooser(false)}/></View>}

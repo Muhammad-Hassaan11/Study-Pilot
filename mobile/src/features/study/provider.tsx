@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { usePathname } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Platform } from 'react-native';
 import { useFoundation } from '../foundation/provider';
 import { supabase } from '@/lib/supabase';
@@ -10,11 +10,15 @@ import { enableReminder } from './reminders';
 import { reconcileReminder } from './reminder-runtime';
 import { loadOfflineStudy, saveOfflineStudy, requestSync, refreshOfflineDomain } from '@/lib/offline/sync-runtime';
 import { onOfflineChange } from '@/lib/offline/sync-session';
+import { localParts } from '../planner/time';
 
 
 type Stored = { data: Study; pending: Operation[]; checked: number };
-type Value = { data: Study; summary: ReturnType<typeof studySummary>; session: ReturnType<typeof activeSession>; latest: Study['sessions'][number] | undefined; now: number; ready: boolean; historyReady: boolean; busy: boolean; error: string; recovery: boolean; pending: boolean; refresh: () => Promise<void>; transition: (kind: 'pause'|'resume'|'end'|'complete') => Promise<void>; start: (courseId: string|null, courseName: string) => Promise<void>; preferences: (goal: number, reminder: boolean) => Promise<void> };
+type Value = { data: Study; summary: ReturnType<typeof studySummary>; session: ReturnType<typeof activeSession>; latest: Study['sessions'][number] | undefined; ready: boolean; historyReady: boolean; busy: boolean; error: string; recovery: boolean; pending: boolean; refresh: () => Promise<void>; transition: (kind: 'pause'|'resume'|'end'|'complete') => Promise<void>; start: (courseId: string|null, courseName: string) => Promise<void>; preferences: (goal: number, reminder: boolean) => Promise<void> };
 const Context = createContext<Value | null>(null);
+// The clock ticks every second on /focus. It has its own context so the tick re-renders only the
+// components that show live time, not every study consumer (overview, course controls, streaks).
+const Clock = createContext<number>(0);
 export function StudyProvider({children}:{children:ReactNode}) { const {account}=useFoundation(); return <Owned key={account?.id ?? 'none'}>{children}</Owned>; }
 function Owned({children}:{children:ReactNode}) {
   const pathname=usePathname();
@@ -173,7 +177,24 @@ function Owned({children}:{children:ReactNode}) {
     if(reminder&&!saved.data.reminder && !await enableReminder())throw new Error('Reminder permission was not granted. You can still use Focus.');
     await commit({id:randomUUID(),owner,sessionId:'preferences',revision:ref.current.data.preferenceRevision,kind:'preferences',at:currentTime(),goal,reminder});
   }
-  const latest=[...saved.data.sessions].sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id))[0];
-  return <Context.Provider value={{data:saved.data,summary:studySummary(saved.data,now,profile?.timezone||'UTC'),session,latest,now,ready,historyReady,busy,error,recovery,pending:saved.pending.length>0,refresh,transition,start,preferences}}>{children}</Context.Provider>;
+  const latest=useMemo(()=>[...saved.data.sessions].sort((a,b)=>b.created-a.created||b.id.localeCompare(a.id))[0],[saved.data.sessions]);
+  const zone=profile?.timezone||'UTC',today=localParts(now,zone).date;
+  // studySummary reads `now` only through today's date, so it recomputes once a day, not every tick.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const summary=useMemo(()=>studySummary(saved.data,now,zone),[saved.data,today,zone]);
+  // Stable action identities keep the memoized value stable; each call runs the latest render's function.
+  const actions=useRef({refresh,transition,start,preferences});
+  useEffect(()=>{actions.current={refresh,transition,start,preferences};});
+  const stable=useMemo(()=>({
+    refresh:()=>actions.current.refresh(),
+    transition:(kind:'pause'|'resume'|'end'|'complete')=>actions.current.transition(kind),
+    start:(courseId:string|null,courseName:string)=>actions.current.start(courseId,courseName),
+    preferences:(goal:number,reminder:boolean)=>actions.current.preferences(goal,reminder),
+  }),[]);
+  const pending=saved.pending.length>0;
+  const value=useMemo(()=>({data:saved.data,summary,session,latest,ready,historyReady,busy,error,recovery,pending,...stable}),[saved.data,summary,session,latest,ready,historyReady,busy,error,recovery,pending,stable]);
+  return <Context.Provider value={value}><Clock.Provider value={now}>{children}</Clock.Provider></Context.Provider>;
 }
 export function useStudy(){const value=useContext(Context);if(!value)throw new Error('StudyProvider missing');return value;}
+/** Live study time (ticks every second on /focus). Only components that display it should read it. */
+export function useStudyNow(){return useContext(Clock);}

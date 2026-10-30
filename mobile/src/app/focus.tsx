@@ -5,16 +5,16 @@ import Svg, { Circle } from 'react-native-svg';
 import { Button, Card, Dialog, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { useCourses } from '@/features/courses/provider';
-import { useStudy } from '@/features/study/provider';
+import { useStudy, useStudyNow } from '@/features/study/provider';
 import { StreakCard, StudyNotice } from '@/features/study/components';
 import { DURATION, elapsed, nextOrdinal, validGoal } from '@/features/study/model';
 import { useStudyTheme } from '@/theme/provider';
 
 export default function Focus(){
-  const study=useStudy(),courses=useCourses(),{colors}=useStudyTheme();
+  const study=useStudy(),now=useStudyNow(),courses=useCourses(),{colors}=useStudyTheme();
   const [courseId,setCourseId]=useState<string|null>(null),[selecting,setSelecting]=useState(false),[menu,setMenu]=useState(false),[goalOpen,setGoalOpen]=useState(false),[help,setHelp]=useState(false),[ending,setEnding]=useState(false),[goal,setGoal]=useState('100'),[saveError,setSaveError]=useState(''),[showNext,setShowNext]=useState(false);
   const session=study.session,completed=!session&&study.latest?.status==='completed'&&!showNext;
-  const active=session?elapsed(session,study.now):completed?DURATION:0,remaining=Math.ceil(DURATION-active),countdown=`${Math.floor(remaining/60).toString().padStart(2,'0')}:${(remaining%60).toString().padStart(2,'0')}`;
+  const active=session?elapsed(session,now):completed?DURATION:0,remaining=Math.ceil(DURATION-active),countdown=`${Math.floor(remaining/60).toString().padStart(2,'0')}:${(remaining%60).toString().padStart(2,'0')}`;
   const ordinal=session?.ordinal??(completed?study.latest?.ordinal:nextOrdinal(study.data).ordinal)??1;
   const course=courses.data.courses.find(c=>c.id===courseId&&!c.archived),courseName=session?.courseName??(completed?study.latest?.courseName:course?.name)??'General study';
   const run=(action:()=>Promise<void>)=>void action().catch(()=>{});
