@@ -4,6 +4,8 @@ import { getNetworkStateAsync } from 'expo-network';
 import { supabase } from '@/lib/supabase';
 import { perf } from '@/lib/perf';
 import { useRoomSignals } from '@/lib/realtime/room-signals';
+import { cacheKey } from './offline-cache';
+import { roomCache } from './offline-cache-store';
 import { useFoundation } from '../foundation/provider';
 import { useRooms } from './provider';
 import type { Message } from './collaboration';
@@ -33,10 +35,11 @@ export function CollaborationProvider({ children }: {
     children: ReactNode;
 }) {
     const { account } = useFoundation();
-    return <Owned key={account?.id ?? 'none'}>{children}</Owned>;
+    return <Owned key={account?.id ?? 'none'} owner={account?.id ?? ''}>{children}</Owned>;
 }
-function Owned({ children }: {
+function Owned({ children, owner }: {
     children: ReactNode;
+    owner: string;
 }) {
     const { available, rooms, ready, refresh } = useRooms(), alive = useRef(true), drafts = useRef<Collaboration['drafts']['current']>({}), messages = useRef<Record<string, Message[]>>({});
     const recentMessages = useCallback((room: string) => messages.current[room], []);
@@ -52,9 +55,16 @@ function Owned({ children }: {
     const request = useCallback(async <T,>(action: string, args: Record<string, unknown> = {}): Promise<T> => {
         if (!supabase || !available || !alive.current)
             throw new Error('Connect a Google account to use room collaboration.');
+        // Offline, room reads come from the encrypted copy of their last successful load.
+        const key = owner ? cacheKey(action, args) : null, cache = owner ? roomCache(owner) : null;
+        const saved = async () => { const hit = key && cache ? await cache.get<T>(key) : undefined; if (hit !== undefined) perf.record(`rpc:collaboration:${action}`, 0, 'cached'); return hit; };
         const network = await perf.time('rpc:collaboration:network-check', () => getNetworkStateAsync());
-        if (network.isConnected === false || network.isInternetReachable === false)
+        if (network.isConnected === false || network.isInternetReachable === false) {
+            if (action === 'message-states') return [] as T;
+            const hit = await saved();
+            if (hit !== undefined && alive.current) return hit;
             throw new Error('You are offline. Reconnect and retry; your draft is retained.');
+        }
         if (!alive.current)
             throw new Error('Your account changed.');
         const details=['react','reactions','pin-resource','save-reminder','reminder-status'].includes(action);
@@ -62,19 +72,26 @@ function Owned({ children }: {
         const { data, error } = await perf.time(`rpc:collaboration:${action}`, async () => await client.rpc(details?'mobile_room_details':'mobile_collaboration_api', { action, args }), r => r.error ? `error ${r.error.code}` : 'ok');
         if (!alive.current)
             throw new Error('Your account changed.');
+        // No error code means the request never reached the server (network dropped mid-call).
+        if (error && !error.code) {
+            const hit = await saved();
+            if (hit !== undefined && alive.current) return hit;
+        }
         if (error) {
             if(['PGRST202','PGRST205','42883','42P01'].includes(error.code))throw new Error('Project collaboration needs a server update. Your draft is kept here. Please retry after the update.');
             if (['42501', '28000', 'PGRST301'].includes(error.code)) {
                 if (typeof args.room === 'string') {
                     delete drafts.current[args.room];
                     delete messages.current[args.room];
+                    void cache?.dropRoom(args.room);
                 }
                 void refresh();
             }
             throw new Error(['42501', '28000', '22023', '40001', 'P0002'].includes(error.code) ? error.message : 'Collaboration could not save or load. Check your connection and retry.');
         }
+        if (key && cache) void cache.set(key, data);
         return data as T;
-    }, [available, refresh]);
+    }, [available, refresh, owner]);
     return <Context.Provider value={{ request, drafts, recentMessages, rememberMessages, setDraft: (room, draft) => { drafts.current[room] = draft; } }}>{children}</Context.Provider>;
 }
 export function useCollaboration() { const value = useContext(Context); if (!value)

@@ -12,6 +12,7 @@ import { cancelFocusReminders } from '../study/reminder-runtime';
 import { cancelOwner as cancelPlannerReminders } from '../planner/schedule-platform';
 import { cancelOwner as cancelRoomReminders } from '../rooms/reminder-platform';
 import { unregisterPush } from '../rooms/push-platform';
+import { forgetRoomCache } from '../rooms/offline-cache-store';
 import { cacheVerifiedProfile, readCachedProfile, clearCachedOwner, checkOwnerCleanup } from '@/lib/offline/cache';
 import { onOfflineChange, setOfflineOwner } from '@/lib/offline/sync-session';
 import { pendingOperations, saveOfflineChange, loadOfflineStudy, stopSync } from '@/lib/offline/sync-runtime';
@@ -35,7 +36,7 @@ const cleanupKey='studypilot.foundation.cleanup';
 async function finishCleanup(raw:string){
   const {owner,discard}=JSON.parse(raw) as {owner:string;discard:boolean};
   if(typeof owner!=='string'||!owner||typeof discard!=='boolean')throw new Error('Cleanup record needs recovery.');
-  await cancelFocusReminders(owner);await cancelPlannerReminders(owner);await cancelRoomReminders(owner);
+  await cancelFocusReminders(owner);await cancelPlannerReminders(owner);await cancelRoomReminders(owner);forgetRoomCache(owner);
   await clearCachedOwner(owner,discard);
   const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith('studypilot.')&&(key.endsWith(owner)||key===`studypilot.notes.v1.${owner}.encrypted`||key.startsWith('studypilot.ai.'+owner+'.')));
   await AsyncStorage.multiRemove(keys);

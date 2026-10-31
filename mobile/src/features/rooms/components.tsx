@@ -30,11 +30,11 @@ export function RoomsNotice() {
 export function RoomPreview({ room }: { room: Room }) {
   const {cached}=useRooms(),offline=useOffline(),{colors}=useStudyTheme();
   const stale=cached||offline;
-  return <View style={{gap:8}}><Card style={{backgroundColor:colors.surface}}><Touch label={`${stale?'Saved preview of':'Open'} ${room.name}`} disabled={stale} onPress={() => router.push({ pathname: '/room', params: { id: room.id } })} style={{ padding: 18, gap: 16 }}>
+  return <View style={{gap:8}}><Card style={{backgroundColor:colors.surface}}><Touch label={`Open ${room.name}${stale?', saved copy':''}`} onPress={() => router.push({ pathname: '/room', params: { id: room.id } })} style={{ padding: 18, gap: 16 }}>
     <View style={{flexDirection:'row',gap:12,alignItems:'center'}}><View style={{padding:12,borderRadius:12,backgroundColor:colors.mint}}><Icon name="people"/></View><Txt variant="section" style={{flex:1}}>{room.name}</Txt>{!stale&&<Icon name="chevron" size={18}/>}</View>
     <View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}>{room.members.slice(0,4).map(member=><Avatar key={member.id} name={member.name} size={34}/>)}{room.members.length>4&&<Avatar name={`+${room.members.length-4}`} size={34}/>}</View>
     <RoomProgress room={room}/><Txt variant="muted">{room.subject}</Txt>
-    {stale&&<Txt variant="small">Saved preview - Read-only until reconnected</Txt>}
+    {stale&&<Txt variant="small">Offline · showing the copy saved on this device</Txt>}
   </Touch></Card>{!stale&&<NextRoomReminder room={room}/>}</View>;
 }
 export function RoomsOverview() {
