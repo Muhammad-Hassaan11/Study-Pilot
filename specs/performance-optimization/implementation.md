@@ -78,6 +78,8 @@ Line numbers are from the snapshot at planning time — re-confirm by reading th
 
 **→ Verify all Wave 1 acceptance + failure tests before Wave 2.**
 
+> 2026-10-31: the user judged Wave 1 good on the device and started Wave 2 **without running the 7 failure tests**. They are still open and must pass before a store release. 3.2c and 3.3 are also still open.
+
 ---
 
 ## WAVE 2
@@ -87,6 +89,8 @@ Line numbers are from the snapshot at planning time — re-confirm by reading th
 - [ ] **4.1** Measure slow RPCs (`backend/supabase/migrations/`); add indexes, trim selected fields, cap payloads. Measurement-first.
   - **Accept:** targeted RPC latency down, measured.
 - [ ] **4.2a** Planner (`mobile-ai-planner/index.ts`): read body concurrently with auth; fold identity+access+`begin` toward one RPC where safe; keep `mobile_google_access`.
+  - **Done (not deployed):** `getUser`, `mobile_google_access` and the body read now run in parallel. Both checks must still pass, and auth errors are still reported before body errors. Device baseline: `api:mobile-ai-planner:capabilities` 1,621 ms, called twice in one second. The client now caches capabilities per account for 5 minutes (`aiCapabilities`, `features/ai/client.ts`), shares an in-flight request, and doesn't cache failures. Folding `begin` into one RPC is still open.
+  - Backend unit tests don't load the Deno entry point; verify after `supabase functions deploy mobile-ai-planner`.
   - **Accept:** fewer round-trips (network trace); access check still enforced (denied user rejected).
 - [ ] **4.2b** Auth: check project JWT key type; use `getClaims()` only if asymmetric; keep `getUser()` for fresh server data.
   - **Accept:** failure test #3 (expired session handled); identity still verified.

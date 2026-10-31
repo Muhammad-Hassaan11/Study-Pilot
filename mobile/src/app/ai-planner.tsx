@@ -15,7 +15,7 @@ import { useFoundation } from '@/features/foundation/provider';
 import { useCourses } from '@/features/courses/provider';
 import { usePlanner } from '@/features/planner/provider';
 import { useNotifications } from '@/features/rooms/notifications';
-import { AIServiceUnavailable, aiRequest, aiState, mediaBytes, type Conversation, type Message, type Turn } from '@/features/ai/client';
+import { AIServiceUnavailable, aiCapabilities, aiRequest, aiState, mediaBytes, type Conversation, type Message, type Turn } from '@/features/ai/client';
 import { cleanupAudio, discardRecording, playbackFile, recordingBase64 } from '@/features/ai/audio-files';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
@@ -49,7 +49,7 @@ function Chat({owner}:{owner:string}){
   void AsyncStorage.multiGet([base+'.draft',base+'.pending',base+'.spoken',base+'.voicePending']).then(stored=>{
    if(!alive.current)return;setVoicePending(stored[3][1]??'');setDraft(stored[0][1]??'');if(stored[1][1])setPending(JSON.parse(stored[1][1]));setSpoken(stored[2][1]==='true');spokenRef.current=stored[2][1]==='true';setReady(true);
   }).catch(()=>{if(alive.current)setError('Your saved draft could not be loaded. Reopen AI to try again.');});
-  void Promise.all([reload(),aiRequest<typeof caps>({action:'capabilities'})]).then(([,cap])=>{if(alive.current){setCaps(cap);setServiceFailed(false);}}).catch(()=>{if(alive.current)setServiceFailed(true);});
+  void Promise.all([reload(),aiCapabilities<typeof caps>()]).then(([,cap])=>{if(alive.current){setCaps(cap);setServiceFailed(false);}}).catch(()=>{if(alive.current)setServiceFailed(true);});
   const show=Keyboard.addListener('keyboardDidShow',()=>setKeyboard(true)),hide=Keyboard.addListener('keyboardDidHide',()=>setKeyboard(false));
   return()=>{alive.current=false;show.remove();hide.remove();playback.current?.dispose();};
  },[base,reload]);
@@ -68,7 +68,7 @@ function Chat({owner}:{owner:string}){
  },[pending,base,reload,courses,planner,unavailable]);
  async function retryService(){
   if(retrying.current)return;retrying.current=true;setChecking(true);
-  try{const network=await getNetworkStateAsync();if(network.isConnected===false||network.isInternetReachable===false)throw new Error('Reconnect to use AI.');const [,cap]=await Promise.all([reload(),aiRequest<typeof caps>({action:'capabilities'})]);if(alive.current){setCaps(cap);setServiceFailed(false);setError('');}}
+  try{const network=await getNetworkStateAsync();if(network.isConnected===false||network.isInternetReachable===false)throw new Error('Reconnect to use AI.');const [,cap]=await Promise.all([reload(),aiCapabilities<typeof caps>()]);if(alive.current){setCaps(cap);setServiceFailed(false);setError('');}}
   catch{if(alive.current)setServiceFailed(true);}finally{retrying.current=false;if(alive.current)setChecking(false);}
  }
  async function refreshRecords(){await Promise.all([courses.refresh(),planner.refresh()]);}

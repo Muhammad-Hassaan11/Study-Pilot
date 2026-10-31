@@ -26,12 +26,16 @@ Deno.serve(async req=>{
  try {
   const url=Deno.env.get('SUPABASE_URL')!,anon=Deno.env.get('SUPABASE_ANON_KEY')!,secret=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   const userClient=createClient(url,anon,{global:{headers:{Authorization:req.headers.get('Authorization')??''}},auth:{persistSession:false}});
-  const {data:{user},error}=await userClient.auth.getUser();if(error||!user)return Response.json({error:'Sign in with Google.'},{status:401,headers});
-  const access=await userClient.rpc('mobile_google_access');if(access.error||access.data!==true)return Response.json({error:'Google sign-in required.'},{status:403,headers});
+  // Identity, access and body are independent round-trips; both checks must still pass, and an
+  // auth failure is reported before any body error.
+  const pendingBody=body(req);pendingBody.catch(()=>{});
+  const [{data:{user},error},access]=await Promise.all([userClient.auth.getUser(),userClient.rpc('mobile_google_access')]);
+  if(error||!user)return Response.json({error:'Sign in with Google.'},{status:401,headers});
+  if(access.error||access.data!==true)return Response.json({error:'Google sign-in required.'},{status:403,headers});
   const service=createClient(url,secret,{auth:{persistSession:false}});
   const rpc=async(action:string,args:unknown)=>{const r=await service.rpc('mobile_ai_service',{actor:user.id,action,args});if(r.error)throw new Error(r.error.message);return r.data;};
   const projectLimit=Number(Deno.env.get('AI_DAILY_REQUEST_LIMIT')??'10000');
-  const input=await body(req);
+  const input=await pendingBody;
   const {enabled,key,model}=groqPlannerConfig(name=>Deno.env.get(name));
   if(input.action==='capabilities')return Response.json({enabled,voice:enabled&&Deno.env.get('AI_VOICE_ENABLED')==='true'&&Boolean(Deno.env.get('GROQ_API_KEY')),writes:Deno.env.get('AI_WRITES_ENABLED')==='true'},{headers});
   if(input.action==='transcription-status'){

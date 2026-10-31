@@ -19,6 +19,17 @@ export async function aiRequest<T>(body:unknown):Promise<T> {
  if(error){let message='AI planner is unavailable. Check your connection and backend setup.';try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}const status=error.context?.status;if(!status||status>=500)throw new AIServiceUnavailable(message);throw new Error(message);}
  return data as T;
 }
+// Capabilities are server configuration flags; reuse them per account for a few minutes.
+let capabilities:{owner:string;at:number;value:Promise<unknown>}|null=null;
+export async function aiCapabilities<T>():Promise<T>{
+ if(!supabase)return aiRequest<T>({action:'capabilities'});
+ const {data}=await supabase.auth.getSession(),owner=data.session?.user.id??'';
+ if(capabilities&&capabilities.owner===owner&&Date.now()-capabilities.at<300000)return capabilities.value as Promise<T>;
+ const entry={owner,at:Date.now(),value:aiRequest<T>({action:'capabilities'})};
+ capabilities=entry;
+ entry.value.catch(()=>{if(capabilities===entry)capabilities=null;});
+ return entry.value as Promise<T>;
+}
 export async function aiState<T>(action:string,args:unknown={}):Promise<T>{
  if(supabase && action==='undo')await requireSyncedPlanner();
  if(!supabase)throw new Error('Sign in to use StudyPilot AI.');const {data,error}=await supabase.rpc('mobile_ai_client',{action,args});if(error)throw new Error(error.message);return data as T;
