@@ -1,5 +1,6 @@
 import { plannerReminders } from '../planner/reminder-schedule';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRoomSignals } from '@/lib/realtime/room-signals';
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFoundation } from '../foundation/provider';
@@ -42,6 +43,7 @@ function Owned({ children, owner }: {
     const planner = usePlanner(), courses = useCourses(), rooms = useRooms(), { request } = useCollaboration(), { account } = useFoundation();
     const device = account?.kind === 'device';
     const [preferences, setPreferences] = useState<Preferences>(() => defaultPreferences(Date.now())), [ready, setReady] = useState(false), [error, setError] = useState(''), [permission, setPermission] = useState('unknown'), [alerts, setAlerts] = useState<Alert[]>([]), [now, setNow] = useState(() => Date.now());
+    const refreshAlerts = useRef<(() => Promise<void>) | null>(null);
     const alive = useRef(true), current = useRef(preferences), queue = useRef<Promise<void>>(Promise.resolve()), key = notificationKey(owner);
     const update = useCallback(async (edit: (stored: Preferences) => Preferences) => {
         const job = queue.current.catch(() => { }).then(() => deviceTransaction(async () => { if (!alive.current || !owner || !ready)
@@ -92,6 +94,7 @@ function Owned({ children, owner }: {
         finally {
             busy = false;
         } }
+        refreshAlerts.current = refresh;
         void refresh();
         const timer = setInterval(() => { if (AppState.currentState === 'active' || AppState.currentState === null)
             void refresh(); }, 30000);
@@ -99,8 +102,9 @@ function Owned({ children, owner }: {
             void refresh();
         else
             setAlerts([]); });
-        return () => { active = false; clearInterval(timer); subscription.remove(); };
+        return () => { active = false; refreshAlerts.current = null; clearInterval(timer); subscription.remove(); };
     }, [rooms.available, preferences.inApp, preferences.device, request]);
+    useRoomSignals(rooms.rooms.map(r => r.id), ['mobile_room_reminders', 'mobile_room_tasks', 'mobile_room_members'], () => { void refreshAlerts.current?.(); });
     const eligible = useMemo(() => {
         const roomAlerts = alerts.filter(a => rooms.rooms.some(r => r.id === a.room_id)).map(a => ({ id: `room:${a.id}:${a.revision}`, target: a.id, room: a.room_id, title: a.title, due: Date.parse(a.due), timezone: a.timezone, revision: a.revision, read: !!a.read_at || preferences.read.includes(`room:${a.id}:${a.revision}`) }));
         const personal = (since: number) => {

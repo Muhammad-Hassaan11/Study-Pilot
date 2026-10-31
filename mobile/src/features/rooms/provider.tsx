@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from 'react-native';
 import { getNetworkStateAsync } from 'expo-network';
 import { supabase } from '@/lib/supabase';
+import { useRoomSignals } from '@/lib/realtime/room-signals';
 import { useFoundation } from '../foundation/provider';
 import type { Room } from './model';
 
@@ -71,6 +72,7 @@ function OwnedRooms({ owner, available, children }: { owner: string; available: 
     });
     return () => { alive.current = false; clearInterval(interval); listener.remove(); };
   }, [refresh, owner]);
+  useRoomSignals(state.rooms.map(r => r.id), ['mobile_rooms', 'mobile_room_members', 'mobile_room_tasks'], () => { void refresh(); });
   return <Context.Provider value={{ ...state, cached, draft, localReady, storageError, saveDraft, clearDraft, available, request, refresh }}>{children}</Context.Provider>;
 }
 export function useRooms() {

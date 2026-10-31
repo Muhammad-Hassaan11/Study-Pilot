@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { getNetworkStateAsync } from 'expo-network';
 import { supabase } from '@/lib/supabase';
 import { perf } from '@/lib/perf';
+import { useRoomSignals } from '@/lib/realtime/room-signals';
 import { useFoundation } from '../foundation/provider';
 import { useRooms } from './provider';
 import type { Message } from './collaboration';
@@ -78,11 +79,13 @@ function Owned({ children }: {
 }
 export function useCollaboration() { const value = useContext(Context); if (!value)
     throw new Error('CollaborationProvider missing'); return value; }
+const collectionSignal: Record<string, string> = { resources: 'mobile_room_resources', reminders: 'mobile_room_reminders' };
 export function useRoomCollection<T>(room: string, action: string) {
     const { request } = useCollaboration(), { rooms } = useRooms(), allowed = rooms.some(r => r.id === room);
     const [items, setItems] = useState<T[]>([]), [error, setError] = useState(''), [loading, setLoading] = useState(true), [version, setVersion] = useState(0);
     const [hasMore,setHasMore]=useState(false),[loadingMore,setLoadingMore]=useState(false);
     const moreBusy=useRef(false);
+    useRoomSignals(allowed ? [room] : [], ['subscribed', collectionSignal[action] ?? action], () => setVersion(v => v + 1));
     useEffect(() => {
         let alive = true, busy = false;
         async function load() {

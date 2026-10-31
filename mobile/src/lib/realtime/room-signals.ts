@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { perf } from '@/lib/perf';
@@ -17,10 +19,19 @@ export function subscribeRoomSignals(room: string, onSignal: (kind: string) => v
   if (!entry) {
     const started = perf.now();
     const created: Entry = { channel: client.channel('mobile-room:' + room, { config: { private: true } }), listeners: new Set(), live: false };
+    // One save can write several rows; deliver each kind once per short burst.
+    const burst = new Set<string>();
+    let flush: ReturnType<typeof setTimeout> | null = null;
     created.channel.on('broadcast', { event: 'changed' }, message => {
       const kind = (message.payload as { kind?: unknown } | undefined)?.kind, value = typeof kind === 'string' ? kind : '';
       perf.record('realtime:signal', 0, value || 'unknown');
-      for (const l of created.listeners) l.signal(value);
+      burst.add(value);
+      flush ??= setTimeout(() => {
+        flush = null;
+        const kinds = [...burst];
+        burst.clear();
+        for (const l of created.listeners) for (const k of kinds) l.signal(k);
+      }, 150);
     });
     // A private join sent before the session token reaches Realtime is rejected as anonymous.
     void client.realtime.setAuth().catch(() => {}).then(() => {
@@ -47,4 +58,19 @@ export function subscribeRoomSignals(room: string, onSignal: (kind: string) => v
       void client.removeChannel(current.channel);
     }
   };
+}
+
+const foreground = () => AppState.currentState === 'active' || AppState.currentState === null;
+// Calls onChange when any of the rooms reports one of the given kinds while the app is in front.
+// Include 'subscribed' to also refetch after every (re)join.
+export function useRoomSignals(rooms: readonly string[], kinds: readonly string[], onChange: () => void) {
+  const latest = useRef(onChange);
+  useEffect(() => { latest.current = onChange; });
+  const roomKey = [...new Set(rooms)].sort().join(','), kindKey = kinds.join(',');
+  useEffect(() => {
+    if (!roomKey) return;
+    const wanted = new Set(kindKey.split(','));
+    const stops = roomKey.split(',').map(room => subscribeRoomSignals(room, kind => { if (wanted.has(kind) && foreground()) latest.current(); }, () => {}));
+    return () => { for (const stop of stops) stop(); };
+  }, [roomKey, kindKey]);
 }
