@@ -8,9 +8,16 @@ export type ProfileDraft = Pick<Profile, 'name' | 'university' | 'timezone'>;
 export type ProfileErrors = Partial<Record<keyof ProfileDraft, string>>;
 export const DEVICE_KEY = 'studypilot.foundation.device.v1';
 
+// Creating an Intl.DateTimeFormat is slow on Hermes/Android and this runs per class occurrence.
+const timezoneValidity = new Map<string, boolean>();
 export function validTimezone(value: string) {
-  try { new Intl.DateTimeFormat('en', { timeZone: value }).format(); return value.trim().length > 0; }
-  catch { return false; }
+  let valid = timezoneValidity.get(value);
+  if (valid === undefined) {
+    try { new Intl.DateTimeFormat('en', { timeZone: value }).format(); valid = value.trim().length > 0; }
+    catch { valid = false; }
+    timezoneValidity.set(value, valid);
+  }
+  return valid;
 }
 export function defaultTimezone() {
   const value = Intl.DateTimeFormat().resolvedOptions().timeZone;

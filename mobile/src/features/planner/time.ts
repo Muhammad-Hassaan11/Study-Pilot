@@ -18,16 +18,27 @@ function formatter(zone: string) {
   }
   return value;
 }
+// formatToParts is slow on Hermes/Android; reminder planning repeats the same instants many times.
+// Results are pure for a given zone, so cache them (bounded) and hand out copies.
+const LIMIT = 20000;
+const partsCache = new Map<string, { date: string; time: string }>();
 export function localParts(instant: number, zone: string) {
-  const p = Object.fromEntries(
-    formatter(zone)
-      .formatToParts(instant)
-      .map((p) => [p.type, p.value]),
-  );
-  return {
-    date: p.year + "-" + p.month + "-" + p.day,
-    time: p.hour + ":" + p.minute,
-  };
+  const key = zone + "|" + instant;
+  let value = partsCache.get(key);
+  if (!value) {
+    const p = Object.fromEntries(
+      formatter(zone)
+        .formatToParts(instant)
+        .map((p) => [p.type, p.value]),
+    );
+    value = {
+      date: p.year + "-" + p.month + "-" + p.day,
+      time: p.hour + ":" + p.minute,
+    };
+    if (partsCache.size >= LIMIT) partsCache.clear();
+    partsCache.set(key, value);
+  }
+  return { date: value.date, time: value.time };
 }
 export const validTime = (value: string) =>
   /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -57,11 +68,22 @@ export function dateLabel(
 }
 // Sample timezone offsets on both sides of the date, then round-trip every candidate.
 // This handles fractional offsets and DST folds without trusting the device timezone.
+const candidatesCache = new Map<string, number[]>();
 export function localCandidates(
   date: string,
   time: string,
   zone: string,
 ): number[] {
+  const key = zone + "|" + date + "|" + time;
+  let values = candidatesCache.get(key);
+  if (!values) {
+    values = computeCandidates(date, time, zone);
+    if (candidatesCache.size >= LIMIT) candidatesCache.clear();
+    candidatesCache.set(key, values);
+  }
+  return [...values];
+}
+function computeCandidates(date: string, time: string, zone: string): number[] {
   if (!validDate(date) || !validTime(time) || !validTimezone(zone)) return [];
   const wall = Date.parse(date + "T" + time + ":00Z");
   const offsets = new Set<number>();
