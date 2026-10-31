@@ -8,12 +8,14 @@ import { useFoundation } from '@/features/foundation/provider';
 import { useCourses } from '@/features/courses/provider';
 import { useDraftGuard } from '@/features/courses/components';
 import { usePlanner } from '@/features/planner/provider';
+import { usePlannerClock } from '@/features/planner/clock';
 import { Choices, PlannerGate } from '@/features/planner/components';
-import { addDays, localParts } from '@/features/planner/time';
+import { addDays, localParts, monday } from '@/features/planner/time';
 import type { PlannerChange } from '@/features/planner/model';
 import { useStudyTheme } from '@/theme/provider';
 import { days } from '@/features/timetable-import/schema';
-import { conflicts, draftFor, normalize, proposalErrors, saveImport, startFor, type Proposal } from '@/features/timetable-import/model';
+import { conflicts, draftFor, linkCourses, newCourses, proposalErrors, saveImport, startFor, withNewCourses, type Proposal } from '@/features/timetable-import/model';
+import type { Change, Course } from '@/features/courses/model';
 import { discardImage, pickTimetable, scanTimetable, type ImportImage } from '@/features/timetable-import/image';
 
 export default function ImportRoute() {
@@ -21,20 +23,25 @@ export default function ImportRoute() {
   return <PlannerGate><ImportScreen key={account?.id}/></PlannerGate>;
 }
 function ImportScreen() {
-  const {profile}=useFoundation(), {data:academics,selectedPeriod}=useCourses(), {data,save,refresh,error:plannerError}=usePlanner(), {colors}=useStudyTheme();
-  const timezone=profile?.timezone||'UTC';
+  const {profile}=useFoundation(), {data:academics,selectedPeriod,save:saveCourse}=useCourses(), {data,save,refresh,error:plannerError}=usePlanner(), {colors}=useStudyTheme();
+  const timezone=profile?.timezone||'UTC', now=usePlannerClock();
   const period=academics.periods.find(p=>p.id===selectedPeriod);
-  const [from,setFrom]=useState(()=>[localParts(Date.now(),timezone).date,period?.start||''].sort().at(-1)!);
+  // Classes start from this week's Monday, so the current week of the timetable shows the whole schedule.
+  const [from,setFrom]=useState(()=>[monday(localParts(Date.now(),timezone).date),period?.start||''].sort().at(-1)!);
   const [until,setUntil]=useState(()=>period?.end||addDays(from,112));
   const [step,setStep]=useState<1|2|3>(1),[image,setImage]=useState<ImportImage|null>(null),[rows,setRows]=useState<Proposal[]>([]);
   const [edit,setEdit]=useState<Proposal|null>(null),[photo,setPhoto]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[acknowledged,setAcknowledged]=useState(''),[done,setDone]=useState(false);
-  const [accepted,setAccepted]=useState(0),[started,setStarted]=useState(false),[total,setTotal]=useState(0),[reloaded,setReloaded]=useState(false);
+  const [accepted,setAccepted]=useState(0),[started,setStarted]=useState(false),[total,setTotal]=useState(0),[reloaded,setReloaded]=useState(false),[courseCount,setCourseCount]=useState(0);
   const pending=useRef<PlannerChange[]>([]), cursor=useRef(0), lock=useRef(false), source=useRef<ImportImage|null>(null), abort=useRef<AbortController|null>(null), alive=useRef(true);
+  // Courses this import adds, with fixed operation ids so a retry never creates a course twice.
+  const created=useRef<{course:Course;operation:string}[]>([]);
   const guard=useDraftGuard(!done&&(!!image||rows.length>0),busy);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;abort.current?.abort();discardImage(source.current);};},[]);
   const selected=rows.filter(r=>!r.skipped);
-  const issues=step===3&&!started?conflicts(rows,academics,data,timezone,from,until):[];
-  const invalid=selected.some(r=>proposalErrors(r,academics,timezone,from,until).length>0);
+  const planned=withNewCourses(rows,academics,selectedPeriod);
+  const adding=newCourses(rows,academics,selectedPeriod);
+  const issues=step===3&&!started?conflicts(rows,planned,data,timezone,from,until):[];
+  const invalid=selected.some(r=>proposalErrors(r,planned,timezone,from,until).length>0);
   const fingerprint=JSON.stringify({rows,from,until,timezone,revision:data.revision,academicRevision:academics.revision});
   const ack=acknowledged===fingerprint;
   function updateRow(row:Proposal) {setRows(old=>old.map(r=>r.id===row.id?row:r));}
@@ -54,10 +61,7 @@ function ImportScreen() {
     try{
       const result=await scanTimetable(image,controller.signal);
       if(!alive.current||controller.signal.aborted)return;
-      setRows(result.classes.map(c=>{
-        const matches=academics.courses.filter(v=>!v.archived&&v.periodId===selectedPeriod&&normalize(v.name)===normalize(c.course||''));
-        return {...c,id:randomUUID(),courseId:matches.length===1?matches[0].id:'',reviewed:false,skipped:false};
-      }));
+      setRows(linkCourses(result.classes.map(c=>({...c,id:randomUUID(),courseId:'',reviewed:false,skipped:false})),academics,selectedPeriod,randomUUID));
       setStep(2);
     }catch(e){if(alive.current)setError(controller.signal.aborted?'Scan stopped. A started scan may still count towards your daily allowance.':(e as Error).message);}
     finally{clearTimeout(timer);lock.current=false;if(alive.current)setBusy(false);}
@@ -68,9 +72,20 @@ function ImportScreen() {
     lock.current=true;setBusy(true);setError('');setReloaded(false);
     try {
       if(!started) {
-        pending.current=selected.map((p,i)=>({kind:'class',id:p.id,operation:randomUUID(),revision:data.revision+i,from:startFor(p,from),draft:draftFor(p,academics,timezone,until)}));
+        created.current=adding.map(course=>({course,operation:randomUUID()}));
+        setCourseCount(adding.length);
+        pending.current=selected.map((p,i)=>({kind:'class',id:p.id,operation:randomUUID(),revision:data.revision+i,from:startFor(p,from),draft:draftFor(p,planned,timezone,until)}));
         setTotal(pending.current.length);
         setStarted(true);
+      }
+      // New courses are saved first, so each class has its course in My Courses before it is added.
+      let revision=academics.revision;
+      for(const {course,operation} of created.current){
+        if(academics.courses.some(c=>c.id===course.id))continue;
+        if(!alive.current)throw new Error('Import stopped.');
+        const {id,archived,...draft}=course;
+        const change:Change={kind:'course',id,operation,revision,draft};
+        revision=(await saveCourse(change)).revision;
       }
       await saveImport(pending.current,cursor.current,change=>{
         if(!alive.current)throw new Error('Import stopped.');
@@ -80,13 +95,19 @@ function ImportScreen() {
     }catch(e){if(alive.current)setError(`${(e as Error).message} ${cursor.current} classes accepted so far. Retry resumes this import.`);}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
+  function viewTimetable() {
+    // Open on the first day from today that has an imported class.
+    const today=localParts(now,timezone).date;
+    const date=Array.from({length:7},(_,i)=>addDays(today,i)).find(d=>selected.some(r=>r.recurrence==='once'?r.date===d:r.day===days[new Date(d+'T12:00:00Z').getUTCDay()]))||today;
+    router.replace({pathname:'/timetable',params:{date,course:''}});
+  }
   const back=()=>{if(busy)return;if(edit){setEdit(null);setError('');}else if(step>1&&!started){setStep(step===3?2:1);setError('');}else router.back();};
-  if(done)return <Screen tab="Timetable"><Brand/><Txt variant="title">Timetable added</Txt><Notice>{accepted} classes {Platform.OS==='web'?'saved to your account.':'saved on this device. Account sync follows your normal connection status.'}</Notice><Button title="View timetable" onPress={()=>router.replace('/timetable')}/></Screen>;
+  if(done)return <Screen tab="Timetable"><Brand/><Txt variant="title">Timetable added</Txt><Notice>{accepted} classes{courseCount?` and ${courseCount} new ${courseCount===1?'course':'courses'}`:''} {Platform.OS==='web'?'saved to your account.':'saved on this device. Account sync follows your normal connection status.'}</Notice><Button title="View timetable" onPress={viewTimetable}/></Screen>;
   const footer=edit?<Button title="Save correction" onPress={()=>{
-    const corrected={...edit,reviewed:true};
-    const problems=proposalErrors(corrected,academics,timezone,from,until);
-    if(problems.length){setError(problems.join(' '));return;}updateRow(corrected);setEdit(null);setError('');
-  }}/>:step===1?<Button title={busy?'Reading your timetable…':'Scan timetable'} busy={busy} disabled={!image||!academics.courses.some(c=>!c.archived)} onPress={()=>void scan()}/>:step===2?<Button title="Continue to final review" disabled={invalid||!selected.length} onPress={()=>{setError('');setStep(3);}}/>:<Button title={started?`Resume import (${accepted}/${total})`:`Add ${selected.length} ${selected.length===1?'class':'classes'}`} busy={busy} disabled={!started&&(invalid||!selected.length||issues.some(i=>i.kind!=='overlap')||(issues.length>0&&!ack))} onPress={()=>void confirm()}/>;
+    const next=linkCourses(rows.map(r=>r.id===edit.id?{...edit,reviewed:true}:r),academics,selectedPeriod,randomUUID);
+    const problems=proposalErrors(next.find(r=>r.id===edit.id)!,withNewCourses(next,academics,selectedPeriod),timezone,from,until);
+    if(problems.length){setError(problems.join(' '));return;}setRows(next);setEdit(null);setError('');
+  }}/>:step===1?<Button title={busy?'Reading your timetable…':'Scan timetable'} busy={busy} disabled={!image||!period} onPress={()=>void scan()}/>:step===2?<Button title="Continue to final review" disabled={invalid||!selected.length} onPress={()=>{setError('');setStep(3);}}/>:<Button title={started?`Resume import (${accepted}/${total})`:`Add ${selected.length} ${selected.length===1?'class':'classes'}`} busy={busy} disabled={!started&&(invalid||!selected.length||issues.some(i=>i.kind!=='overlap')||(issues.length>0&&!ack))} onPress={()=>void confirm()}/>;
   return <Screen tab="Timetable" footer={footer}>
     <PageHeader title="StudyPilot" back={back}/>
     <View style={{gap:18}}>
@@ -95,7 +116,7 @@ function ImportScreen() {
       {!!error&&<Notice error>{error}</Notice>}
       {image&&<Card style={{padding:10,gap:8}}><Image source={{uri:image.uri}} accessibilityLabel="Selected timetable photo" resizeMode="contain" style={{width:'100%',height:step===1?240:130}}/><Button secondary title="View photo" onPress={()=>setPhoto(true)}/></Card>}
       {step===1&&!edit&&<>
-        {!academics.courses.some(c=>!c.archived)&&<Notice>Add your courses in My Courses before scanning, so each detected class has a place to save.</Notice>}
+        {period?<Txt variant="small">Courses from the photo are added to {period.name} in My Courses.</Txt>:<><Notice>Add an academic period, like Fall 2026, before scanning. New courses from the photo are saved in it.</Notice><Button secondary title="Add academic period" onPress={()=>router.push('/period-editor')}/></>}
         <Txt variant="muted">Take a clear photo or choose a screenshot. We’ll prepare classes for you to review.</Txt>
         <View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title="Take photo" disabled={busy} onPress={()=>void pick(true)}/></View><View style={{flex:1}}><Button secondary title="Choose image" disabled={busy} onPress={()=>void pick(false)}/></View></View>
         <Card style={{padding:18,gap:12}}><Txt variant="section">For best results</Txt><Txt>Keep the full table visible.</Txt><Txt>Avoid blur and shadows.</Txt><Txt>Use one timetable per import.</Txt></Card>
@@ -103,14 +124,16 @@ function ImportScreen() {
         {busy&&<Button secondary title="Stop waiting" onPress={()=>abort.current?.abort()}/>}
       </>}
       {step===2&&!edit&&<>
-        <Notice>{selected.length} selected · {selected.filter(r=>proposalErrors(r,academics,timezone,from,until).length).length} need review</Notice>
-        <DatePickerField label="First recurrence date" value={from} onChange={setFrom}/>
-        <DatePickerField label="Last recurrence date" value={until} onChange={setUntil}/>
-        <Txt variant="small">Choose the dates for this import. Classes repeat weekly within these dates. Link each class to a course you already added in My Courses.</Txt>
+        <Notice>{selected.length} selected · {selected.filter(r=>proposalErrors(r,planned,timezone,from,until).length).length} need review{adding.length?` · ${adding.length} new ${adding.length===1?'course':'courses'}`:''}</Notice>
+        {/* Classes repeat weekly across the academic period; dates are asked only when the period has none. */}
+        {period?.start&&period?.end?<Txt variant="small">Classes repeat weekly until {period.end}. Courses not in My Courses yet are added there when you confirm.</Txt>:<>
+        <DatePickerField label="Classes start on" value={from} onChange={setFrom}/>
+        <DatePickerField label="Classes end on" value={until} onChange={setUntil}/>
+        <Txt variant="small">Your academic period has no dates, so choose when these classes run. They repeat weekly. Courses not in My Courses yet are added there when you confirm.</Txt></>}
         {rows.map(row=>{
-          const problems=proposalErrors(row,academics,timezone,from,until);
+          const problems=proposalErrors(row,planned,timezone,from,until);
           return <Card key={row.id} style={{padding:16,gap:9,opacity:row.skipped?.55:1,borderColor:!row.skipped&&problems.length?'#C58424':colors.border}}>
-            <Txt variant="section">{row.course||'Course unclear'}</Txt><Txt>{row.day||'Day unclear'} · {row.start||'--:--'}–{row.end||'--:--'}</Txt><Txt variant="small">{row.room||'Room not added'} · {academics.courses.find(c=>c.id===row.courseId)?.name||'Choose an existing course'}</Txt>
+            <Txt variant="section">{row.course||'Course unclear'}</Txt><Txt>{row.day||'Day unclear'} · {row.start||'--:--'}–{row.end||'--:--'}</Txt><Txt variant="small">{row.room||'Room not added'} · {!row.courseId?'Course name needed':academics.courses.some(c=>c.id===row.courseId)?'In My Courses':'New course'}</Txt>
             {!row.skipped&&problems.length>0&&<Txt style={{color:colors.secondary}}>Needs review: {problems.join(' ')}</Txt>}
             <Button title="Edit details" secondary onPress={()=>{setEdit({...row});setError('');}}/>
             <Button title={row.skipped?'Include class':'Skip class'} secondary onPress={()=>updateRow({...row,skipped:!row.skipped})}/>
@@ -119,8 +142,7 @@ function ImportScreen() {
       </>}
       {edit&&<>
         <Notice>{edit.review_reason||'Check this class against the source photo. Missing values will not be guessed.'}</Notice>
-        <Field label="Detected course name" value={edit.course||''} maxLength={160} onChangeText={v=>setEdit({...edit,course:v||null})}/>
-        <Choices label="Save to course" value={edit.courseId} options={academics.courses.filter(c=>!c.archived).map(c=>({id:c.id,name:`${c.name} · ${academics.periods.find(p=>p.id===c.periodId)?.name||''}`}))} onChange={v=>setEdit({...edit,courseId:v})}/>
+        <Field label="Course name" value={edit.course||''} maxLength={160} hint={!edit.course?.trim()?undefined:linkCourses([edit],academics,selectedPeriod,()=>'new')[0].courseId==='new'?'New course, added to My Courses when you confirm.':'Already in My Courses.'} onChangeText={v=>setEdit({...edit,course:v||null})}/>
         <Choices label="Day" value={edit.day||''} options={days.map(d=>({id:d,name:d.charAt(0).toUpperCase()+d.slice(1)}))} onChange={v=>setEdit({...edit,day:v as Proposal['day']})}/>
         <TimePickerField label="Start time" value={edit.start||''} onChange={v=>setEdit({...edit,start:v})}/>
         <TimePickerField label="End time" value={edit.end||''} onChange={v=>setEdit({...edit,end:v})}/>
@@ -131,7 +153,7 @@ function ImportScreen() {
       </>}
       {step===3&&!edit&&<>
         <Notice>{selected.length} {selected.length===1?'class':'classes'} ready · {selected.filter(r=>r.reviewed).length} reviewed · {from} to {until}</Notice>
-        <Card style={{padding:18,gap:14}}><Txt variant="section">Schedule preview</Txt>{selected.map(r=><View key={r.id}><Txt variant="label">{academics.courses.find(c=>c.id===r.courseId)?.name}</Txt><Txt variant="small">{r.recurrence==='once'?r.date:`Every ${r.day}`} · {r.start}–{r.end} · {r.room||'Room not added'}</Txt></View>)}</Card>
+        <Card style={{padding:18,gap:14}}><Txt variant="section">Schedule preview</Txt>{selected.map(r=><View key={r.id}><Txt variant="label">{planned.courses.find(c=>c.id===r.courseId)?.name}{academics.courses.some(c=>c.id===r.courseId)?'':' · New'}</Txt><Txt variant="small">{r.recurrence==='once'?r.date:`Every ${r.day}`} · {r.start}–{r.end} · {r.room||'Room not added'}</Txt></View>)}</Card>
         <Txt variant="small">You can edit these classes in your timetable after importing.</Txt>
         <Txt variant="section">Before you confirm</Txt>
         {issues.length?issues.map((i,n)=><Notice key={n} error={i.kind!=='overlap'}>{i.message}</Notice>):<Notice>No duplicate or overlapping classes found in the selected date range.</Notice>}

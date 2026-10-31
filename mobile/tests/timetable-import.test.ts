@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseExtraction } from '../src/features/timetable-import/schema.ts';
-import { conflicts, draftFor, proposalErrors, saveImport, type Proposal } from '../src/features/timetable-import/model.ts';
+import { conflicts, draftFor, linkCourses, newCourses, proposalErrors, saveImport, withNewCourses, type Proposal } from '../src/features/timetable-import/model.ts';
 import { emptyAcademics } from '../src/features/courses/model.ts';
 import { applyPlannerChange, emptyPlanner, type PlannerChange } from '../src/features/planner/model.ts';
 
@@ -66,4 +66,17 @@ test('retry after an accepted write with a lost response does not duplicate clas
   assert.equal(count,1);assert.equal(data.series.length,2);
   await saveImport(queue,count,save,n=>count=n);
   assert.equal(count,2);assert.equal(data.series.length,2);assert.equal(data.revision,2);
+});
+test('classes link to saved courses by name, and unknown names become one new course each',()=>{
+  let n=0;const next=()=>'c'+(++n);
+  const rows=linkCourses([{...row,id:'a',course:' calculus  ii',courseId:''},{...row,id:'b',course:'Data Structures',courseId:''},{...row,id:'c',course:'data structures',courseId:'',day:'tuesday'},{...row,id:'d',course:null,courseId:''}],academics,'fall',next);
+  assert.deepEqual(rows.map(r=>r.courseId),['math','c1','c1','']);
+  const added=newCourses(rows,academics,'fall');
+  assert.equal(added.length,1);assert.equal(added[0].name,'Data Structures');assert.equal(added[0].periodId,'fall');assert.ok(added[0].color);
+  const planned=withNewCourses(rows,academics,'fall');
+  assert.equal(proposalErrors(rows[1],planned,zone,from,until).length,0);
+  assert.deepEqual(proposalErrors(rows[3],planned,zone,from,until),['Enter the course name.']);
+  assert.deepEqual(newCourses(rows.map(r=>({...r,skipped:r.courseId==='c1'})),academics,'fall'),[]);
+  // Editing keeps the new id, so a retried import reuses the same course.
+  assert.equal(linkCourses(rows,academics,'fall',next)[1].courseId,'c1');
 });

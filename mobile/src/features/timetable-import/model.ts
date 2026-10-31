@@ -1,10 +1,39 @@
 import { days, type ExtractedClass } from './schema.ts';
 import { occurrences, validateClass, type ClassDraft, type PlannerData, type PlannerChange } from '../planner/model.ts';
 import { addDays } from '../planner/time.ts';
-import { validDate, type AcademicData } from '../courses/model.ts';
+import { courseColors, validDate, type AcademicData, type Course } from '../courses/model.ts';
 
 export type Proposal = ExtractedClass & { id: string; courseId: string; reviewed: boolean; skipped: boolean; recurrence?: 'once'|'weekly'; date?: string };
 export const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+// Each class is linked by its course name: an active course of that name in the period, otherwise a
+// new course shared by every row with the same name. New ids are kept across edits so retries reuse them.
+export function linkCourses(rows: Proposal[], academics: AcademicData, periodId: string, newId: () => string): Proposal[] {
+  const created = new Map<string, string>();
+  return rows.map(r => {
+    const key = normalize(r.course || '');
+    if (!key) return { ...r, courseId: '' };
+    const existing = academics.courses.find(c => !c.archived && c.periodId === periodId && normalize(c.name) === key);
+    if (existing) return { ...r, courseId: existing.id };
+    if (!created.has(key)) {
+      const kept = r.courseId && !academics.courses.some(c => c.id === r.courseId) && ![...created.values()].includes(r.courseId);
+      created.set(key, kept ? r.courseId : newId());
+    }
+    return { ...r, courseId: created.get(key)! };
+  });
+}
+// Courses the import will add to My Courses, from the selected rows that are not linked to a saved course.
+export function newCourses(rows: Proposal[], academics: AcademicData, periodId: string): Course[] {
+  const result: Course[] = [], colors = courseColors.filter(c => c.value);
+  for (const r of rows) {
+    if (r.skipped || !r.courseId || academics.courses.some(c => c.id === r.courseId) || result.some(c => c.id === r.courseId)) continue;
+    const color = colors[(academics.courses.length + result.length) % colors.length].value;
+    result.push({ id: r.courseId, periodId, name: (r.course || '').trim(), code: '', credits: '', color, archived: false });
+  }
+  return result;
+}
+// Academic data as it will be once the new courses are saved, so classes can be checked before saving.
+export const withNewCourses = (rows: Proposal[], academics: AcademicData, periodId: string): AcademicData =>
+  ({ ...academics, courses: [...academics.courses, ...newCourses(rows, academics, periodId)] });
 export const startFor = (p: Proposal, from: string) => p.recurrence==='once' ? p.date||'' : from;
 export function draftFor(p: Proposal, academics: AcademicData, timezone: string, until: string): ClassDraft {
   return { courseId: p.courseId, periodId: academics.courses.find(c => c.id === p.courseId)?.periodId || '',
@@ -12,7 +41,9 @@ export function draftFor(p: Proposal, academics: AcademicData, timezone: string,
     timezone, room: p.room || '', fold: '', cancelled: false, recurrence: p.recurrence||'weekly', until: p.recurrence==='once'?p.date:until };
 }
 export function proposalErrors(p: Proposal, academics: AcademicData, timezone: string, from: string, until: string) {
-  const errors = Object.values(validateClass(draftFor(p, academics, timezone, until), academics));
+  const checks = validateClass(draftFor(p, academics, timezone, until), academics);
+  if (!p.courseId) { checks.courseId = 'Enter the course name.'; delete checks.periodId; }
+  const errors = Object.values(checks);
   if (!validDate(from) || !validDate(until) || until < from) errors.push('Choose a valid first and last recurrence date.');
   if (validDate(from) && validDate(until) && until > addDays(from, 365)) errors.push('Import at most one year at a time.');
   const period = academics.periods.find(v => v.id === draftFor(p, academics, timezone, until).periodId);

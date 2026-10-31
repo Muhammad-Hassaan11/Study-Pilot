@@ -35,7 +35,7 @@ import {
 } from "@/features/planner/model";
 import { addDays, localParts, weekday } from "@/features/planner/time";
 import { useStudyTheme } from "@/theme/provider";
-import {DatePickerField,TimePickerField} from '@/components/date-time-picker';
+import {TimePickerField} from '@/components/date-time-picker';
 export default function ClassEditor() {
   return (
     <PlannerGate>
@@ -74,7 +74,7 @@ function Editor() {
         end: v.end,
         timezone: v.timezone,
         room: v.room,
-        fold: v.fold,
+        fold: v.fold || "earlier",
         cancelled: v.cancelled,
       };
     const course =
@@ -91,11 +91,12 @@ function Editor() {
       end: "11:30",
       timezone: profile?.timezone || "UTC",
       room: "",
-      fold: "",
+      // Clock-change days resolve to the earlier time; the choice is no longer shown.
+      fold: "earlier",
       cancelled: false,
     };
   });
-  const [from, setFrom] = useState(() =>
+  const [changesFrom] = useState(() =>
     series
       ? [
           addDays(localParts(Date.now(), draft.timezone).date, 1),
@@ -106,13 +107,16 @@ function Editor() {
           .at(-1)!
       : date,
   );
+  // A new class repeats weekly across its academic period; edits apply from the date above.
+  const periodStart = academics.periods.find((p) => p.id === draft.periodId)?.start || "";
+  const from = series ? changesFrom : validDate(periodStart) ? periodStart : date;
   const [errors, setErrors] = useState<Record<string, string>>({}),
     [confirmed, confirm] = useState("");
   const finish = useCallback(
     () =>
       router.replace({
         pathname: "/timetable",
-        params: { date: series && scope === "This occurrence" ? date : from },
+        params: { date: series && scope !== "This occurrence" ? from : date },
       }),
     [series, scope, date, from],
   );
@@ -325,8 +329,6 @@ function Editor() {
         <ReminderRulesEditor value={draft.reminderRules} onChange={rules=>update('reminderRules',rules)} timezone={draft.timezone} disabled={editor.saving} />
         {field("room", "Room (optional)", "Up to 160 characters")}
         {field("instructor", "Instructor (optional)")}
-        {!single&&<Choices label="Recurrence" options={[{id:'once',name:'Once'},{id:'weekly',name:'Weekly'}]} value={draft.recurrence??'weekly'} onChange={v=>update('recurrence',v as 'once'|'weekly')}/>}
-        {!single&&draft.recurrence!=='once'&&<DatePickerField label="Repeat until (optional)" value={draft.until??''} onChange={value=>update('until',value)} error={errors.until} disabled={editor.saving} optional/>}
 
         {!single && (
           <View style={{ gap: 10 }}>
@@ -372,7 +374,7 @@ function Editor() {
             {errors.days && <Notice error>{errors.days}</Notice>}
           </View>
         )}
-        <TimePickerField label="Start time" value={draft.start} onChange={value=>update('start',value)} error={errors.start} disabled={editor.saving}/>
+        <TimePickerField label="Start time" value={draft.start} onChange={value=>update('start',value)} error={errors.start||errors.timezone||errors.fold||errors.from} disabled={editor.saving}/>
         <TimePickerField label="End time" value={draft.end} onChange={value=>update('end',value)} error={errors.end} disabled={editor.saving}/>
         <Card style={{ padding: 15, gap: 5 }}>
           <Txt variant="label">Academic period</Txt>
@@ -387,25 +389,6 @@ function Editor() {
               "End not set"}
           </Txt>
         </Card>
-        {!single && (
-          <DatePickerField label={series ? "Apply from date" : "First recurrence date"} value={from} onChange={value=>{setFrom(value);confirm('');}} error={errors.from} disabled={editor.saving}/>
-        )}
-        {field(
-          "timezone",
-          "Class timezone",
-          "Saved local class times stay in this timezone.",
-        )}
-        <Choices
-          label="Clock changes"
-          options={[
-            { id: "", name: "Ask for each repeated time" },
-            { id: "earlier", name: "Earlier repeated time" },
-            { id: "later", name: "Later repeated time" },
-          ]}
-          value={draft.fold}
-          onChange={(v) => update("fold", v as ClassDraft["fold"])}
-          disabled={editor.saving}
-        />
         {series && (
           <Touch
             label={

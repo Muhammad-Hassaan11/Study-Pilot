@@ -6,6 +6,8 @@ import { Button, Card, Field, Notice, PageHeader, Screen, Touch, Txt } from '@/c
 import { useStudyTheme } from '@/theme/provider';
 import { CoursesGate, LoadNotice, MissingCourse, PeriodPicker, SavedConflict, useDraftGuard } from './components';
 import { useCourses } from './provider';
+import { Choices } from '../planner/components';
+import { parseTerm, termName, termYears, terms, type Term } from './period-name';
 import { courseColors, validateCourse, validatePeriod, type Change, type CourseDraft, type PeriodDraft } from './model';
 import {DatePickerField} from '@/components/date-time-picker';
 
@@ -20,9 +22,10 @@ function Editor({ kind }: { kind: 'course' | 'period' }) {
   const existingCourse = data.courses.find(c => c.id === id);
   const existingPeriod = data.periods.find(p => p.id === id);
   const [course, setCourse] = useState<CourseDraft>(() => existingCourse ? { periodId: existingCourse.periodId, name: existingCourse.name, code: existingCourse.code, credits: existingCourse.credits, color: existingCourse.color } : { periodId: params.period || selectedPeriod, name: '', code: '', credits: '', color: '' });
-  const [period, setPeriod] = useState<PeriodDraft>(() => existingPeriod ? { name: existingPeriod.name, start: existingPeriod.start, end: existingPeriod.end } : { name: '', start: '', end: '' });
+  const [period, setPeriod] = useState<PeriodDraft>(() => // Older free-text period names open already converted to the guessed Fall/Spring term, ready to save.
+    existingPeriod ? { name: (({ term, year }) => termName(term, year))(parseTerm(existingPeriod.name, existingPeriod.start)), start: existingPeriod.start, end: existingPeriod.end } : { name: termName(parseTerm('', '').term, parseTerm('', '').year), start: '', end: '' });
   const draft = kind === 'course' ? course : period;
-  const [baseline, setBaseline] = useState(JSON.stringify(draft));
+  const [baseline, setBaseline] = useState(() => JSON.stringify(kind === 'period' && existingPeriod ? { name: existingPeriod.name, start: existingPeriod.start, end: existingPeriod.end } : draft));
   const [revision, setRevision] = useState(data.revision);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState(''); const [saving, setSaving] = useState(false); const [saved, setSaved] = useState(false);
@@ -38,6 +41,7 @@ function Editor({ kind }: { kind: 'course' | 'period' }) {
   async function submit() {
     if (inFlight.current) return;
     const validation = kind === 'course' ? validateCourse(course, data.periods) : validatePeriod(period);
+    if (kind === 'period' && data.periods.some(p => p.id !== id && p.name === period.name)) validation.name = `${period.name} already exists. Choose another term or year.`;
     setErrors(validation); setError(''); setSaved(false);
     const invalid = Object.keys(validation)[0];
     if (invalid) { fields.current[invalid]?.focus(); return; }
@@ -53,10 +57,11 @@ function Editor({ kind }: { kind: 'course' | 'period' }) {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save. Your draft is still here.'); }
     finally { inFlight.current = false; setSaving(false); }
   }
+  const chosen = parseTerm(period.name, period.start);
   const title = `${exists ? 'Edit' : 'Add'} ${kind === 'course' ? 'course' : 'academic period'}`;
   return <Screen footer={<View style={{ gap: 8 }}><Button title={saving ? 'Saving…' : kind === 'course' ? 'Save course' : 'Save period'} busy={saving} disabled={(!dirty && !!exists) || revision !== data.revision} onPress={() => void submit()}/>{saved && !dirty && <Button title="Done" secondary onPress={back}/>}</View>}>
     <PageHeader title={title} back={back} onCancel={back}/><View style={{ gap: 22 }}><LoadNotice/>
-      <Txt variant="muted">{kind === 'course' ? 'Start with what you know. You can add academic details later.' : 'Give this part of your studies a name. Dates are optional.'}</Txt>
+      <Txt variant="muted">{kind === 'course' ? 'Start with what you know. You can add academic details later.' : 'Choose the term and year. Dates are optional.'}</Txt>
       {kind === 'course' ? <>
         <View style={{ gap: 7 }}><Txt variant="label">Academic period</Txt><PeriodPicker periods={data.periods} value={course.periodId} onChange={value => editCourse('periodId', value)} disabled={saving || !!existingCourse}/>{!!errors.periodId && <Notice error>{errors.periodId}</Notice>}{existingCourse && <Txt variant="small">Retakes belong to a new course instance; this course stays in its original period.</Txt>}</View>
         <Field ref={ref => { fields.current.name = ref; }} label="Course name" value={course.name} onChangeText={value => editCourse('name', value)} error={errors.name} hint="Required · up to 160 characters" editable={!saving}/>
@@ -65,7 +70,10 @@ function Editor({ kind }: { kind: 'course' | 'period' }) {
         <View style={{ gap: 10 }}><Txt variant="label">Course color (optional)</Txt><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{courseColors.map(color => <Touch key={color.name} label={color.name} selected={course.color === color.value} disabled={saving} onPress={() => editCourse('color', color.value)} style={{ paddingHorizontal: 12, paddingVertical: 8, borderWidth: 2, borderColor: course.color === color.value ? colors.focus : colors.border, backgroundColor: colors.surface }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}><View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: color.value || colors.border }}/><Txt variant="small">{color.name}</Txt></View></Touch>)}</View></View>
         <Notice>Add classes from the course details after saving.</Notice>
       </> : <>
-        <Field ref={ref => { fields.current.name = ref; }} label="Period name" value={period.name} onChangeText={value => editPeriod('name', value)} error={errors.name} hint="Required · up to 100 characters" editable={!saving}/>
+        <Choices label="Term" options={terms.map(t => ({ id: t, name: t }))} value={chosen.term} disabled={saving} onChange={value => editPeriod('name', termName(value as Term, chosen.year))}/>
+        <Choices label="Year" options={termYears(new Date(), chosen.year).map(y => ({ id: String(y), name: String(y) }))} value={String(chosen.year)} disabled={saving} onChange={value => editPeriod('name', termName(chosen.term, Number(value)))}/>
+        {existingPeriod && existingPeriod.name !== period.name && <Txt variant="small">Saving renames “{existingPeriod.name}” to {period.name}.</Txt>}
+        {!!errors.name && <Notice error>{errors.name}</Notice>}
         <DatePickerField label="Start date (optional)" value={period.start} onChange={value => editPeriod('start', value)} error={errors.start} disabled={saving} optional/>
         <DatePickerField label="End date (optional)" value={period.end} onChange={value => editPeriod('end', value)} error={errors.end} disabled={saving} optional/>
         <Notice>Leaving dates blank keeps them unknown. Editing this period changes its label and boundaries for all its courses.</Notice>

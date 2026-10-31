@@ -1,6 +1,7 @@
 // Keep first: the boot clock starts when this module is evaluated.
 import { markBoot, markBootPainted, usePerfReport } from '@/lib/perf';
 import { JournalProvider } from '@/features/journal/provider';
+import { WellnessProvider } from '@/features/wellness/provider';
 import { PlannerReminderScheduler } from '@/features/planner/reminder-provider';
 import { StudyProvider } from '@/features/study/provider';
 import { RoomsProvider } from '@/features/rooms/provider';
@@ -12,7 +13,7 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { DMSerifDisplay_400Regular } from '@expo-google-fonts/dm-serif-display';
+import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
@@ -32,7 +33,7 @@ void SplashScreen.preventAutoHideAsync();
 // in-flight promise with the effect below, and clears it on failure so the effect retries and reports.
 if(Platform.OS!=='web')void openOfflineDatabase().catch(()=>{});
 export default function RootLayout() {
-  const [fontsLoaded,fontError]=useFonts({DMSerifDisplay_400Regular,DMSans_400Regular,DMSans_500Medium,DMSans_600SemiBold,DMSans_700Bold});
+  const [fontsLoaded,fontError]=useFonts({PlusJakartaSans_700Bold,DMSans_400Regular,DMSans_500Medium,DMSans_600SemiBold,DMSans_700Bold});
   const [databaseReady,setDatabaseReady]=useState(Platform.OS==='web');
   const [databaseError,setDatabaseError]=useState('');
   const [databaseAttempt,setDatabaseAttempt]=useState(0);
@@ -52,7 +53,7 @@ export default function RootLayout() {
   if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   if(databaseError)return <SafeAreaProvider><Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Local storage is unavailable</Txt><Notice error>{databaseError} Your existing data has not been reset.</Notice><Button title="Try again" onPress={()=>{setDatabaseError('');setDatabaseAttempt(value=>value+1);}}/></View></Screen></SafeAreaProvider>;
   if(!databaseReady)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
-  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></StudyProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><WellnessProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></StudyProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></WellnessProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
 }
 function AppRoutes(){
   const {loading,error,retry,account,cached}=useFoundation();
@@ -80,6 +81,7 @@ function AppRoutes(){
       <Stack.Screen name="class-editor" options={{gestureEnabled:false}}/><Stack.Screen name="deadline-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="courses"/><Stack.Screen name="course/[id]"/>
       <Stack.Screen name="notes"/><Stack.Screen name="journal"/><Stack.Screen name="journal-entry" options={{gestureEnabled:false}}/><Stack.Screen name="cv-list"/><Stack.Screen name="cv-builder" options={{gestureEnabled:false}}/><Stack.Screen name="cv-preview"/><Stack.Screen name="cv-improve"/><Stack.Screen name="cv-attach"/><Stack.Screen name="cv-attached"/><Stack.Screen name="customize-navigation"/>
+      <Stack.Screen name="wellness"/><Stack.Screen name="wellness-log"/><Stack.Screen name="wellness-feeling"/><Stack.Screen name="wellness-session/[sessionId]"/>
       <Stack.Screen name="career"/><Stack.Screen name="career/[id]"/><Stack.Screen name="career-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-note" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-editor" options={{gestureEnabled:false}}/>

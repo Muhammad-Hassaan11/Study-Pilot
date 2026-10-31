@@ -30,7 +30,7 @@ package "Web / Next.js" {
   WebAPI --> SQLite : reads / writes
 }
 
-cloud "Gemini API" as Gemini
+cloud "Groq API" as GroqVision
 
 Student --> MobileUI : uses
 Student --> WebUI : uses
@@ -39,7 +39,7 @@ MobileFeatures --> DB : RPCs
 Offline --> DB : sync
 MobileFeatures --> Edge : AI and import
 WebUI --> Auth : login
-Edge --> Gemini : image extraction
+Edge --> GroqVision : image extraction
 
 note bottom of SQLite
   Separate persistence boundary from

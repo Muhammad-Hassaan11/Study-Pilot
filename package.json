@@ -10,5 +10,12 @@
     "mobile": "npm --prefix mobile start",
     "mobile:web": "npm --prefix mobile run web",
     "mobile:check": "npm --prefix mobile run typecheck && npm --prefix mobile run lint && npm --prefix mobile test"
-  }
+  },
+  "dependencies": {
+    "adb": "^0.2.0",
+    "expo": "^58.0.21",
+    "react": "19.3.0",
+    "react-native": "0.88.1"
+  },
+  "version": "1.0.0"
 }

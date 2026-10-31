@@ -30,12 +30,12 @@ import {
 } from "@/features/planner/model";
 import {
   exactDue,
-  localCandidates,
   localParts,
   resolveLocal,
 } from "@/features/planner/time";
 import { usePlannerClock } from "@/features/planner/clock";
 import { useStudyTheme } from "@/theme/provider";
+import { DatePickerField, TimePickerField } from "@/components/date-time-picker";
 export default function DeadlineEditor() {
   return (
     <PlannerGate>
@@ -55,7 +55,7 @@ function Editor() {
     existing = data.deadlines.find((d) => d.id === id);
   const [draft, setDraft] = useState<DeadlineDraft>(() =>
     existing
-      ? { ...existing }
+      ? { ...existing, fold: existing.fold || "earlier" }
       : {
           title: params.title || "",
           courseId:
@@ -67,7 +67,7 @@ function Editor() {
           date: localParts(Date.now(), profile?.timezone || "UTC").date,
           time: "23:59",
           timezone: profile?.timezone || "UTC",
-          fold: "",
+          fold: "earlier",
           notes: "",
           reminders: params.fromJournal ? [] : [...notifications.preferences.offsets],
         },
@@ -91,7 +91,8 @@ function Editor() {
     setDraft((d) => ({
       ...d,
       [key]: value,
-      ...(["date", "time", "timezone"].includes(key) ? { fold: "" } : {}),
+      // Clock-change days resolve to the earlier time; the choice is no longer shown.
+      ...(["date", "time", "timezone"].includes(key) ? { fold: "earlier" } : {}),
       ...(key === "type" ? { subtype: "" } : {}),
     }));
   const back = () =>
@@ -100,8 +101,6 @@ function Editor() {
   try {
     due = resolveLocal(draft.date, draft.time, draft.timezone, draft.fold);
   } catch {}
-  const ambiguous =
-    localCandidates(draft.date, draft.time, draft.timezone).length > 1;
   async function submit() {
     const e = validateDeadline(draft, academics);
     setErrors(e);
@@ -193,26 +192,9 @@ function Editor() {
         <Choices label="Due date type" options={[{id:"none",name:"No due date"},{id:"date",name:"Date only"},{id:"datetime",name:"Date and time"}]} value={dueKind(draft)} onChange={v=>setDraft(d=>({...d,dueKind:v as DeadlineDraft["dueKind"],date:v==="none"?"":d.date,time:v==="datetime"?d.time:"",reminders:v==="datetime"?d.reminders:[],reminderRules:v==="datetime"?d.reminderRules:d.reminderRules?.filter(r=>r.kind==="absolute")}))}/>
         <ReminderRulesEditor value={draft.reminderRules} onChange={rules=>update('reminderRules',rules)} timezone={draft.timezone} disabled={editor.saving} timed={dueKind(draft)==="datetime"}/>
         {field("location", "Location (optional)")}
-        {field("end", "End time (optional)")}
-        {field("date", "Date", "YYYY-MM-DD")}
-        {field(
-          "time",
-          "Time",
-          "24-hour HH:MM · date-only defaults to editable 23:59",
-        )}
-        {field("timezone", "Timezone", "IANA name, for example Asia/Karachi")}
-        {ambiguous && (
-          <Choices
-            label="Repeated time"
-            options={[
-              { id: "earlier", name: "Earlier time" },
-              { id: "later", name: "Later time" },
-            ]}
-            value={draft.fold}
-            onChange={(v) => update("fold", v as DeadlineDraft["fold"])}
-            disabled={editor.saving}
-          />
-        )}
+        <TimePickerField label="End time (optional)" value={draft.end ?? ""} onChange={v=>update("end",v)} error={errors.end} disabled={editor.saving} optional/>
+        {dueKind(draft)!=="none"&&<DatePickerField label="Date" value={draft.date} onChange={v=>update("date",v)} error={errors.date} disabled={editor.saving}/>}
+        {dueKind(draft)==="datetime"&&<TimePickerField label="Time" value={draft.time} onChange={v=>update("time",v)} error={errors.time||errors.fold||errors.timezone} disabled={editor.saving}/>}
         {due !== undefined && due < now && (
           <Notice error>
             This date is in the past. You can save it; it will appear under

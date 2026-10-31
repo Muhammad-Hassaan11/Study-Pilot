@@ -1,184 +1,91 @@
 import { OverviewOfflineStatus } from '@/features/study/offline-status';
 import { StudyNotice } from '@/features/study/components';
-import { TogetherOverview, UpcomingDeadline } from '@/features/study/overview';
+import { AiBanner, NextClassCard, QuickActions, SectionHead, StatPill, TodayCard, TogetherRow, WeekDeadlines, WellnessRow } from '@/features/study/overview';
+import { useStudy } from '@/features/study/provider';
 import { activePlanner } from '@/features/planner/active-planner';
 import { useNotifications } from '@/features/rooms/notifications';
 import { useEffect, useMemo } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { router } from "expo-router";
-import {
-  Avatar,
-  Button,
-  Card,
-  Screen,
-  Touch,
-  Txt,
-} from "@/components/ui";
-import { CapLogo, Icon, Orbit } from "@/components/icon";
+import { Avatar, Button, Card, Screen, Touch, Txt } from "@/components/ui";
+import { CapLogo, Icon } from "@/components/icon";
 import { useFoundation } from "@/features/foundation/provider";
 import { useCourses } from "@/features/courses/provider";
 import { usePlanner } from "@/features/planner/provider";
 import { useStudyTheme } from "@/theme/provider";
 import { usePlannerClock } from "@/features/planner/clock";
 import { DeadlineRow, PlannerNotice } from "@/features/planner/components";
-import { summary } from "@/features/planner/model";
-import { localParts } from "@/features/planner/time";
+import { deadlineDate, occurrences, summary } from "@/features/planner/model";
+import { addDays, localParts } from "@/features/planner/time";
 import { useScreenReady } from "@/lib/perf";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : word.endsWith('s') ? 'es' : 's'}`;
+
 export default function Overview() {
   const notifications=useNotifications();
   const unread=notifications.items.filter(item=>!item.read).length;
   const { profile, visit } = useFoundation(),
     { colors } = useStudyTheme(),
     { data: academic } = useCourses(),
-    planner = usePlanner();
+    planner = usePlanner(),
+    study = useStudy();
   useScreenReady("overview", planner.ready);
   const now = usePlannerClock(),
     zone = profile?.timezone || "UTC";
   useEffect(() => {
     visit("overview");
   }, [visit]);
-  const info = useMemo(
-    () => summary(activePlanner(planner.data, academic.courses), now, zone),
-    [planner.data, academic.courses, now, zone],
+  const active = useMemo(() => activePlanner(planner.data, academic.courses), [planner.data, academic.courses]);
+  const info = useMemo(() => summary(active, now, zone), [active, now, zone]);
+  // Classes still to come (or in progress) today.
+  const today = useMemo(
+    () => occurrences(active, info.today, info.today, zone).filter(o => !o.cancelled && !o.issue && o.endAt > now).sort((a, b) => a.startAt - b.startAt),
+    [active, info.today, zone, now],
   );
+  const week = info.upcoming.filter(d => deadlineDate(d, zone) <= addDays(info.today, 6)).slice(0, 6);
+  const dueToday = info.upcoming.filter(d => deadlineDate(d, zone) === info.today).length;
   const next = info.next,
     course = academic.courses.find((c) => c.id === next?.courseId),
     name = profile?.name.trim().split(/\s+/)[0];
+  const courseName = (id: string | null) => academic.courses.find(c => c.id === id)?.name || (id ? 'Course unavailable' : 'Personal');
+  const hour = Number(localParts(now, zone).time.slice(0, 2));
+  const greeting = `Good ${hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening'}${name ? ', ' + name : ''}`;
+  const focusMinutes = Math.floor(study.summary.seconds / 60), goal = study.summary.goal;
   const date = new Date(now).toLocaleDateString(undefined, {
     weekday: "long",
     day: "numeric",
     month: "long",
-    year: "numeric",
     timeZone: zone,
   });
   return (
     <Screen tab="Overview" footer={<OverviewOfflineStatus footer/>}>
-      <View style={{flexDirection:"row",alignItems:"center",gap:8,marginBottom:24}}><CapLogo/><Txt variant="brand" style={{flex:1,fontSize:24}}>StudyPilot</Txt>
-      <Touch label={`Notifications, ${unread} unread`} onPress={()=>router.push('/notifications')} style={{minHeight:48,alignItems:'center'}}><Icon name="bell"/>{unread>0&&<View style={{position:'absolute',top:6,right:7,width:7,height:7,borderRadius:4,backgroundColor:colors.danger}}/>}</Touch>
-      <Touch label="Open profile" onPress={()=>router.push('/profile')} style={{minHeight:48}}><Avatar name={profile?.name??''}/></Touch></View>
-      <Txt
-        variant="small"
-        style={{
-          letterSpacing: 1.7,
-          textTransform: "uppercase",
-          marginBottom: 7,
-        }}
-      >
-        {date}
+      <View style={{flexDirection:"row",alignItems:"center",gap:8,marginBottom:16}}><CapLogo size={36}/><Txt variant="brand" numberOfLines={1} style={{flex:1,fontSize:20}}>StudyPilot</Txt>
+      <Touch label={`Notifications, ${unread} unread`} onPress={()=>router.push('/notifications')} style={{minHeight:48,alignItems:'center'}}><Icon name="bell" size={22}/>{unread>0&&<View style={{position:'absolute',top:8,right:8,width:7,height:7,borderRadius:4,backgroundColor:colors.danger}}/>}</Touch>
+      <Touch label="Open profile" onPress={()=>router.push('/profile')} style={{minHeight:48}}><Avatar name={profile?.name??''} size={36}/></Touch></View>
+      <Txt variant="small" numberOfLines={1} style={{ letterSpacing: 1.5, textTransform: "uppercase", fontSize: 11, marginBottom: 4 }}>{date}</Txt>
+      <Txt variant="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: 26 }}>{greeting}</Txt>
+      <Txt variant="muted" numberOfLines={1} style={{ fontSize: 13, marginTop: 2, marginBottom: 16 }}>
+        {planner.ready ? `${plural(today.length, 'class')} and ${plural(dueToday, 'deadline')} left today` : 'A fresh start, at your own pace.'}
       </Txt>
-      <Txt variant="hero" accessibilityRole="header">
-        Your day,{"\n"}in focus.
-      </Txt>
-      <Txt
-        variant="muted"
-        style={{ fontSize: 18, marginTop: 8, marginBottom: 24 }}
-      >
-        {name
-          ? "Good " + (Number(localParts(now,zone).time.slice(0,2))>=5 && Number(localParts(now,zone).time.slice(0,2))<12 ? "morning" : Number(localParts(now,zone).time.slice(0,2))>=12 && Number(localParts(now,zone).time.slice(0,2))<17 ? "afternoon" : "evening") + ", " + name + "."
-          : "A fresh start, at your own pace."}
-      </Txt>
-      <View style={{ gap: 20 }}>
+      <View style={{ gap: 16 }}>
         <OverviewOfflineStatus />
         <PlannerNotice />
         {planner.loading && <ActivityIndicator />}
         {planner.ready && (
           <>
-            {next ? (
-              <Card
-                style={{
-                  padding: 22,
-                  backgroundColor: colors.accent,
-                  gap: 12,
-                  borderWidth: 0,
-                }}
-              >
-                <Orbit />
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    justifyContent: "space-between",
-                    gap: 8,
-                  }}
-                >
-                  <Txt
-                    variant="small"
-                    style={{ color: colors.onAccent, letterSpacing: 2 }}
-                  >
-                    NEXT CLASS
-                  </Txt>
-                  <Txt style={{ color: colors.onAccent, borderWidth:1, borderColor:colors.onAccent, borderRadius:16, paddingHorizontal:10, paddingVertical:3 }}>
-                    {next.startAt <= now
-                      ? "In progress"
-                      : "In " +
-                        Math.ceil((next.startAt - now) / 60000) +
-                        " min"}
-                  </Txt>
-                </View>
-                <Txt
-                  variant="section"
-                  style={{ color: colors.onAccent, fontSize: 30 }}
-                >
-                  {course?.name || "Scheduled class"}
-                </Txt>
-                <Txt style={{ color: colors.onAccent }}>
-                  {localParts(next.startAt, zone).time} –{" "}
-                  {localParts(next.endAt, zone).time}
-                </Txt>
-                <Txt style={{ color: colors.onAccent }}>
-                  {next.room || "Room not added"}
-                </Txt>
-                <View style={{borderTopWidth:1,borderTopColor:colors.onAccent,paddingTop:12,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10}}>
-                  <Txt style={{color:colors.onAccent,borderWidth:1,borderColor:colors.onAccent,borderRadius:8,paddingHorizontal:10,paddingVertical:5}}>{course?.code || "No course code"}</Txt>
-                  <Touch label="View class" onPress={()=>router.push({pathname:'/class-editor',params:{id:next.seriesId,date:next.date}})} style={{width:48,height:48,borderRadius:24,alignItems:'center',backgroundColor:colors.mint}}><Icon name="arrow" color={colors.accent}/></Touch>
-                </View>
-              </Card>
-            ) : (
-              <Card style={{ padding: 22, gap: 12 }}>
-                <Icon name="calendar" />
-                <Txt variant="section">A little space in your day.</Txt>
-                <Txt variant="muted">
-                  No upcoming class in the next seven days.
-                </Txt>
-                <Button
-                  title="Add class"
-                  onPress={() => router.push("/class-editor")}
-                />
-              </Card>
-            )}
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <Touch
-                label={info.classesToday + " classes today"}
-                onPress={() =>
-                  router.navigate({
-                    pathname: "/timetable",
-                    params: { date: info.today, course: "" },
-                  })
-                }
-                style={{ flex: 1, gap: 3 }}
-              >
-                <Txt variant="hero">{String(info.classesToday).padStart(2,"0")}</Txt>
-                <Txt variant="small">Classes today</Txt>
-              </Touch>
-              <Touch
-                label={info.weekDeadlines.length + " deadlines this week"}
-                onPress={() =>
-                  router.navigate({
-                    pathname: "/deadlines",
-                    params: { week: info.week, status: "Pending" },
-                  })
-                }
-                style={{
-                  flex: 1,
-                  gap: 3,
-                  borderLeftWidth: 1,
-                  borderLeftColor: colors.border,
-                  paddingLeft: 20,
-                }}
-              >
-                <Txt variant="hero">{String(info.weekDeadlines.length).padStart(2,"0")}</Txt>
-                <Txt variant="small">Deadlines this week</Txt>
-              </Touch>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <StatPill icon="calendar" value={String(info.classesToday)} label="Classes today" onPress={() => router.navigate({ pathname: "/timetable", params: { date: info.today, course: "" } })} />
+              <StatPill icon="document" value={String(info.weekDeadlines.length)} label="Due this week" onPress={() => router.navigate({ pathname: "/deadlines", params: { week: info.week, status: "Pending" } })} />
+              <StatPill icon="clock" value={`${focusMinutes}/${goal}m`} label="Focus today" ring={goal ? focusMinutes / goal : 0} onPress={() => router.navigate("/focus")} />
+            </View>
+            {next ? <NextClassCard next={next} name={course?.name || "Scheduled class"} code={course?.code || ""} now={now} zone={zone} />
+              : <Card style={{ padding: 14, gap: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Icon name="calendar" size={18} /><Txt variant="label" numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>No class in the next seven days</Txt></View>
+                  <Button title="Add class" secondary onPress={() => router.push("/class-editor")} />
+                </Card>}
+            <View style={{ gap: 8 }}>
+              <SectionHead title="Today" action="Timetable" onPress={() => router.navigate({ pathname: "/timetable", params: { date: info.today, course: "" } })} />
+              <TodayCard items={today.slice(0, 3)} courseName={courseName} now={now} zone={zone} />
             </View>
           </>
         )}
@@ -186,75 +93,28 @@ export default function Overview() {
         {planner.ready && (
           <>
             {!!info.overdue.length && (
-              <View style={{ gap: 10 }}>
-                <Txt variant="section" style={{ color: colors.danger }}>
-                  Overdue · {info.overdue.length}
-                </Txt>
-                {info.overdue.slice(0, 3).map((item) => (
-                  <DeadlineRow
-                    key={item.id}
-                    item={item}
-                    now={now}
-                    zone={zone}
-                  />
-                ))}
-                <Button title={`View all ${info.overdue.length} overdue deadlines`} secondary onPress={()=>router.navigate({pathname:'/deadlines',params:{week:'',status:'Pending'}})}/>
+              <View style={{ gap: 8 }}>
+                <Txt variant="section" numberOfLines={1} style={{ color: colors.danger, fontSize: 18 }}>Overdue · {info.overdue.length}</Txt>
+                {info.overdue.slice(0, 3).map((item) => <DeadlineRow key={item.id} item={item} now={now} zone={zone} />)}
+                {info.overdue.length > 3 && <Button title={`View all ${info.overdue.length} overdue`} secondary onPress={()=>router.navigate({pathname:'/deadlines',params:{week:'',status:'Pending'}})}/>}
               </View>
             )}
-            <View style={{ gap: 10 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <Txt variant="section">Coming up</Txt>
-                <Touch
-                  label="View all deadlines"
-                  onPress={() =>
-                    router.navigate({
-                      pathname: "/deadlines",
-                      params: { week: "", status: "Pending" },
-                    })
-                  }
-                >
-                  <Txt>View all ↗</Txt>
-                </Touch>
-              </View>
-              {info.upcoming.slice(0, 2).map((item) => (
-                <UpcomingDeadline key={item.id} item={item} now={now} zone={zone} />
-              ))}
-              {!info.upcoming.length && (
-                <Card style={{ padding: 18, gap: 12 }}>
-                  <Txt variant="muted">
-                    No upcoming deadlines. Make a little plan for what’s next.
-                  </Txt>
-                  <Button
-                    title="Add deadline"
-                    secondary
-                    onPress={() => router.push("/deadline-editor")}
-                  />
-                </Card>
-              )}
+            <View style={{ gap: 8 }}>
+              <SectionHead title="This week" action="See all" onPress={() => router.navigate({ pathname: "/deadlines", params: { week: "", status: "Pending" } })} />
+              <WeekDeadlines items={week} courseName={courseName} today={info.today} zone={zone} />
             </View>
           </>
         )}
-        <TogetherOverview />
-        <Button title="Plan with StudyPilot AI" secondary onPress={()=>router.push("/ai-planner")}/>
-        <Card style={{ padding: 18, gap: 12 }}>
-          <Txt variant="section">Build your semester</Txt>
-          <Txt variant="muted">
-            Your courses, classes, and deadlines in one place.
-          </Txt>
-          <Button
-            title="My courses"
-            secondary
-            onPress={() => router.push("/courses")}
-          />
-        </Card>
-
+        <AiBanner />
+        <View style={{ gap: 8 }}>
+          <SectionHead title="Quick actions" />
+          <QuickActions />
+        </View>
+        <View style={{ gap: 8 }}>
+          <SectionHead title="Together" action="Rooms" onPress={() => router.push("/rooms")} />
+          <TogetherRow />
+        </View>
+        <WellnessRow />
       </View>
     </Screen>
   );

@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import jpeg from 'npm:jpeg-js@0.4.4';
-import { extractWithProviders, geminiProvider, ImportError } from './provider.ts';
+import { defaultTimetableModel, extractWithProviders, groqProvider, ImportError } from './provider.ts';
 
 const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
 const MAX_BYTES = 6 * 1024 * 1024;
@@ -40,17 +40,12 @@ Deno.serve(async req=>{
     const client=createClient(url,key,{global:{headers:{Authorization:req.headers.get('Authorization')||''}},auth:{persistSession:false}});
     const {data:{user},error}=await client.auth.getUser();
     if(error||!user)throw new ImportError('AUTH_REQUIRED',401,'Sign in to scan your timetable.');
-    const providerKey=Deno.env.get('GEMINI_API_KEY'), model=Deno.env.get('TIMETABLE_IMPORT_MODEL');
-    if(!providerKey||!model)throw new ImportError('AI_UNAVAILABLE',503,'Timetable scanning is not configured yet. You can still add classes manually.');
+    const providerKey=Deno.env.get('GROQ_API_KEY')?.trim(), model=Deno.env.get('TIMETABLE_IMPORT_GROQ_MODEL')?.trim()||defaultTimetableModel;
+    if(!providerKey)throw new ImportError('AI_UNAVAILABLE',503,'Timetable scanning is not configured yet. You can still add classes manually.');
     const image=await readInput(req);
-    const service=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false}});
-    const reserved=await service.rpc('reserve_timetable_import',{actor:user.id});
-    if(reserved.error)throw new ImportError('INTERNAL_ERROR',500,'Could not check your scan allowance. Please try again.');
-    const {allowed,...usage}=reserved.data;
-    if(!allowed)return Response.json({error:{code:'DAILY_LIMIT_REACHED',message:"You have used today's three scans.",retryable:false,request_id:requestId,resets_at:usage.resets_at}},{status:429,headers});
-    const result=await extractWithProviders([geminiProvider(providerKey,model)],image);
+    const result=await extractWithProviders([groqProvider(providerKey,model)],image);
     if(!result.timetable_found||!result.classes.length)throw new ImportError('NO_TIMETABLE_FOUND',422,'No classes were found. Choose a clear photo showing the whole timetable.');
-    return Response.json({...result,request_id:requestId,usage},{headers});
+    return Response.json({...result,request_id:requestId},{headers});
   } catch(e) {
     const error=e instanceof ImportError?e:new ImportError('INTERNAL_ERROR',500,'The scan could not be completed. Please try later.');
     return Response.json({error:{code:error.code,message:error.message,retryable:['AI_UNAVAILABLE','AI_TIMEOUT'].includes(error.code),request_id:requestId}},{status:error.status,headers});
