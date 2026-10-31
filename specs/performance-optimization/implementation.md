@@ -105,7 +105,12 @@ Line numbers are from the snapshot at planning time — re-confirm by reading th
 
 ### Phase 5 — Notifications & AI
 
-- [ ] **5.1a** Foreground: authorized Supabase Realtime subscriptions; reconnect fetches missed changes; private channels keep RLS/channel auth.
+- [x] **5.1a (room chat)** Migration `202610310001_mobile_room_signals.sql`, applied to production 2026-10-31. Triggers on rooms, members, messages, reactions, resources, reminders and tasks send a **content-free** `changed` broadcast to the private topic `mobile-room:<id>`. The `realtime.messages` select policy calls `mobile_room_signal_allowed`: verified Google user (OF3-A02), current member, room not deleted. There's no insert policy, so clients can't broadcast. A failed send logs a warning and never blocks the write. Test: `backend/tests/room-signals.test.mjs`.
+  - Client `lib/realtime/room-signals.ts`: one shared channel per room, ref-counted (`supabase.channel()` returns the existing channel for a topic). It calls `realtime.setAuth()` before joining; without it, the first private join was rejected as anonymous (`CHANNEL_ERROR` after 6.8 s). Chat fetches on every signal and on every (re)join, which backfills after a reconnect. While joined, polling is a 15 s safety net, and it returns to 1.5 s if the channel drops. Signals are ignored in the background.
+  - Device (Tecno Camon 17): join 0.22–1.76 s; message sent → signal received 63 ms; chat fetches dropped from one per 1.5 s to one per 15 s while idle.
+  - Realtime caches authorization per connection, so a removed member can still receive "changed" signals until their token refreshes. They never get content, because every fetch re-checks membership.
+  - **Open:** turn off "Allow public access" in Dashboard → Realtime settings (user action). Room lists, resources, reminders and alerts still poll every 30 s; they can subscribe the same way.
+- [ ] **5.1a (rest)** Foreground: authorized Supabase Realtime subscriptions; reconnect fetches missed changes; private channels keep RLS/channel auth.
   - **Accept:** foreground update arrives quickly; unauthorized user can't subscribe to a private channel; reconnect backfills.
 - [ ] **5.1b** Background/closed: push notifications (`expo-notifications` + push service), verified against SDK 57 docs.
   - **Accept:** push received with app closed.
