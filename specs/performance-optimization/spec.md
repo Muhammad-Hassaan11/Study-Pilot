@@ -45,6 +45,28 @@ Measured on the **same agreed device, release build**, against a recorded baseli
 | Re-renders per clock tick (timetable/overview) | React DevTools Profiler (not instrumented) | record | sharply reduced after timer isolation |
 | Scroll frame drops (timetable Week, chat during ticks) | `frames:timetable`, `frames:chat` (% dropped JS frames) + RN Perf Monitor for UI-thread FPS | record | none at agreed scroll speed |
 
+### Device results — Tecno Camon 17 (CG6j, arm64), release build, 2026-10-31
+
+No pre-Phase-2 baseline exists (Phase 2 shipped before a device was available). "Before" is the Wave 1 build **before** the timezone-cache fix (2.8). "After" includes it. n is small (1–3 runs), so medians are indicative only.
+
+| Metric | Before 2.8 | After 2.8 |
+|---|---|---|
+| Native launch (`am start -W` TotalTime, cold) | 1,763 ms | 950–979 ms |
+| `boot:database` / `boot:fonts` (parallel, 2.1) | 126 / 175 ms | 120 / 163 ms |
+| `boot:account` (online, signed in) | 1,065–1,167 ms | 944–1,188 ms (see 2.7) |
+| `boot:first-screen` | 1,147–1,273 ms | 1,024–1,269 ms |
+| `screen:overview` after cold start | **15,171–15,363 ms** (waited) | **1,100–1,103 ms** (waited) |
+| `screen:courses` | 4,972–5,581 ms (instant, JS blocked) | 69–434 ms (instant) |
+| `screen:timetable` | 569 ms (instant) | 687 ms (instant) |
+| `screen:chat` | 463 ms first open; 267 ms re-open (instant) | 622 ms first open |
+| `rpc:collaboration:network-check` (5 ms local check) | up to 7,465 ms | median 12 ms, p95 282 ms |
+| Server round-trips (`rpc:pull:*`, `rpc:collaboration:*`) | ~200 ms when JS not blocked | median 180–245 ms |
+| `work:planner-reminders` | not instrumented | median 24 ms, max 43 ms |
+| `frames:timetable` | — | median 0%, one gesture 34% (256 ms frame; likely the Week-mode render) |
+| `frames:chat` | 18.8% (1 sample) | 0–11%, longest 16 ms |
+
+Not yet measured: API timings for planner turn, transcription, timetable scan and room file; re-renders per tick (needs a dev build with React DevTools).
+
 Measurement setup: `mobile/src/lib/perf/` (enabled only when `EXPO_PUBLIC_PERF_LOG=1`). See `implementation.md` → Phase 1 how-to.
 
 ## Correctness / failure tests (must all pass)
