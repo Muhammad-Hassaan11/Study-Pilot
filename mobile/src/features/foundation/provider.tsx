@@ -11,6 +11,7 @@ import { DEVICE_KEY, IdentityEpoch, newProfile, parseDeviceProfile, validTimezon
 import { cancelFocusReminders } from '../study/reminder-runtime';
 import { cancelOwner as cancelPlannerReminders } from '../planner/schedule-platform';
 import { cancelOwner as cancelRoomReminders } from '../rooms/reminder-platform';
+import { unregisterPush } from '../rooms/push-platform';
 import { cacheVerifiedProfile, readCachedProfile, clearCachedOwner, checkOwnerCleanup } from '@/lib/offline/cache';
 import { onOfflineChange, setOfflineOwner } from '@/lib/offline/sync-session';
 import { pendingOperations, saveOfflineChange, loadOfflineStudy, stopSync } from '@/lib/offline/sync-runtime';
@@ -303,6 +304,9 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       if(!discard&&(await pendingOperations(previous.account.id)).length)
         throw new Error('Sync or review pending changes first, or explicitly discard them before signing out.');
     }
+    // While the session is still valid: stop room pushes to this device. Best effort, so an offline
+    // sign-out is not blocked; the next account to register here takes the token over anyway.
+    await Promise.race([unregisterPush().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,3000))]);
     signingOut.current=true;
     epoch.current.advance();
     setOfflineOwner(null);stopSync();

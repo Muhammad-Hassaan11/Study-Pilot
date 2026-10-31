@@ -17,7 +17,8 @@
         "foregroundImage": "./assets/branding/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.studypilot.mobile"
+      "package": "app.studypilot.mobile",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "static",

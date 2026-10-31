@@ -13,6 +13,7 @@ import { deadlineAlerts, defaultPreferences, notificationKey, parsePreferences, 
 import { deviceTransaction, readDeviceAcademics } from '../courses/device-store';
 import * as platform from './notification-platform';
 import * as roomPlatform from './reminder-platform';
+import * as pushPlatform from './push-platform';
 import { perf } from '@/lib/perf';
 import { alertForScheduled, roomReminderSchedule, type RoomTaskState } from './reminder-alerts';
 import type { Reminder } from './collaboration';
@@ -113,6 +114,13 @@ function Owned({ children, owner }: {
     // The schedule is rebuilt on every room change and foreground; what was scheduled is claimed as
     // presented so the in-app path does not notify twice.
     const [roomTick, setRoomTick] = useState(0);
+    // Room message pushes reach this device only while device notifications are on and allowed.
+    useEffect(() => {
+        if (!pushPlatform.supported || !owner || !ready || permission === 'unknown') return;
+        const work = preferences.device && permission === 'granted' ? pushPlatform.registerPush() : pushPlatform.unregisterPush();
+        work.then(() => perf.record('work:push', 0, preferences.device && permission === 'granted' ? 'registered' : 'unregistered'))
+            .catch((e: Error) => perf.record('work:push', 0, `error ${e.message}`));
+    }, [owner, ready, permission, preferences.device]);
     useRoomSignals(rooms.rooms.map(r => r.id), ['mobile_room_reminders', 'mobile_room_tasks', 'mobile_room_members'], () => { void refreshAlerts.current?.(); setRoomTick(t => t + 1); });
     useEffect(() => { const s = AppState.addEventListener('change', state => { if (state === 'active') setRoomTick(t => t + 1); }); return () => s.remove(); }, []);
     const roomKey = useMemo(() => JSON.stringify(rooms.rooms.map(r => [r.id, r.tasks.map(t => [t.id, t.status, t.deletedAt])])), [rooms.rooms]);
