@@ -91,9 +91,9 @@ Line numbers are from the snapshot at planning time — re-confirm by reading th
 - [ ] **4.2a** Planner (`mobile-ai-planner/index.ts`): read body concurrently with auth; fold identity+access+`begin` toward one RPC where safe; keep `mobile_google_access`.
   - **Done (not deployed):** `getUser`, `mobile_google_access` and the body read now run in parallel. Both checks must still pass, and auth errors are still reported before body errors. Device baseline: `api:mobile-ai-planner:capabilities` 1,621 ms, called twice in one second. The client now caches capabilities per account for 5 minutes (`aiCapabilities`, `features/ai/client.ts`), shares an in-flight request, and doesn't cache failures. Folding `begin` into one RPC is still open.
   - Backend unit tests don't load the Deno entry point; verify after `supabase functions deploy mobile-ai-planner`.
+  - **Deployed 2026-10-31.** A smoke test without a user token still returns 401. Device: `capabilities` 1,466–1,621 → 736–1,185 ms; reopening the AI screen makes no call (cached). `turn` 2,676–3,643 ms, mostly the Groq call. Turn uses Structured Outputs, so it can't stream (same as 5.2b).
+- [x] **4.2b** JWKS shows ES256 (asymmetric), so `getClaims()` is possible. **Decision: keep `getUser()`** so signed-out or revoked sessions are rejected immediately instead of working until the token expires. It now runs in parallel with the access check, so the cost is small.
   - **Accept:** fewer round-trips (network trace); access check still enforced (denied user rejected).
-- [ ] **4.2b** Auth: check project JWT key type; use `getClaims()` only if asymmetric; keep `getUser()` for fresh server data.
-  - **Accept:** failure test #3 (expired session handled); identity still verified.
 - [ ] **4.2c** Timetable (`timetable-import/index.ts:41-46`): `Promise.all(auth, body)`. Confirm `jpeg.decode` (26) purpose; if removing, add file-size + dimension limits + corrupt-image rejection.
   - **Accept:** corrupt/oversized image → clear rejection, never reaches LLM.
 - [ ] **4.3** `capabilities` → `Cache-Control`; private files → versioned URLs + short private cache + logout/membership-loss cache clear; lazy `import()` `pdf-lib`/`fflate` (`mobile-room-file/index.ts:25`); drop double `JSON.stringify` (`ai-engine.ts:125`).
