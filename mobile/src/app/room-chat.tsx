@@ -18,7 +18,9 @@ import { mergeMessages, messageError,reactionEmojis,reuseUnchanged,safeUrl,type 
 import { Choices } from '@/features/planner/components';
 import { RoomHeader, RoomTabs } from '@/features/rooms/collaboration-components';
 import { useScreenReady, useScrollFrames } from '@/lib/perf';
+import { subscribeRoomSignals } from '@/lib/realtime/room-signals';
 const noReactions: Reaction[] = [];
+const chatSignals = new Set(['subscribed', 'mobile_room_messages', 'mobile_message_reactions', 'mobile_room_members', 'mobile_rooms']);
 export default function Chat() {
     const { id } = useLocalSearchParams<{
         id: string;
@@ -46,11 +48,16 @@ function ChatContent({ id }: {
     useEffect(() => { keepDraft(id, draft); }, [draft, keepDraft, id]);
     useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
     useEffect(() => {
-        let active = true, polling = false;
+        let active = true, polling = false, again = false, live = false, last = 0;
         async function load() {
-            if (polling || !active)
+            if (!active)
                 return;
+            if (polling) {
+                again = true;
+                return;
+            }
             polling = true;
+            last = Date.now();
             try {
                 const recent = await request<Message[]>('messages', { room: id });
                 const checked = loaded.current.length ? await request<Message[]>('message-states', { room: id, ids: loaded.current }) : [];
@@ -76,16 +83,24 @@ function ChatContent({ id }: {
                 polling = false;
                 if (active)
                     setLoading(false);
+                if (again && active) {
+                    again = false;
+                    void load();
+                }
             }
         }
+        const foreground = () => AppState.currentState === 'active' || AppState.currentState === null;
         void load();
-        const timer = setInterval(() => { if (AppState.currentState === 'active' || AppState.currentState === null)
+        // While the realtime channel is joined, polling is only a 15 s safety net.
+        const timer = setInterval(() => { if (foreground() && (!live || Date.now() - last >= 15000))
             void load(); }, 1500);
+        const stopSignals = subscribeRoomSignals(id, kind => { if (foreground() && chatSignals.has(kind))
+            void load(); }, value => { live = value; });
         const subscription = AppState.addEventListener('change', state => { if (state === 'active')
             void load();
         else
             setItems([]); });
-        return () => { active = false; clearInterval(timer); subscription.remove(); };
+        return () => { active = false; clearInterval(timer); subscription.remove(); stopSignals(); };
     }, [id, request, retry]);
     function update(patch: Partial<typeof draft>) { setDraft({ ...draft, ...patch, id: randomUUID(), operation: randomUUID() }); setFailed(false); }
     async function older() { if (working.current || !oldest.current)
