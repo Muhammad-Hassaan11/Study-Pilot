@@ -65,11 +65,15 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     stateRef.current = next; setState(next);
   }, []);
 
-  const loadOfflineOwner = useCallback(async (owner: string, email?: string, ticket?: number) => {
-    const network = await getNetworkStateAsync();
-    if (network.isConnected !== false && network.isInternetReachable !== false) return false;
+  // preview: online cold start shows the profile last verified on this device for this same owner
+  // while the server checks run; their result still decides whether the account stays.
+  const loadOfflineOwner = useCallback(async (owner: string, email?: string, ticket?: number, preview = false) => {
+    if (!preview) {
+      const network = await getNetworkStateAsync();
+      if (network.isConnected !== false && network.isInternetReachable !== false) return false;
+    }
     const knownOwner = await AsyncStorage.getItem(localOwnerKey);
-    if (knownOwner && knownOwner !== owner) return false;
+    if (preview ? knownOwner !== owner : knownOwner && knownOwner !== owner) return false;
     let raw = await readCachedProfile(owner);
     if (!raw) {
       const legacy = await AsyncStorage.getItem(verifiedKey(owner));
@@ -83,8 +87,10 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
         !['light','dark','system'].includes(profile.appearance) ||
         !Number.isSafeInteger(profile.revision) || profile.revision < 0) return false;
     if (ticket !== undefined && !epoch.current.isCurrent(ticket)) return false;
-    await cacheVerifiedProfile(owner,raw,()=>ticket===undefined||epoch.current.isCurrent(ticket));
-    if (!knownOwner && email) await AsyncStorage.setItem(localOwnerKey,owner);
+    if (!preview) {
+      await cacheVerifiedProfile(owner,raw,()=>ticket===undefined||epoch.current.isCurrent(ticket));
+      if (!knownOwner && email) await AsyncStorage.setItem(localOwnerKey,owner);
+    }
     if (ticket !== undefined && !epoch.current.isCurrent(ticket)) return false;
     publish({account:{id:owner,kind:'google',email},profile,loading:false,error:null,cached:true});
     return true;
@@ -109,6 +115,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     let serverDenied=false;
     try {
       if(await loadOfflineOwner(id!,session.user.email,ticket))return;
+      if(!previous.account)await loadOfflineOwner(id!,session.user.email,ticket,true).catch(()=>false);
       const { data: verified, error: authError } = await supabase.auth.getUser();
       if (verified.user && verified.user.id !== id) serverDenied=true;
       if (authError || verified.user?.id !== id) throw new Error('Your session has ended. Please sign in again.');
