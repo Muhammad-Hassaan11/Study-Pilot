@@ -1,5 +1,5 @@
 import { type ReactNode, forwardRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
 import { useStudyTheme } from '@/theme/provider';
@@ -11,10 +11,18 @@ import { shortcuts,useNavigationPreferences } from '@/features/navigation/prefer
 import { useScrollFrames } from '@/lib/perf';
 
 export function Txt({ children, variant='body', style, ...props }: React.ComponentProps<typeof Text> & { variant?: 'body'|'muted'|'small'|'label'|'title'|'section'|'brand'|'hero' }) {
-  const { colors } = useStudyTheme();
+  const { colors, textScale } = useStudyTheme();
   const serif = ['title','section','brand','hero'].includes(variant);
-  const sizes = { body:16, muted:15, small:12, label:16, title:38, section:23, brand:27, hero:46 };
-  return <Text {...props} style={[{ color: variant === 'muted' || variant === 'small' ? colors.secondary : colors.ink, fontFamily: serif ? fonts.display : variant === 'label' ? fonts.semibold : fonts.regular, fontSize:sizes[variant], lineHeight: serif ? sizes[variant]*1.12 : sizes[variant]*1.45, flexShrink:1 }, style]}>{children}</Text>;
+  // Headings use Plus Jakarta Sans, which is wider and has deeper descenders than a serif display face.
+  const sizes = { body:16, muted:15, small:12, label:16, title:32, section:21, brand:24, hero:38 };
+  const size = sizes[variant] * textScale;
+  // Sizes a screen sets itself follow the text size setting too.
+  const own = StyleSheet.flatten(style) ?? {};
+  const fontSize = own.fontSize ? own.fontSize * textScale : size;
+  const ownLine = own.lineHeight ? own.lineHeight * textScale : undefined;
+  // A heading's line height never drops below what its descenders need, even if a screen sets less.
+  const lineHeight = serif ? Math.max(ownLine ?? fontSize * 1.28, fontSize * 1.25) : ownLine ?? (own.fontSize ? undefined : size * 1.45);
+  return <Text {...props} style={[{ color: variant === 'muted' || variant === 'small' ? colors.secondary : colors.ink, fontFamily: serif ? fonts.display : variant === 'label' ? fonts.semibold : fonts.regular, fontSize:size, lineHeight: serif ? size*1.28 : size*1.45, flexShrink:1 }, style, { fontSize, ...(lineHeight ? { lineHeight } : null) }]}>{children}</Text>;
 }
 export function Touch({ children, onPress, label, style, disabled, selected, testID }: {children:ReactNode; onPress?:()=>void; label:string; style?:StyleProp<ViewStyle>; disabled?:boolean; selected?:boolean; testID?:string}) {
   const { colors }=useStudyTheme(); const [focus,setFocus]=useState(false);
@@ -60,7 +68,7 @@ export function Screen({children,tab,footer,navigation,decorated=true,scrollPerf
   return <View style={{flex:1,backgroundColor:colors.background,overflow:'hidden'}}>
     <View style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center',paddingTop:insets.top}}>
       {decorated&&<Orbit/>}
-      <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+      <KeyboardAvoidingView style={{flex:1}} behavior="padding">
         <ScrollView {...frames} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:Math.max(28,insets.bottom+16),flexGrow:1}} showsVerticalScrollIndicator={false}>{children}</ScrollView>
         {footer&&<View style={{paddingHorizontal:layout.inset,paddingTop:10,paddingBottom:Math.max(insets.bottom,16),backgroundColor:colors.background}}>{footer}</View>}
       </KeyboardAvoidingView>
@@ -80,8 +88,8 @@ export function Row({icon,title,detail,trailing,onPress,last=false,disabled=fals
   return <View style={{borderBottomWidth:last?0:1,borderBottomColor:colors.border}}>{onPress?<Touch label={title} onPress={onPress} disabled={disabled}>{content}</Touch>:content}</View>;
 }
 export const Field=forwardRef<TextInput,TextInputProps & {label:string;error?:string;hint?:string}>(function Field({label,error,hint,style,...props},ref) {
-  const {colors}=useStudyTheme();const [focus,setFocus]=useState(false);
-  return <View style={{gap:7}}><Txt variant="label">{label}</Txt><TextInput ref={ref} accessibilityLabel={label} {...props} onFocus={e=>{setFocus(true);props.onFocus?.(e);}} onBlur={e=>{setFocus(false);props.onBlur?.(e);}} placeholderTextColor={colors.secondary} selectionColor={colors.mintStrong} style={[{minHeight:52,borderWidth:1,borderColor:error?colors.danger:focus?colors.focus:colors.border,borderRadius:11,paddingHorizontal:14,paddingVertical:12,fontSize:17,fontFamily:fonts.regular,color:colors.ink,backgroundColor:colors.surface},style]}/>{error?<Txt accessibilityRole="alert" style={{fontSize:13,color:colors.danger}}>{error}</Txt>:hint?<Txt variant="small">{hint}</Txt>:null}</View>;
+  const {colors,textScale}=useStudyTheme();const [focus,setFocus]=useState(false);
+  return <View style={{gap:7}}><Txt variant="label">{label}</Txt><TextInput ref={ref} accessibilityLabel={label} {...props} onFocus={e=>{setFocus(true);props.onFocus?.(e);}} onBlur={e=>{setFocus(false);props.onBlur?.(e);}} placeholderTextColor={colors.secondary} selectionColor={colors.mintStrong} style={[{minHeight:52,borderWidth:1,borderColor:error?colors.danger:focus?colors.focus:colors.border,borderRadius:11,paddingHorizontal:14,paddingVertical:12,fontSize:17*textScale,fontFamily:fonts.regular,color:colors.ink,backgroundColor:colors.surface},style]}/>{error?<Txt accessibilityRole="alert" style={{fontSize:13,color:colors.danger}}>{error}</Txt>:hint?<Txt variant="small">{hint}</Txt>:null}</View>;
 });
 export function Notice({children,error=false}: {children:ReactNode;error?:boolean}) {
   const {colors}=useStudyTheme();

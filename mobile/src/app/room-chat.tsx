@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
@@ -185,7 +185,7 @@ function ChatContent({ id }: {
     const onReact=useCallback((message:Message,emoji:string,mine:boolean)=>void reactLatest.current(message,emoji,mine),[]);
     const renderItem=useCallback(({item}:{item:Message})=><ChatMessage item={item} room={room} resources={resources.items} reactions={reactionsByMessage.get(item.id)??noReactions} onMenu={setMenu} onPicker={setReactionTarget} onReact={onReact} onError={setError} disabled={reactionBusy}/>,[room,resources.items,reactionsByMessage,onReact,reactionBusy]);
     const meetings=reminders.items.filter(r=>!r.cancelled&&!r.completed_at&&safeUrl(r.url));
-    return <View style={{flex:1,backgroundColor:colors.background}}><View style={{flex:1,width:'100%',maxWidth:540,alignSelf:'center',paddingTop:insets.top}}><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+    return <View style={{flex:1,backgroundColor:colors.background}}><View style={{flex:1,width:'100%',maxWidth:540,alignSelf:'center',paddingTop:insets.top}}><KeyboardAvoidingView style={{flex:1}} behavior="padding">
       <View style={{paddingHorizontal:16,paddingTop:14,gap:12}}><RoomHeader room={room} variant="chat" onCall={()=>setMeeting(true)}/><RoomTabs room={id} active="Chat"/>
        <Touch label="View final submission" onPress={()=>router.push({pathname:'/room-reminders',params:{id}})} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderWidth:1,borderColor:'#F1DFBD',borderRadius:11,backgroundColor:colors.amber}}><Icon name="pin" size={21} color="#BD7A09"/><Txt variant="label" style={{fontSize:13,flex:1}}>Final submission · {new Date(room.due).toLocaleDateString(undefined,{day:'numeric',month:'short',timeZone:room.timezone})}</Txt><View style={{paddingHorizontal:14,paddingVertical:7,backgroundColor:colors.gold,borderRadius:9}}><Txt variant="label" style={{fontSize:12,color:'#103747'}}>View</Txt></View></Touch>
        {!!error&&<View style={{gap:5}}><Notice error>{error}</Notice><Button title="Retry chat history" secondary onPress={()=>setRetry(v=>v+1)}/></View>}{!!notice&&<Txt accessibilityLiveRegion="polite" variant="small">{notice}</Txt>}

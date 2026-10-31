@@ -2,7 +2,7 @@ import { AIUnavailable } from '@/features/ai/unavailable';
 import { useOffline } from '@/lib/offline/connectivity';
 import { getNetworkStateAsync } from 'expo-network';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, Platform, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, ScrollView, Switch, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
@@ -122,7 +122,7 @@ function Chat({owner}:{owner:string}){
  const back=()=>router.canGoBack()?router.back():router.replace('/overview');
  return <View style={{flex:1,backgroundColor:colors.background,paddingTop:insets.top}}><View style={{flex:1,width:'100%',maxWidth:540,alignSelf:'center'}}>
   <View style={{paddingHorizontal:16,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',gap:8}}><Touch label="Back" onPress={back}><Icon name="back"/></Touch><View style={{flex:1}}><Txt variant="label" accessibilityRole="header" style={{fontFamily:fonts.bold,fontSize:22}}>StudyPilot AI</Txt><Txt style={{fontSize:13,color:colors.success}}>Your study assistant</Txt></View><Touch label="Clear conversation" onPress={()=>setClear(true)} disabled={unavailable||!!stage}><Icon name="more"/></Touch></View>
-  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+  <KeyboardAvoidingView style={{flex:1}} behavior="padding">
    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:20,gap:14}} onScroll={e=>{const {layoutMeasurement,contentOffset,contentSize}=e.nativeEvent;nearBottom.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-80;}} scrollEventThrottle={100} onContentSizeChange={()=>{if(unavailable)scroll.current?.scrollTo({y:0,animated:false});else if(nearBottom.current)scroll.current?.scrollToEnd({animated:false});else setNewReply(true);}}>
     {!unavailable&&<Txt variant="label" style={{fontSize:14}}>Tell me what to plan.</Txt>}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{categories.map(c=><Touch key={c.name} label={c.name} selected={category===c.name} disabled={unavailable} onPress={()=>{setCategory(c.name);if(!draft.trim())setDraft(c.prompt);}} style={{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:unavailable||category===c.name?colors.mint:colors.surface,borderColor:colors.border,borderWidth:1,paddingHorizontal:8,borderRadius:24}}><Icon name={c.icon} size={16}/><Txt style={{fontSize:12}}>{c.name}</Txt></Touch>)}</View>
