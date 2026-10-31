@@ -116,6 +116,8 @@ Line numbers are from the snapshot at planning time — re-confirm by reading th
   - **Accept:** foreground update arrives quickly; unauthorized user can't subscribe to a private channel; reconnect backfills.
 - [ ] **5.1b** Background/closed: push notifications (`expo-notifications` + push service), verified against SDK 57 docs.
   - **Accept:** push received with app closed.
+- [x] **5.1c (rooms)** Room reminders are now OS-scheduled local notifications (user decision 2026-10-31; replaces "No private OS scheduling"). Copy is generic, with no room or reminder title. `rooms/reminder-alerts.ts` mirrors the server alert rules (not cancelled or completed, assigned to everyone or this student, task not done or deleted) and keeps the 10 nearest. Scheduler: the shared `createReminderReconciler` with family `room`, rebuilt on room signals, foreground and settings changes. Scheduled alerts are claimed as presented so the in-app path does not notify twice. The scheduler skips while there is no account, the saved settings are not loaded, or the rooms list is not loaded. Sign-out and account switches cancel through the foundation cleanup.
+  - Device findings (Tecno Camon 17, Android 12): alarms are inexact (+~2 min window). A reconcile right after the due time cancelled an alarm that had not fired yet; fixed for planner and rooms by keeping due-but-wanted alarms (10 min grace). HiOS "Griffin" blocked the alarm broadcast to the closed app (`Limit sendBroadcast … NOTIFICATION_EVENT`), so the user must allow background activity or auto-start for StudyPilot. That is an OEM limit, not an app bug.
 - [ ] **5.1c** Scheduled reminders: local notifications.
   - **Accept:** planner reminder fires at scheduled time offline.
 - [ ] **5.2a** Chat replies: `stream: true`.

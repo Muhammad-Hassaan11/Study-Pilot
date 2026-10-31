@@ -12,6 +12,11 @@ import { useCollaboration } from './collaboration-provider';
 import { deadlineAlerts, defaultPreferences, notificationKey, parsePreferences, type NotificationPreferences, type NotificationRecord } from './notification-model';
 import { deviceTransaction, readDeviceAcademics } from '../courses/device-store';
 import * as platform from './notification-platform';
+import * as roomPlatform from './reminder-platform';
+import { perf } from '@/lib/perf';
+import { alertForScheduled, roomReminderSchedule, type RoomTaskState } from './reminder-alerts';
+import type { Reminder } from './collaboration';
+import type { ScheduledReminder } from '../planner/reminder-schedule';
 type Preferences = NotificationPreferences;
 type Alert = {
     id: string;
@@ -104,7 +109,38 @@ function Owned({ children, owner }: {
             setAlerts([]); });
         return () => { active = false; refreshAlerts.current = null; clearInterval(timer); subscription.remove(); };
     }, [rooms.available, preferences.inApp, preferences.device, request]);
-    useRoomSignals(rooms.rooms.map(r => r.id), ['mobile_room_reminders', 'mobile_room_tasks', 'mobile_room_members'], () => { void refreshAlerts.current?.(); });
+    // Room reminders are scheduled with the OS so they fire on time even when the app is closed.
+    // The schedule is rebuilt on every room change and foreground; what was scheduled is claimed as
+    // presented so the in-app path does not notify twice.
+    const [roomTick, setRoomTick] = useState(0);
+    useRoomSignals(rooms.rooms.map(r => r.id), ['mobile_room_reminders', 'mobile_room_tasks', 'mobile_room_members'], () => { void refreshAlerts.current?.(); setRoomTick(t => t + 1); });
+    useEffect(() => { const s = AppState.addEventListener('change', state => { if (state === 'active') setRoomTick(t => t + 1); }); return () => s.remove(); }, []);
+    const roomKey = useMemo(() => JSON.stringify(rooms.rooms.map(r => [r.id, r.tasks.map(t => [t.id, t.status, t.deletedAt])])), [rooms.rooms]);
+    useEffect(() => {
+        // No account yet (boot, sign-in in progress): leave the schedule alone. Sign-out and account
+        // switches cancel through the foundation cleanup instead.
+        if (!roomPlatform.supported || !owner || !ready || !rooms.ready || permission === 'unknown') return;
+        let current = true;
+        const roomList = (JSON.parse(roomKey) as [string, [string, RoomTaskState['status'], number | null][]][])
+            .map(([id, tasks]) => ({ id, tasks: tasks.map(([task, status, deletedAt]) => ({ id: task, status, deletedAt })) }));
+        void (async () => {
+            try {
+                let desired: ScheduledReminder[] = [];
+                if (rooms.available && preferences.device && permission === 'granted' && roomList.length) {
+                    const lists = await Promise.all(roomList.map(r => request<Reminder[]>('reminders', { room: r.id })));
+                    if (!current) return;
+                    desired = roomReminderSchedule(owner, roomList, lists.flat(), Date.now());
+                }
+                const result = await roomPlatform.reconcile(owner, desired, () => current);
+                perf.record('work:room-reminders', 0, `desired=${desired.length} scheduled=${result.scheduled.length} device=${preferences.device} permission=${permission}`);
+                if (!current || !result.scheduled.length) return;
+                const claims = result.scheduled.map(alertForScheduled);
+                await update(stored => { const add = claims.filter(id => !stored.presented.includes(id)); return add.length ? { ...stored, presented: [...stored.presented, ...add] } : stored; });
+            }
+            catch (e) { perf.record('work:room-reminders', 0, `error ${(e as Error).message}`); /* In-app alerts still work; the schedule is rebuilt on the next change. */ }
+        })();
+        return () => { current = false; };
+    }, [ready, permission, owner, rooms.available, rooms.ready, preferences.device, roomKey, roomTick, request, update]);
     const eligible = useMemo(() => {
         const roomAlerts = alerts.filter(a => rooms.rooms.some(r => r.id === a.room_id)).map(a => ({ id: `room:${a.id}:${a.revision}`, target: a.id, room: a.room_id, title: a.title, due: Date.parse(a.due), timezone: a.timezone, revision: a.revision, read: !!a.read_at || preferences.read.includes(`room:${a.id}:${a.revision}`) }));
         const personal = (since: number) => {

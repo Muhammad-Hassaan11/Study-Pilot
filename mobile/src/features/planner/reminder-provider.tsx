@@ -11,6 +11,7 @@ import * as platform from './schedule-platform';
 import { Button, Notice } from '@/components/ui';
 import { offlineLease } from '@/lib/offline/sync-session';
 import { perf } from '@/lib/perf';
+import { DUE_GRACE } from '../rooms/reminder-alerts';
 export function PlannerReminderScheduler(){
  const {account,profile}=useFoundation(),planner=usePlanner(),courses=useCourses(),notifications=useNotifications();
  const [tick,setTick]=useState(0),[error,setError]=useState(''),[deferred,setDeferred]=useState(0),owner=account?.id??'';
@@ -22,7 +23,7 @@ export function PlannerReminderScheduler(){
   let current=true;if(!owner||!planner.ready||!courses.ready||!notifications.ready||notifications.permission==='unknown'||!platform.supported)return;
   const owns=account?.kind==='google'?offlineLease(owner):()=>true;
   const started=perf.now();
-  const desired=process.env.EXPO_PUBLIC_PLANNER_REMINDERS_ENABLED!=='false'&&notifications.preferences.device&&notifications.permission==='granted'?plannerReminders(activePlanner(planner.data,courses.data.courses),Date.now(),profile?.timezone||'UTC'):[];
+  const desired=process.env.EXPO_PUBLIC_PLANNER_REMINDERS_ENABLED!=='false'&&notifications.preferences.device&&notifications.permission==='granted'?plannerReminders(activePlanner(planner.data,courses.data.courses),Date.now()-DUE_GRACE,profile?.timezone||'UTC'):[];
   perf.record('work:planner-reminders',perf.now()-started,`${desired.length}`);
   void platform.reconcile(owner,desired,()=>current&&owns()).then(result=>{if(current&&owns()){setError('');setDeferred(result.deferred);}}).catch(()=>{if(current&&owns())setError('Your study changes are saved. Device reminders could not be updated. Retry scheduling.');});return()=>{current=false;};
  },[owner,account?.kind,planner.data,planner.ready,courses.data,courses.ready,notifications.ready,notifications.preferences.device,notifications.permission,profile?.timezone,tick]);
