@@ -5,23 +5,19 @@ import { Brand, Button, Card, Dialog, Field, Notice, Screen, Touch, Txt } from '
 import { Icon } from '@/components/icon';
 import { useStudyTheme } from '@/theme/provider';
 import { useWellness } from './provider';
-import { CATALOG, catalogLookup } from './catalog';
-import { ExerciseIcon } from './icons';
-import type { Feeling, WorkoutSession } from './model';
-
-const FEELING_LABEL: Record<Feeling, { label: string; glyph: string }> = {
-  great: { label: 'Felt great', glyph: '😄' },
-  good: { label: 'Felt good', glyph: '🙂' },
-  okay: { label: 'Felt okay', glyph: '😐' },
-  low: { label: 'Felt low', glyph: '🙁' },
-  tired: { label: 'Felt tired', glyph: '😔' },
-};
+import { entriesFor } from './catalog';
+import { GroupIcon } from './icons';
+import { EFFORT_LABEL, sessionTitle } from './model';
+import { Emoji, FEELING_LABEL, sessionEmoji } from './emoji';
+import { relative } from './overview';
+import { usePlannerClock } from '@/features/planner/clock';
 
 export function WorkoutDetailScreen() {
   const { colors } = useStudyTheme();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const { getSession, updateNote, deleteSession, startDraft, setDraftExercises } = useWellness();
   const session = sessionId ? getSession(sessionId) : undefined;
+  const now = usePlannerClock();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(session?.note ?? '');
   const [error, setError] = useState('');
@@ -55,9 +51,7 @@ export function WorkoutDetailScreen() {
   }
 
   function repeat() {
-    const picks = session!.exercises
-      .map((ex) => CATALOG.find((c) => c.id === ex.catalogId))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+    const picks = entriesFor(session!.exercises);
     startDraft();
     setDraftExercises(picks);
     router.replace({ pathname: '/wellness-log' as never });
@@ -73,7 +67,8 @@ export function WorkoutDetailScreen() {
     }
   }
 
-  const feeling = FEELING_LABEL[session.feeling];
+  const face = sessionEmoji(session);
+  const faceLabel = session.effort ? EFFORT_LABEL[session.effort] : session.feeling ? 'Felt ' + FEELING_LABEL[session.feeling].toLowerCase() : '';
 
   return (
     <Screen tab="More">
@@ -98,7 +93,7 @@ export function WorkoutDetailScreen() {
                 Completed
               </Txt>
             </View>
-            <Txt variant="small">{relative(session.startedAt)}</Txt>
+            <Txt variant="small">{relative(session.startedAt, now)}</Txt>
           </View>
         </View>
 
@@ -111,8 +106,8 @@ export function WorkoutDetailScreen() {
               <Txt variant="small">exercises</Txt>
             </View>
             <View style={{ gap: 2, flex: 1 }}>
-              <Txt style={{ fontSize: 28 }}>{feeling.glyph}</Txt>
-              <Txt variant="small">{feeling.label}</Txt>
+              {face && <Emoji name={face} size={30} />}
+              <Txt variant="small">{faceLabel}</Txt>
             </View>
           </View>
         </Card>
@@ -144,8 +139,8 @@ export function WorkoutDetailScreen() {
                     justifyContent: 'center',
                   }}
                 >
-                  <ExerciseIcon
-                    iconKey={catalogLookup(ex.catalogId)?.iconKey ?? ''}
+                  <GroupIcon
+                    group={ex.group}
                     size={20}
                     color={colors.tileMutedFg}
                   />
@@ -298,23 +293,4 @@ export function WorkoutDetailScreen() {
       </Dialog>
     </Screen>
   );
-}
-
-function sessionTitle(session: WorkoutSession): string {
-  const groups = new Set(session.exercises.map((e) => e.group));
-  if (groups.has('chest') && groups.has('back')) return 'Upper body workout';
-  if (groups.size === 1) {
-    const g = [...groups][0];
-    return `${g.charAt(0).toUpperCase() + g.slice(1)} workout`;
-  }
-  return 'Workout';
-}
-
-function relative(timestamp: number): string {
-  const now = Date.now();
-  const diffDays = Math.floor((now - timestamp) / 86400000);
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays} days ago`;
-  return new Date(timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }

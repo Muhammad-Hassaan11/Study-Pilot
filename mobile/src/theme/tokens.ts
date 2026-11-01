@@ -17,6 +17,7 @@ export const light = {
   feelingGreatBg: '#C8E6CC', feelingGoodBg: '#DCF3E2', feelingOkayBg: '#FBE6A8',
   feelingLowBg: '#CFE1F2', feelingTiredBg: '#DED1EE',
   completedChipBg: '#1F3A2E', completedChipFg: '#E1F8E7',
+  gold: '#FFC35C', goldSoft: '#FFF1D6', goldLine: '#F3D6A0',
 };
 export type Palette = typeof light;
 export const dark: Palette = {
@@ -30,6 +31,7 @@ export const dark: Palette = {
   feelingGreatBg: '#2E5A3D', feelingGoodBg: '#264D40', feelingOkayBg: '#5A4A1E',
   feelingLowBg: '#2A3F55', feelingTiredBg: '#3C2F55',
   completedChipBg: '#B6EACB', completedChipFg: '#102E29',
+  gold: '#FFC35C', goldSoft: '#3B3018', goldLine: '#6B5426',
 };
 export const layout = { inset: 22, radius: 14, touch: 48, maxWidth: 540 };
 

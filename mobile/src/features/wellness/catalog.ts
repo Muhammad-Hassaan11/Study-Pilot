@@ -89,3 +89,8 @@ export function catalogByGroup(group: MuscleGroup): CatalogEntry[] {
 export function catalogLookup(id: string): CatalogEntry | undefined {
   return CATALOG.find((entry) => entry.id === id);
 }
+
+// Picks for repeating a saved workout. Custom exercises are not in the catalog, so they are rebuilt.
+export function entriesFor(exercises: { catalogId: string; name: string; group: MuscleGroup }[]): CatalogEntry[] {
+  return exercises.map((ex) => catalogLookup(ex.catalogId) ?? { id: ex.catalogId, name: ex.name, group: ex.group, iconKey: '' });
+}

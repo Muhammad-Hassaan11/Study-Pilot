@@ -1,3 +1,4 @@
+import {notePlainText} from '../notes/rich-content.ts';
 export type JournalEntry = {
  id:string; owner:string; date:string; title:string; body:string; tags:string[];
  mood:string; courseId:string; attachments:{name:string;type:string;base64:string}[];
@@ -25,5 +26,5 @@ export function mergeJournal(store:JournalStore,remote:JournalEntry[]):JournalSt
 export function validJournal(draft:JournalDraft){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)||Number.isNaN(Date.parse(draft.date+'T12:00:00'))||new Date(draft.date+'T12:00:00Z').toISOString().slice(0,10)!==draft.date)throw new Error('Choose a valid entry date.');
  if(draft.title.length>160||draft.body.length>50000)throw new Error('Use a title under 160 characters and an entry under 50,000 characters.');
- if(!draft.draft&&!draft.body.trim())throw new Error('Write a little before saving your entry.');
+ if(!draft.draft&&!notePlainText(draft.body))throw new Error('Write a little before saving your entry.');
 }

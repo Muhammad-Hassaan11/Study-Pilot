@@ -130,7 +130,7 @@ function Owned({ owner, children }: { owner: string; children: ReactNode }) {
         id: randomUUID(),
         owner,
         startedAt: sessionDraft.startedAt,
-        feeling: sessionDraft.feeling,
+        effort: sessionDraft.effort,
         note: sessionDraft.note,
         exercises: sessionDraft.exercises.map<WorkoutExercise>((entry, index) => ({
           id: randomUUID(),

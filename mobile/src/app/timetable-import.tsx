@@ -63,7 +63,7 @@ function ImportScreen() {
       if(!alive.current||controller.signal.aborted)return;
       setRows(linkCourses(result.classes.map(c=>({...c,id:randomUUID(),courseId:'',reviewed:false,skipped:false})),academics,selectedPeriod,randomUUID));
       setStep(2);
-    }catch(e){if(alive.current)setError(controller.signal.aborted?'Scan stopped. A started scan may still count towards your daily allowance.':(e as Error).message);}
+    }catch(e){if(alive.current)setError(controller.signal.aborted?'Scan stopped. You can scan again whenever you are ready.':(e as Error).message);}
     finally{clearTimeout(timer);lock.current=false;if(alive.current)setBusy(false);}
   }
   async function confirm() {
@@ -120,7 +120,7 @@ function ImportScreen() {
         <Txt variant="muted">Take a clear photo or choose a screenshot. We’ll prepare classes for you to review.</Txt>
         <View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title="Take photo" disabled={busy} onPress={()=>void pick(true)}/></View><View style={{flex:1}}><Button secondary title="Choose image" disabled={busy} onPress={()=>void pick(false)}/></View></View>
         <Card style={{padding:18,gap:12}}><Txt variant="section">For best results</Txt><Txt>Keep the full table visible.</Txt><Txt>Avoid blur and shadows.</Txt><Txt>Use one timetable per import.</Txt></Card>
-        <Txt variant="small">Scanning sends this image to our AI service. Up to 3 scans per study day. StudyPilot does not store the uploaded photo on its server.</Txt>
+        <Txt variant="small">Scanning sends this image to our AI service. StudyPilot does not store the uploaded photo on its server.</Txt>
         {busy&&<Button secondary title="Stop waiting" onPress={()=>abort.current?.abort()}/>}
       </>}
       {step===2&&!edit&&<>

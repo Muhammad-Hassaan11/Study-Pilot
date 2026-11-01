@@ -1,7 +1,7 @@
 import type { Palette } from '@/theme/tokens';
 export type EditorAction='heading2'|'paragraph'|'bold'|'italic'|'unorderedList'|'orderedList'|'checkboxList'|'undo'|'redo';
 export type NoteEditorHandle={format:(action:EditorAction)=>void;link:(label:string,url:string)=>void;html:()=>Promise<string>};
-export type NoteEditorProps={initialHTML:string;colors:Palette;onChange:(html:string)=>void;onSelection:(actions:string[])=>void;onReady:()=>void;onLink:(url:string)=>void};
+export type NoteEditorProps={initialHTML:string;colors:Palette;onChange:(html:string)=>void;onSelection:(actions:string[])=>void;onReady:()=>void;onLink:(url:string)=>void;placeholder?:string};
 // Normalize the selection to a real list item; Pell's checkbox action can receive
 // a Text node and silently fail to insert its checkbox.
 export const checklistCommand=`

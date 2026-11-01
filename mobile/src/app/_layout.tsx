@@ -13,6 +13,7 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { Stack, ThemeProvider, DefaultTheme, DarkTheme } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -33,7 +34,7 @@ void SplashScreen.preventAutoHideAsync();
 // in-flight promise with the effect below, and clears it on failure so the effect retries and reports.
 if(Platform.OS!=='web')void openOfflineDatabase().catch(()=>{});
 export default function RootLayout() {
-  const [fontsLoaded,fontError]=useFonts({PlusJakartaSans_700Bold,DMSans_400Regular,DMSans_500Medium,DMSans_600SemiBold,DMSans_700Bold});
+  const [fontsLoaded,fontError]=useFonts({...MaterialCommunityIcons.font,PlusJakartaSans_700Bold,DMSans_400Regular,DMSans_500Medium,DMSans_600SemiBold,DMSans_700Bold});
   const [databaseReady,setDatabaseReady]=useState(Platform.OS==='web');
   const [databaseError,setDatabaseError]=useState('');
   const [databaseAttempt,setDatabaseAttempt]=useState(0);
@@ -81,7 +82,7 @@ function AppRoutes(){
       <Stack.Screen name="class-editor" options={{gestureEnabled:false}}/><Stack.Screen name="deadline-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="courses"/><Stack.Screen name="course/[id]"/>
       <Stack.Screen name="notes"/><Stack.Screen name="journal"/><Stack.Screen name="journal-entry" options={{gestureEnabled:false}}/><Stack.Screen name="cv-list"/><Stack.Screen name="cv-builder" options={{gestureEnabled:false}}/><Stack.Screen name="cv-preview"/><Stack.Screen name="cv-improve"/><Stack.Screen name="cv-attach"/><Stack.Screen name="cv-attached"/><Stack.Screen name="customize-navigation"/>
-      <Stack.Screen name="wellness"/><Stack.Screen name="wellness-log"/><Stack.Screen name="wellness-feeling"/><Stack.Screen name="wellness-session/[sessionId]"/>
+      <Stack.Screen name="wellness"/><Stack.Screen name="wellness-log"/><Stack.Screen name="wellness-session/[sessionId]"/>
       <Stack.Screen name="career"/><Stack.Screen name="career/[id]"/><Stack.Screen name="career-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-note" options={{gestureEnabled:false}}/>
       <Stack.Screen name="course-editor" options={{gestureEnabled:false}}/>
