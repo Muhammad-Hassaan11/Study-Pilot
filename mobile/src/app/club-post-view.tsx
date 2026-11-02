@@ -65,7 +65,7 @@ export default function ClubPostView() {
           {!!url && <Image source={{ uri: url }} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityLabel={post.title} />}
         </View> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Avatar name={post.authorName} size={36} />
+        <Avatar name={post.authorName} size={36} userId={post.author} />
         <View style={{ flex: 1, minWidth: 0 }}><Txt numberOfLines={1} style={{ fontSize: 14, fontFamily: fonts.semibold }}>{post.authorName}</Txt><Txt variant="small" style={{ fontSize: 11 }}>{date}</Txt></View>
         <Touch label={post.liked ? 'Unlike' : 'Like'} onPress={() => void like()} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.border }}>
           <Mci name={post.liked ? 'heart' : 'heart-outline'} size={18} color={post.liked ? colors.danger : colors.ink} /><Txt style={{ fontSize: 14 }}>{post.likes}</Txt>

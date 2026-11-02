@@ -198,7 +198,7 @@ export function TogetherRow() {
   const members = room?.members.slice(0, 3) ?? [];
   return <Touch label={room ? `Open ${room.name}` : 'View project rooms'} onPress={() => room ? router.push({ pathname: '/room', params: { id: room.id } }) : router.push('/rooms')} style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      {members.length ? <View style={{ flexDirection: 'row' }}>{members.map((m, i) => <View key={m.id} style={{ marginLeft: i ? -9 : 0, borderRadius: 16, borderWidth: 2, borderColor: colors.surface }}><Avatar name={m.name} size={28} /></View>)}</View>
+      {members.length ? <View style={{ flexDirection: 'row' }}>{members.map((m, i) => <View key={m.id} style={{ marginLeft: i ? -9 : 0, borderRadius: 16, borderWidth: 2, borderColor: colors.surface }}><Avatar name={m.name} size={28} userId={m.id} /></View>)}</View>
         : <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' }}><Icon name="people" size={16} /></View>}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt variant="label" numberOfLines={1} style={{ fontSize: 14 }}>{room?.name || 'Together, on track'}</Txt>

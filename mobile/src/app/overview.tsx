@@ -25,7 +25,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : word.e
 export default function Overview() {
   const notifications=useNotifications();
   const unread=notifications.items.filter(item=>!item.read).length;
-  const { profile, visit } = useFoundation(),
+  const { profile, account, visit } = useFoundation(),
     { colors } = useStudyTheme(),
     { data: academic } = useCourses(),
     planner = usePlanner(),
@@ -62,7 +62,7 @@ export default function Overview() {
     <Screen tab="Overview" footer={<OverviewOfflineStatus footer/>}>
       <View style={{flexDirection:"row",alignItems:"center",gap:8,marginBottom:16}}><CapLogo size={36}/><Txt variant="brand" numberOfLines={1} style={{flex:1,fontSize:20}}>StudyPilot</Txt>
       <Touch label={`Notifications, ${unread} unread`} onPress={()=>router.push('/notifications')} style={{minHeight:48,alignItems:'center'}}><Icon name="bell" size={22}/>{unread>0&&<View style={{position:'absolute',top:8,right:8,width:7,height:7,borderRadius:4,backgroundColor:colors.danger}}/>}</Touch>
-      <Touch label="Open profile" onPress={()=>router.push('/profile')} style={{minHeight:48}}><Avatar name={profile?.name??''} size={36}/></Touch></View>
+      <Touch label="Open profile" onPress={()=>router.push('/profile')} style={{minHeight:48}}><Avatar name={profile?.name??''} size={36} userId={account?.id}/></Touch></View>
       <Txt variant="small" numberOfLines={1} style={{ letterSpacing: 1.5, textTransform: "uppercase", fontSize: 11, marginBottom: 4 }}>{date}</Txt>
       <Txt variant="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontSize: 26 }}>{greeting}</Txt>
       <Txt variant="muted" numberOfLines={1} style={{ fontSize: 13, marginTop: 2, marginBottom: 16 }}>

@@ -31,7 +31,7 @@ export default function Clubs() {
           <Txt variant="muted" style={{ fontSize: 13 }}>Create a club for a hobby you love, or join one with an invite code from a friend.</Txt>
         </View>}
         {list.map(club => <Touch key={club.id} label={`Open ${club.name}${club.unread ? `, ${club.unread} new messages` : ''}`} onPress={() => openClub(club.id)} style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <ClubAvatar category={club.category} size={58} square />
+          <ClubAvatar category={club.category} size={58} square club={club.id} path={club.avatarPath} />
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Txt variant="label" numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, fontFamily: fonts.display }}>{club.name}</Txt>

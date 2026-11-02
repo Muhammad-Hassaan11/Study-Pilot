@@ -16,20 +16,30 @@ import { CLUB_CATEGORIES, categoryOf, untilText, type ClubEvent, type ClubPost, 
 import { mediaUrls } from './media';
 import { useClubs } from './provider';
 
-export function ClubAvatar({ category, size = 56, square = false }: { category: string; size?: number; square?: boolean }) {
-  const { colors } = useStudyTheme(), info = CLUB_CATEGORIES[categoryOf(category)];
-  return <View style={{ width: size, height: size, borderRadius: square ? size * 0.28 : size / 2, backgroundColor: colors[info.tint] as string, alignItems: 'center', justifyContent: 'center' }}>
+// Signed URL for a club image path, or '' while loading or when there is none.
+function useClubImage(club: string | undefined, path: string | null | undefined) {
+  const [found, setFound] = useState<{ path: string; url: string } | null>(null);
+  useEffect(() => { let live = true; if (club && path) void mediaUrls(club, [path]).then(map => { if (live) setFound({ path, url: map[path] ?? '' }); }).catch(() => {}); return () => { live = false; }; }, [club, path]);
+  return found && found.path === path ? found.url : '';
+}
+
+// The club's own photo when an admin set one; otherwise the category colour and icon.
+export function ClubAvatar({ category, size = 56, square = false, club, path }: { category: string; size?: number; square?: boolean; club?: string; path?: string | null }) {
+  const { colors } = useStudyTheme(), info = CLUB_CATEGORIES[categoryOf(category)], url = useClubImage(club, path);
+  return <View style={{ width: size, height: size, borderRadius: square ? size * 0.28 : size / 2, backgroundColor: colors[info.tint] as string, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
     <Mci name={info.icon as MciName} size={size * 0.5} color={colors.accent} />
+    {!!url && <Image source={{ uri: url }} style={{ position: 'absolute', width: size, height: size }} resizeMode="cover" accessibilityIgnoresInvertColors />}
   </View>;
 }
 
 // Category-coloured cover band with soft icon doodles, as on the approved club profile.
-export function ClubCover({ category, children }: { category: string; children?: ReactNode }) {
-  const { colors } = useStudyTheme(), info = CLUB_CATEGORIES[categoryOf(category)];
+export function ClubCover({ category, children, club, path }: { category: string; children?: ReactNode; club?: string; path?: string | null }) {
+  const { colors } = useStudyTheme(), info = CLUB_CATEGORIES[categoryOf(category)], url = useClubImage(club, path);
   const ink = info.dark ? colors.onAccent : colors.accent;
   return <View style={{ height: 132, backgroundColor: colors[info.cover] as string, borderRadius: 18, overflow: 'hidden' }}>
     {[[12, 18, 26], [70, 64, 18], [140, 22, 22], [214, 70, 30], [280, 16, 18], [330, 58, 24]].map(([left, top, size], i) =>
       <View key={i} style={{ position: 'absolute', left, top, opacity: 0.18 }}><Mci name={(i % 2 ? 'music-note' : info.icon) as MciName} size={size} color={ink} /></View>)}
+    {!!url && <Image source={{ uri: url }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" accessibilityIgnoresInvertColors />}
     {children}
   </View>;
 }
@@ -139,7 +149,7 @@ export function ClubNextRow() {
   if (!club?.nextEvent) return null;
   const word = CLUB_CATEGORIES[categoryOf(club.category)].word;
   return <Touch label={`${club.name}, ${word} ${eventTime(club.nextEvent, zone)}`} onPress={() => openClub(club.id)} style={{ backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-    <ClubAvatar category={club.category} size={32} />
+    <ClubAvatar category={club.category} size={32} club={club.id} path={club.avatarPath} />
     <View style={{ flex: 1, minWidth: 0 }}>
       <Txt variant="label" numberOfLines={1} style={{ fontSize: 14 }}>{club.name} · {word}</Txt>
       <Txt variant="small" numberOfLines={1} style={{ fontSize: 11 }}>{eventTime(club.nextEvent, zone)} · {untilText(club.nextEvent.startsAt, now)}{club.nextEvent.mine === 'going' ? ' · Going' : ''}</Txt>

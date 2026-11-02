@@ -25,7 +25,7 @@ export type ClubEvent = {
 export type Challenge = { id: string; title: string; description: string; endsAt: number; entries: number; joined?: boolean };
 export type ClubSummary = {
   id: string; name: string; category: ClubCategory; description: string; role: ClubRole; muted: boolean;
-  members: number; unread: number; nextEvent: ClubEvent | null;
+  members: number; unread: number; nextEvent: ClubEvent | null; avatarPath?: string | null; coverPath?: string | null;
 };
 export type ClubMember = { id: string; name: string; role: ClubRole };
 export type ClubProfile = ClubSummary & {

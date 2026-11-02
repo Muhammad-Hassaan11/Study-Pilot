@@ -78,7 +78,7 @@ export default function ClubChat() {
       <EventCard club={id} event={m.event} word={info.word} />
     </View>;
     return <View style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'flex-end', gap: 8, marginTop: grouped ? 2 : 10 }}>
-      {!mine && <View style={{ width: 32 }}>{!grouped && <Avatar name={m.authorName} size={32} />}</View>}
+      {!mine && <View style={{ width: 32 }}>{!grouped && <Avatar name={m.authorName} size={32} userId={m.author} />}</View>}
       <Touch label={`Message from ${m.authorName}: ${m.hidden ? 'removed' : m.body}`} onPress={() => !m.hidden && setSelected(m)} style={{ maxWidth: '80%', minHeight: 0, minWidth: 0, borderRadius: 16, padding: 10, gap: 4, backgroundColor: mine ? colors.accent : colors.surface, borderWidth: mine ? 0 : 1, borderColor: colors.border }}>
         {!mine && !grouped && <Txt style={{ fontSize: 12, fontFamily: fonts.semibold, color: colors.success }}>{m.authorName}</Txt>}
         {m.hidden ? <Txt style={{ fontSize: 14, fontStyle: 'italic', color: mine ? colors.onAccent : colors.secondary }}>Message removed</Txt> : <>
@@ -108,7 +108,7 @@ export default function ClubChat() {
   return <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       <Touch label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/club' as never, params: { id } }))} style={{ width: 40 }}><Icon name="back" size={22} /></Touch>
-      {club && <ClubAvatar category={club.category} size={36} square />}
+      {club && <ClubAvatar category={club.category} size={36} square club={club.id} path={club.avatarPath} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt variant="label" numberOfLines={1} style={{ fontSize: 16, fontFamily: fonts.display }}>{club?.name ?? 'Club chat'}</Txt>
         <Txt variant="small" numberOfLines={1} style={{ fontSize: 11 }}>{club ? `${club.members} members` : ''}</Txt>

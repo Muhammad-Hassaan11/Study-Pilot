@@ -1,4 +1,5 @@
 import { type ReactNode, forwardRef, useState } from 'react';
+import { Image } from 'expo-image';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type TextInputProps, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, type Href } from 'expo-router';
@@ -9,6 +10,7 @@ import { initials } from '@/features/foundation/model';
 import { CapLogo, Icon, Orbit, type IconName } from './icon';
 import { shortcuts,useNavigationPreferences } from '@/features/navigation/preferences';
 import { useScrollFrames } from '@/lib/perf';
+import { useUserPhoto } from '@/features/profile/photos';
 
 export function Txt({ children, variant='body', style, ...props }: React.ComponentProps<typeof Text> & { variant?: 'body'|'muted'|'small'|'label'|'title'|'section'|'brand'|'hero' }) {
   const { colors, textScale } = useStudyTheme();
@@ -38,16 +40,17 @@ export function Card({children,style}: {children:ReactNode;style?:StyleProp<View
   const {colors}=useStudyTheme();
   return <View style={[{borderColor:colors.border,borderWidth:1,borderRadius:layout.radius,backgroundColor:colors.surface,overflow:'hidden'},style]}>{children}</View>;
 }
-export function Avatar({name,size=42}: {name:string;size?:number}) {
-  const {colors}=useStudyTheme();const value=initials(name);
-  return <View style={{height:size,width:size,borderRadius:size/2,backgroundColor:colors.mint,alignItems:'center',justifyContent:'center',flexShrink:0}}>{value?<Txt style={{fontSize:size*.34,fontFamily:fonts.medium}}>{value}</Txt>:<Icon name="user" size={size*.48}/>}</View>;
+// With a userId, shows that student's photo when they have one and you may see it; initials otherwise.
+export function Avatar({name,size=42,userId}: {name:string;size?:number;userId?:string|null}) {
+  const {colors}=useStudyTheme();const value=initials(name),photo=useUserPhoto(userId);
+  return <View style={{height:size,width:size,borderRadius:size/2,backgroundColor:colors.mint,alignItems:'center',justifyContent:'center',flexShrink:0,overflow:'hidden'}}>{value?<Txt style={{fontSize:size*.34,fontFamily:fonts.medium}}>{value}</Txt>:<Icon name="user" size={size*.48}/>}{!!photo&&<Image source={{uri:photo}} style={{position:'absolute',width:size,height:size}} contentFit="cover" transition={120} accessibilityIgnoresInvertColors/>}</View>;
 }
 export function Brand({back=false}: {back?:boolean}) {
-  const {profile}=useFoundation();
+  const {profile,account}=useFoundation();
   return <View style={styles.brand}>
     {back&&<Touch label="Back to Overview" onPress={()=>router.navigate('/overview')} style={{marginLeft:-12}}><Icon name="back"/></Touch>}
     <View style={{flexDirection:'row',gap:11,alignItems:'center',flex:1}}><CapLogo/><Txt variant="brand" accessibilityRole="header">StudyPilot</Txt></View>
-    <Touch label="Open profile" onPress={()=>router.push('/profile')}><Avatar name={profile?.name??''}/></Touch>
+    <Touch label="Open profile" onPress={()=>router.push('/profile')}><Avatar name={profile?.name??''} userId={account?.id}/></Touch>
   </View>;
 }
 export function PageHeader({title,back,onCancel}: {title:string;back:()=>void;onCancel?:()=>void}) {

@@ -20,7 +20,7 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function WellnessOverviewScreen() {
   const { colors } = useStudyTheme();
-  const { profile } = useFoundation();
+  const { profile, account } = useFoundation();
   const { sessions, ready, todayMood, setTodayMood, startDraft, setDraftExercises } = useWellness();
   const now = usePlannerClock();
   const [all, setAll] = useState(false);
@@ -43,7 +43,7 @@ export function WellnessOverviewScreen() {
         <TitleHeader
           title="Wellness"
           subtitle="Small moments count."
-          right={<Touch label="Open profile" onPress={() => router.push('/profile')} style={{ minHeight: 48 }}><Avatar name={profile?.name ?? ''} size={40} /></Touch>}
+          right={<Touch label="Open profile" onPress={() => router.push('/profile')} style={{ minHeight: 48 }}><Avatar name={profile?.name ?? ''} size={40} userId={account?.id} /></Touch>}
         />
 
         <Card style={{ backgroundColor: colors.accent, borderWidth: 0, paddingHorizontal: 18, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>

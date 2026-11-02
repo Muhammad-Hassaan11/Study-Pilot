@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { FILE_MAX, PHOTO_MAX, VIDEO_MAX, VIDEO_SECONDS } from './model';
 
 export type LocalMedia = { uri: string; ext: string; mime: string; size: number; width?: number; height?: number; durationS?: number; name?: string };
-type Kind = 'photo' | 'thumb' | 'video' | 'file';
+type Kind = 'photo' | 'thumb' | 'video' | 'file' | 'avatar' | 'cover';
 
 const web = Platform.OS === 'web';
 // On the web, picked files are blob: URLs; on phones they are files in the app cache.
@@ -18,7 +18,7 @@ async function sizeOf(uri: string) {
   try { return new File(uri).size ?? 0; } catch { return 0; }
 }
 
-async function compress(uri: string, width: number, height: number, max: number): Promise<LocalMedia> {
+export async function compress(uri: string, width: number, height: number, max: number): Promise<LocalMedia> {
   const context = ImageManipulator.manipulate(uri);
   if (Math.max(width, height) > max) context.resize(width >= height ? { width: max } : { height: max });
   const rendered = await context.renderAsync();
@@ -33,6 +33,15 @@ export async function pickPhoto(camera: boolean): Promise<LocalMedia | null> {
   const asset = result.assets[0], photo = await compress(asset.uri, asset.width, asset.height, 1600);
   if (photo.size > PHOTO_MAX) throw new Error('This photo is too large. Choose a smaller one.');
   return photo;
+}
+
+// A cropped image for a club photo (square) or cover (wide), kept small for quick loading.
+export async function pickImage(shape: 'square' | 'wide', camera = false): Promise<LocalMedia | null> {
+  if (camera && !(await Picker.requestCameraPermissionsAsync()).granted) throw new Error('Allow camera access in Settings, or choose a photo.');
+  const result = await (camera ? Picker.launchCameraAsync : Picker.launchImageLibraryAsync)({ mediaTypes: ['images'], quality: 1, allowsEditing: true, aspect: shape === 'square' ? [1, 1] : [16, 9] });
+  if (result.canceled) return null;
+  const asset = result.assets[0];
+  return compress(asset.uri, asset.width, asset.height, shape === 'square' ? 512 : 1600);
 }
 
 export async function pickVideo(): Promise<LocalMedia | null> {
@@ -89,12 +98,16 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 // Uploads straight from the file on the phone to a one-time signed URL; nothing is held in memory.
 export async function upload(club: string, kind: Kind, media: LocalMedia) {
   const { path, url } = await call<{ path: string; url: string }>({ action: 'upload-url', club, kind, ext: media.ext, size: media.size });
+  await putFile(url, media);
+  return path;
+}
+// Sends a picked file to a one-time signed upload URL.
+export async function putFile(url: string, media: LocalMedia) {
   const headers = { 'Content-Type': media.mime, 'x-upsert': 'false' };
   const status = web
     ? (await fetch(url, { method: 'PUT', headers, body: await (await fetch(media.uri)).blob() })).status
     : (await uploadAsync(url, media.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers })).status;
   if (status < 200 || status >= 300) throw new Error('Upload did not finish. Check your connection and retry.');
-  return path;
 }
 
 export const verifyFile = (club: string, path: string, filename: string) => call<{ ok: boolean }>({ action: 'verify-file', club, path, filename });

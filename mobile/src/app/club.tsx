@@ -14,6 +14,7 @@ import { useTopicSignals } from '@/lib/realtime/room-signals';
 import { useClubs } from '@/features/clubs/provider';
 import { CLUB_CATEGORIES, canManage, categoryOf, untilText, type ClubPost, type ClubProfile } from '@/features/clubs/model';
 import { ClubAvatar, ClubCover, PostMedia, SectionTitle, eventTime, useClash } from '@/features/clubs/components';
+import { discard, pickImage, purge, upload } from '@/features/clubs/media';
 
 const go = (pathname: string, id: string, extra: Record<string, string> = {}) => router.push({ pathname: pathname as never, params: { id, ...extra } });
 
@@ -48,6 +49,19 @@ export default function Club() {
     try { setClub(await clubs.request<ClubProfile>('pin', { club: id, operation: randomUUID(), text: pin })); setDialog(''); }
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
+  // Pick, upload and save a new club photo or cover (or remove it), then delete the old file.
+  async function setImage(kind: 'avatar' | 'cover', remove = false) {
+    setDialog(''); setError('');
+    const picked = remove ? null : await pickImage(kind === 'avatar' ? 'square' : 'wide').catch(e => { setError((e as Error).message); return null; });
+    if (!remove && !picked) return;
+    setBusy(true);
+    try {
+      const path = picked ? await upload(id, kind, picked) : null;
+      const next = await clubs.request<ClubProfile & { replaced: string | null }>('set-image', { club: id, operation: randomUUID(), kind, path });
+      setClub(next); void clubs.refresh();
+      if (next.replaced) void purge(id, [next.replaced]);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); discard(picked); }
+  }
   async function mute() {
     try { setClub(await clubs.request<ClubProfile>('mute', { club: id, muted: !club!.muted })); void clubs.refresh(); }
     catch (e) { setError((e as Error).message); }
@@ -66,14 +80,14 @@ export default function Club() {
   }>
     <View style={{ gap: 14, paddingBottom: 72 }}>
       <View>
-        <ClubCover category={club.category}>
+        <ClubCover category={club.category} club={id} path={club.coverPath}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 8 }}>
             <Touch label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/clubs' as never))} style={{ width: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.75)', alignItems: 'center' }}><Icon name="back" size={20} color="#091C30" /></Touch>
             <Touch label="Club options" onPress={() => setDialog('menu')} style={{ width: 44, borderRadius: 22, backgroundColor: 'rgba(255,255,255,0.75)', alignItems: 'center' }}><Mci name="dots-vertical" size={20} color="#091C30" /></Touch>
           </View>
         </ClubCover>
         <View style={{ alignItems: 'center', marginTop: -52 }}>
-          <View style={{ borderWidth: 4, borderColor: colors.background, borderRadius: 52 }}><ClubAvatar category={club.category} size={96} /></View>
+          <View style={{ borderWidth: 4, borderColor: colors.background, borderRadius: 52 }}><ClubAvatar category={club.category} size={96} club={id} path={club.avatarPath} /></View>
         </View>
       </View>
       <View style={{ alignItems: 'center', gap: 4, marginTop: -6 }}>
@@ -142,6 +156,10 @@ export default function Club() {
     <Dialog visible={dialog === 'menu'} title={club.name} onClose={() => setDialog('')} actions={<View style={{ gap: 10 }}>
       <Button title="Members" secondary onPress={() => { setDialog(''); go('/club-members', id); }} />
       {admin && <Button title="Edit club" secondary onPress={() => { setDialog(''); go('/club-editor', id); }} />}
+      {admin && <Button title={club.coverPath ? 'Change cover' : 'Add cover photo'} secondary busy={busy} onPress={() => void setImage('cover')} />}
+      {admin && <Button title={club.avatarPath ? 'Change club photo' : 'Add club photo'} secondary busy={busy} onPress={() => void setImage('avatar')} />}
+      {admin && !!club.coverPath && <Button title="Remove cover photo" secondary onPress={() => void setImage('cover', true)} />}
+      {admin && !!club.avatarPath && <Button title="Remove club photo" secondary onPress={() => void setImage('avatar', true)} />}
       <Button title={club.muted ? 'Unmute notifications' : 'Mute notifications'} secondary onPress={() => { setDialog(''); void mute(); }} />
       <Button title="Close" secondary onPress={() => setDialog('')} />
     </View>}>Leave or delete the club from Members.</Dialog>

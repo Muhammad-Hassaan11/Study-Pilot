@@ -17,7 +17,7 @@ export default function Settings(){
   useEffect(()=>visit('settings'),[visit]);
   async function theme(value:Appearance){setError('');setSaving(true);try{await setAppearance(value);}catch(e){setError(e instanceof Error?e.message:'Appearance could not be saved.');}finally{setSaving(false);}}
   return <Screen tab="More"><Brand/><Txt variant="title" accessibilityRole="header" style={{marginBottom:16}}>Settings</Txt>
-    <Card><Touch label="Edit profile" onPress={()=>router.push('/profile')}><View style={{flexDirection:'row',gap:15,alignItems:'center',padding:14}}><Avatar name={profile?.name??''} size={50}/><View style={{flex:1,gap:2}}><Txt variant="label">{profile?.name||'Add your name'}</Txt><Txt variant="muted">{profile?.university||'University not added'}</Txt></View><Icon name="chevron" size={18}/></View></Touch></Card>
+    <Card><Touch label="Edit profile" onPress={()=>router.push('/profile')}><View style={{flexDirection:'row',gap:15,alignItems:'center',padding:14}}><Avatar name={profile?.name??''} size={50} userId={account?.id}/><View style={{flex:1,gap:2}}><Txt variant="label">{profile?.name||'Add your name'}</Txt><Txt variant="muted">{profile?.university||'University not added'}</Txt></View><Icon name="chevron" size={18}/></View></Touch></Card>
     <View style={styles.section}><Txt variant="section">Study preferences</Txt><Card>
       <Row icon="globe" title="Study timezone" detail={profile?.timezone.replaceAll('_',' ')} onPress={()=>router.push('/profile')}/>
       <Row icon="more" title="Customize navigation" detail="Choose your two shortcuts" onPress={()=>router.push('/customize-navigation' as never)} last/>

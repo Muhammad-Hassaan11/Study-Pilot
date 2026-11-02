@@ -40,7 +40,7 @@ export default function ClubMembers() {
       {!!error && <Notice error>{error}</Notice>}
       <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16 }}>
         {club.memberList.map((m, i) => <Touch key={m.id} label={`${m.name}, ${roleLabel[m.role]}${canAct(m) ? ', options' : ''}`} disabled={!canAct(m)} onPress={() => setTarget(m)} style={{ borderRadius: 0, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 12, opacity: 1 }}>
-          <Avatar name={m.name} size={38} />
+          <Avatar name={m.name} size={38} userId={m.id} />
           <Txt numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>{m.name}{m.id === account?.id ? ' (you)' : ''}</Txt>
           {m.role !== 'member' && <Txt style={{ fontSize: 11, fontFamily: fonts.semibold, color: m.role === 'owner' ? colors.warningLabel : colors.tileMutedFg, backgroundColor: m.role === 'owner' ? colors.goldSoft : colors.mint, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' }}>{roleLabel[m.role]}</Txt>}
           {canAct(m) && <Mci name="dots-vertical" size={18} color={colors.secondary} />}
