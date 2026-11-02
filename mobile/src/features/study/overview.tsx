@@ -14,15 +14,12 @@ import { useFoundation } from '../foundation/provider';
 import { usePlannerClock } from '../planner/clock';
 import { deadlineDate, type Deadline, type Occurrence } from '../planner/model';
 import { addDays, dateLabel, localParts } from '../planner/time';
+import { clock12 } from '../planner/clash';
 
 // The gold of the tab bar's centre button; it reads the same in every accent and mode.
 const gold = '#FFC35C';
 
-// "14:05" -> "2:05 PM"
-export function clock12(time: string) {
-  const [h, m] = time.split(':').map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-}
+export { clock12 };
 // Short "how long until" text for a start time.
 export function untilLabel(start: number, end: number, now: number) {
   if (start <= now) return now < end ? 'Now' : 'Done';

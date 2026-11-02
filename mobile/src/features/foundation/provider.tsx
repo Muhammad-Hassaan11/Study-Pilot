@@ -11,6 +11,7 @@ import { DEVICE_KEY, IdentityEpoch, newProfile, parseDeviceProfile, validTimezon
 import { cancelFocusReminders } from '../study/reminder-runtime';
 import { cancelOwner as cancelPlannerReminders } from '../planner/schedule-platform';
 import { cancelOwner as cancelRoomReminders } from '../rooms/reminder-platform';
+import { cancelOwner as cancelClubReminders } from '../clubs/reminder-platform';
 import { unregisterPush } from '../rooms/push-platform';
 import { forgetRoomCache } from '../rooms/offline-cache-store';
 import { cacheVerifiedProfile, readCachedProfile, clearCachedOwner, checkOwnerCleanup } from '@/lib/offline/cache';
@@ -36,7 +37,7 @@ const cleanupKey='studypilot.foundation.cleanup';
 async function finishCleanup(raw:string){
   const {owner,discard}=JSON.parse(raw) as {owner:string;discard:boolean};
   if(typeof owner!=='string'||!owner||typeof discard!=='boolean')throw new Error('Cleanup record needs recovery.');
-  await cancelFocusReminders(owner);await cancelPlannerReminders(owner);await cancelRoomReminders(owner);forgetRoomCache(owner);
+  await cancelFocusReminders(owner);await cancelPlannerReminders(owner);await cancelRoomReminders(owner);await cancelClubReminders(owner);forgetRoomCache(owner);
   await clearCachedOwner(owner,discard);
   const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith('studypilot.')&&(key.endsWith(owner)||key===`studypilot.notes.v1.${owner}.encrypted`||key.startsWith('studypilot.ai.'+owner+'.')));
   await AsyncStorage.multiRemove(keys);
@@ -63,7 +64,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
 
   const publish = useCallback((next: Snapshot) => {
     const previousOwner=stateRef.current.account?.id;
-    if(previousOwner&&previousOwner!==next.account?.id){void cancelFocusReminders(previousOwner).catch(()=>{});void cancelRoomReminders(previousOwner).catch(()=>{});}
+    if(previousOwner&&previousOwner!==next.account?.id){void cancelFocusReminders(previousOwner).catch(()=>{});void cancelRoomReminders(previousOwner).catch(()=>{});void cancelClubReminders(previousOwner).catch(()=>{});}
     setOfflineOwner(next.account?.kind==='google'?next.account.id:null);
     stateRef.current = next; setState(next);
   }, []);

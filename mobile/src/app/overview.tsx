@@ -2,6 +2,7 @@ import { OverviewOfflineStatus } from '@/features/study/offline-status';
 import { StudyNotice } from '@/features/study/components';
 import { AiBanner, NextClassCard, QuickActions, SectionHead, StatPill, TodayCard, TogetherRow, WeekDeadlines, WellnessRow } from '@/features/study/overview';
 import { useStudy } from '@/features/study/provider';
+import { ClubNextRow } from '@/features/clubs/components';
 import { activePlanner } from '@/features/planner/active-planner';
 import { useNotifications } from '@/features/rooms/notifications';
 import { useEffect, useMemo } from "react";
@@ -113,6 +114,7 @@ export default function Overview() {
         <View style={{ gap: 8 }}>
           <SectionHead title="Together" action="Rooms" onPress={() => router.push("/rooms")} />
           <TogetherRow />
+          <ClubNextRow />
         </View>
         <WellnessRow />
       </View>
