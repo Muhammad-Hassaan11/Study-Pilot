@@ -10,6 +10,8 @@ const BUCKET='club-media';
 const KINDS:Record<string,{exts:string[];max:number}>={
  photo:{exts:['jpg','webp'],max:8000000},
  thumb:{exts:['jpg'],max:2000000},
+ avatar:{exts:['jpg'],max:2000000},
+ cover:{exts:['jpg'],max:4000000},
  video:{exts:['mp4'],max:50000000},
  file:{exts:['pdf','png','jpg','docx','pptx','xlsx'],max:10000000},
 };
@@ -65,11 +67,12 @@ Deno.serve(async req=>{
    const paths=(Array.isArray(input.paths)?input.paths.slice(0,20):[]).filter((p:unknown)=>inClub(input.club,p)) as string[];
    if(!paths.length)return Response.json({removed:[]},{headers});
    const list=paths.map(p=>`"${p}"`).join(',');
-   const [{data:posts},{data:files}]=await Promise.all([
+   const [{data:posts},{data:files},{data:clubs}]=await Promise.all([
     service.from('mobile_club_posts').select('media_path,thumb_path').eq('club_id',input.club).is('deleted_at',null).or(`media_path.in.(${list}),thumb_path.in.(${list})`),
     service.from('mobile_club_files').select('path').eq('club_id',input.club).is('deleted_at',null).in('path',paths),
+    service.from('mobile_clubs').select('avatar_path,cover_path').eq('id',input.club),
    ]);
-   const used=new Set<string>([...(posts??[]).flatMap(p=>[p.media_path,p.thumb_path]),...(files??[]).map(f=>f.path)].filter(Boolean));
+   const used=new Set<string>([...(posts??[]).flatMap(p=>[p.media_path,p.thumb_path]),...(files??[]).map(f=>f.path),...(clubs??[]).flatMap(c=>[c.avatar_path,c.cover_path])].filter(Boolean));
    const removable=paths.filter(p=>!used.has(p));
    if(removable.length)await storage.remove(removable);
    return Response.json({removed:removable},{headers});
