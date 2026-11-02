@@ -4,20 +4,26 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { getThumbnailAsync } from 'expo-video-thumbnails';
 import { File } from 'expo-file-system';
 import { uploadAsync, FileSystemUploadType } from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { FILE_MAX, PHOTO_MAX, VIDEO_MAX, VIDEO_SECONDS } from './model';
 
 export type LocalMedia = { uri: string; ext: string; mime: string; size: number; width?: number; height?: number; durationS?: number; name?: string };
 type Kind = 'photo' | 'thumb' | 'video' | 'file';
 
-const sizeOf = (uri: string) => { try { return new File(uri).size ?? 0; } catch { return 0; } };
+const web = Platform.OS === 'web';
+// On the web, picked files are blob: URLs; on phones they are files in the app cache.
+async function sizeOf(uri: string) {
+  if (web) { try { return (await (await fetch(uri)).blob()).size; } catch { return 0; } }
+  try { return new File(uri).size ?? 0; } catch { return 0; }
+}
 
 async function compress(uri: string, width: number, height: number, max: number): Promise<LocalMedia> {
   const context = ImageManipulator.manipulate(uri);
   if (Math.max(width, height) > max) context.resize(width >= height ? { width: max } : { height: max });
   const rendered = await context.renderAsync();
   const out = await rendered.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
-  return { uri: out.uri, ext: 'jpg', mime: 'image/jpeg', size: sizeOf(out.uri), width: out.width, height: out.height };
+  return { uri: out.uri, ext: 'jpg', mime: 'image/jpeg', size: await sizeOf(out.uri), width: out.width, height: out.height };
 }
 
 export async function pickPhoto(camera: boolean): Promise<LocalMedia | null> {
@@ -32,7 +38,7 @@ export async function pickPhoto(camera: boolean): Promise<LocalMedia | null> {
 export async function pickVideo(): Promise<LocalMedia | null> {
   const result = await Picker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: VIDEO_SECONDS, quality: 1 });
   if (result.canceled) return null;
-  const asset = result.assets[0], durationS = (asset.duration ?? 0) / 1000, size = asset.fileSize ?? sizeOf(asset.uri);
+  const asset = result.assets[0], durationS = (asset.duration ?? 0) / 1000, size = asset.fileSize ?? await sizeOf(asset.uri);
   const name = (asset.fileName ?? asset.uri).toLowerCase();
   if (asset.mimeType ? asset.mimeType !== 'video/mp4' : !name.endsWith('.mp4')) throw new Error('Choose an MP4 video recorded on your phone.');
   if (durationS > VIDEO_SECONDS + 1) throw new Error('Choose a video of 60 seconds or less.');
@@ -41,7 +47,9 @@ export async function pickVideo(): Promise<LocalMedia | null> {
 }
 
 // A small JPEG still for the showcase card; videos never autoplay in lists.
-export async function videoThumbnail(video: LocalMedia): Promise<LocalMedia> {
+// Browsers cannot make one, so web posts show a plain video tile instead.
+export async function videoThumbnail(video: LocalMedia): Promise<LocalMedia | null> {
+  if (web) return null;
   const still = await getThumbnailAsync(video.uri, { time: 1000, quality: 0.8 });
   return compress(still.uri, still.width, still.height, 640);
 }
@@ -57,14 +65,14 @@ export async function pickFile(): Promise<LocalMedia | null> {
   if (result.canceled) return null;
   const asset = result.assets[0], ext = (asset.name.split('.').pop() ?? '').toLowerCase().replace('jpeg', 'jpg');
   if (!fileTypes[ext]) throw new Error('Choose a PDF, Word, PowerPoint, Excel, PNG or JPEG file.');
-  const size = asset.size ?? sizeOf(asset.uri);
+  const size = asset.size ?? await sizeOf(asset.uri);
   if (size > FILE_MAX) throw new Error('Choose a file under 10 MB.');
   return { uri: asset.uri, ext, mime: fileTypes[ext], size, name: asset.name };
 }
 
 // Only the app's own cache copies are removed, never a file in the user's gallery.
 export function discard(media: LocalMedia | null) {
-  try { if (media && /\/cache\//i.test(media.uri)) { const file = new File(media.uri); if (file.exists) file.delete(); } } catch { /* the OS clears its cache too */ }
+  try { if (media && !web && /\/cache\//i.test(media.uri)) { const file = new File(media.uri); if (file.exists) file.delete(); } } catch { /* the OS clears its cache too */ }
 }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -81,8 +89,11 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 // Uploads straight from the file on the phone to a one-time signed URL; nothing is held in memory.
 export async function upload(club: string, kind: Kind, media: LocalMedia) {
   const { path, url } = await call<{ path: string; url: string }>({ action: 'upload-url', club, kind, ext: media.ext, size: media.size });
-  const result = await uploadAsync(url, media.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers: { 'Content-Type': media.mime, 'x-upsert': 'false' } });
-  if (result.status < 200 || result.status >= 300) throw new Error('Upload did not finish. Check your connection and retry.');
+  const headers = { 'Content-Type': media.mime, 'x-upsert': 'false' };
+  const status = web
+    ? (await fetch(url, { method: 'PUT', headers, body: await (await fetch(media.uri)).blob() })).status
+    : (await uploadAsync(url, media.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers })).status;
+  if (status < 200 || status >= 300) throw new Error('Upload did not finish. Check your connection and retry.');
   return path;
 }
 
