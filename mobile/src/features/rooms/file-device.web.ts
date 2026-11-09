@@ -13,7 +13,7 @@ export async function readPicked(asset: DocumentPickerAsset) {
         binary += String.fromCharCode(byte);
     return btoa(binary);
 }
-export async function openDownloaded(bytes: Uint8Array, filename: string, type: string) {
+export async function openDownloaded(bytes: Uint8Array, filename: string, type: string, _title?: string) {
     const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type })), link = document.createElement('a');
     link.href = url;
     link.download = filename;

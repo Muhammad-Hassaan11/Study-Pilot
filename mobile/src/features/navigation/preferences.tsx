@@ -3,7 +3,7 @@ import { createContext,useContext,useEffect,useState,type ReactNode } from 'reac
 import { useFoundation } from '@/features/foundation/provider';
 import type { IconName } from '@/components/icon';
 
-export const shortcutIds=['courses','focus','timetable','rooms','clubs','exams','deadlines','notes','journal','career'] as const;
+export const shortcutIds=['courses','focus','timetable','rooms','clubs','exams','deadlines','notes','journal','career','hisaab'] as const;
 export type ShortcutId=typeof shortcutIds[number];
 export type Shortcut={id:ShortcutId;name:string;icon:IconName;href:string};
 export const shortcuts:Record<ShortcutId,Shortcut>={
@@ -13,6 +13,7 @@ export const shortcuts:Record<ShortcutId,Shortcut>={
  notes:{id:'notes',name:'Study Notes',icon:'document',href:'/notes'},
  journal:{id:'journal',name:'Daily Journal',icon:'document',href:'/journal'},
  career:{id:'career',name:'Careers',icon:'briefcase',href:'/career'},
+ hisaab:{id:'hisaab',name:'Hisaab',icon:'wallet',href:'/hisaab'},
 };
 export const defaultShortcuts:[ShortcutId,ShortcutId]=['courses','focus'];
 type Value={value:[ShortcutId,ShortcutId];ready:boolean;save:(next:[ShortcutId,ShortcutId])=>Promise<void>};

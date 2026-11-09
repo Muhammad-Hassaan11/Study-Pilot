@@ -12,13 +12,13 @@ export async function readPicked(asset: DocumentPickerAsset) {
         throw new Error('The selected file is empty.');
     return LegacyFileSystem.readAsStringAsync(asset.uri, { encoding: LegacyFileSystem.EncodingType.Base64 });
 }
-export async function openDownloaded(bytes: Uint8Array, filename: string, type: string) {
+export async function openDownloaded(bytes: Uint8Array, filename: string, type: string, title = 'Open Library file') {
     if (!await Sharing.isAvailableAsync())
         throw new Error('No file-opening service is available on this device.');
     const file = new File(Paths.cache, `${Date.now()}-${filename.replace(/[^a-zA-Z0-9._-]/g, '_')}`);
     try {
         file.write(bytes);
-        await Sharing.shareAsync(file.uri, { mimeType: type, dialogTitle: 'Open Library file' });
+        await Sharing.shareAsync(file.uri, { mimeType: type, dialogTitle: title });
     }
     finally {
         if (file.exists)

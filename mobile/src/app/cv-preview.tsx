@@ -1,26 +1,56 @@
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {Platform,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {randomUUID} from 'expo-crypto';
-import {Button,Card,Notice,Screen,Touch,Txt} from '@/components/ui';
-import {CvHeader,CvPill} from '@/features/cv/components';
-import {cvCompletion,type Cv,type CvEntry,type CvTemplate} from '@/features/cv/model';
-import {cvPdf} from '@/features/cv/pdf';
-import {loadCvs,saveCvs} from '@/features/cv/storage';
-import {useFoundation} from '@/features/foundation/provider';
+import {Button,Dialog,Notice,Screen,Touch,Txt} from '@/components/ui';
+import {Icon} from '@/components/icon';
 import {useStudyTheme} from '@/theme/provider';
- import {openDownloaded} from '@/features/rooms/file-device';
-export default function CvPreview(){const {account}=useFoundation(),{id}=useLocalSearchParams<{id:string}>(),owner=account?.id??'',{colors}=useStudyTheme();const [cv,setCv]=useState<Cv|null>(null),[all,setAll]=useState<Cv[]>([]),[zoom,setZoom]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- useEffect(()=>{let active=true;void loadCvs(owner).then(rows=>{if(active){setAll(rows);setCv(rows.find(x=>x.id===id)??null);}}).catch(()=>{if(active)setError('CV could not be loaded.');});return()=>{active=false;};},[owner,id]);
- async function selectTemplate(value:CvTemplate){if(!cv)return;const next={...cv,template:value,revision:cv.revision+1,updatedAt:cv.updatedAt+1};try{await saveCvs(owner,[...all.filter(x=>x.id!==cv.id),next]);setCv(next);setAll(rows=>[...rows.filter(x=>x.id!==cv.id),next]);}catch{setError('Template could not be saved.');}}
- async function download(){if(!cv)return;setBusy(true);setError('');try{await openDownloaded(cvPdf(cv),`${cv.title.replace(/[^a-zA-Z0-9_-]/g,'-')}.pdf`,'application/pdf');}catch(e){setError(e instanceof Error?e.message:'Could not open the PDF.');}finally{setBusy(false);}}
- async function share(){if(!cv)return;setBusy(true);setError('');try{const bytes=cvPdf(cv),name=`${cv.title.replace(/[^a-zA-Z0-9_-]/g,'-')}.pdf`;if(Platform.OS==='web'){const file=new File([new Uint8Array(bytes)],name,{type:'application/pdf'});if(!navigator.canShare?.({files:[file]}))throw new Error('PDF sharing is unavailable in this browser. Use Download PDF.');await navigator.share({files:[file],title:cv.title});}else await openDownloaded(bytes,name,'application/pdf');}catch(e){setError(e instanceof Error?e.message:'Could not share the PDF.');}finally{setBusy(false);}}
- async function duplicate(){if(!cv)return;const copy={...cv,id:randomUUID(),title:cv.title+' (copy)',revision:0,updatedAt:Date.now()};try{await saveCvs(owner,[...all,copy]);router.replace({pathname:'/cv-builder',params:{id:copy.id}});}catch{setError('Could not duplicate this CV.');}}
- if(!cv)return <Screen decorated={false}><CvHeader title="CV preview"/>{!!error?<Notice error>{error}</Notice>:<Notice>Loading CV…</Notice>}</Screen>;
- const check=cvCompletion(cv);return <Screen decorated={false}><CvHeader title="CV preview" right="Save draft" onRight={()=>router.push({pathname:'/cv-builder',params:{id:cv.id}})}/><View style={{gap:15}}><View style={{flexDirection:'row',gap:5}}><CvPill label="Edit" selected={false} onPress={()=>router.push({pathname:'/cv-builder',params:{id:cv.id}})}/><CvPill label="Preview" selected onPress={()=>{}}/></View><View style={{padding:15,backgroundColor:colors.mint,borderRadius:12}}><Txt variant="label">{check.ready?'✓ Ready to export':'Add required details'}</Txt><Txt variant="small">{check.ready?'Review the PDF before sending it.':`Missing: ${check.missing.join(', ')}`}</Txt></View>
- <Card style={{padding:zoom?27:20,backgroundColor:'#FFFFFF',gap:12}}><Touch label={zoom?'Zoom out':'Zoom in'} onPress={()=>setZoom(!zoom)} style={{alignSelf:'flex-end',paddingHorizontal:8,borderWidth:1,borderColor:colors.border}}><Txt>{zoom?'−':'+'} Zoom</Txt></Touch><Txt variant="title" style={{fontSize:zoom?35:29,color:'#0A1B2E'}}>{cv.name.toUpperCase()||'YOUR NAME'}</Txt><Txt variant="section" style={{fontSize:zoom?22:18,color:'#0A1B2E'}}>{cv.headline}</Txt><Txt variant="small">{[cv.location,cv.email,cv.phone,cv.website].filter(Boolean).join('  ·  ')}</Txt>
- {cv.order.map(section=>{if(section==='summary'&&cv.summary)return <PreviewSection key={section} title="SUMMARY"><Txt variant="small">{cv.summary}</Txt></PreviewSection>;if(section==='skills'&&cv.skills.length)return <PreviewSection key={section} title="SKILLS"><Txt variant="small">{cv.skills.join('  ·  ')}</Txt></PreviewSection>;if(section==='custom')return cv.custom.map(x=><PreviewSection key={x.id} title={x.title}><Txt variant="small">{x.body}</Txt></PreviewSection>);if(section==='education'||section==='experience'||section==='projects')return cv[section].length?<PreviewSection key={section} title={section.toUpperCase()}>{cv[section].map(x=><Entry key={x.id} entry={x}/>)}</PreviewSection>:null;return null;})}</Card>
- <Txt variant="label">Choose a template</Txt><View style={{flexDirection:'row',gap:8}}>{(['Classic','Modern','Compact'] as CvTemplate[]).map(value=><View key={value} style={{flex:1}}><CvPill label={value} selected={cv.template===value} onPress={()=>void selectTemplate(value)}/></View>)}</View><Button title="Download PDF" busy={busy} disabled={!check.ready} onPress={()=>void download()}/><Button title="Attach to application" secondary disabled={!check.ready} onPress={()=>router.push({pathname:'/cv-attach',params:{id:cv.id}})}/><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}><Button title="Share" secondary busy={busy} disabled={!check.ready} onPress={()=>void share()}/></View><View style={{flex:1}}><Button title="Duplicate" secondary onPress={()=>void duplicate()}/></View></View>{!!error&&<Notice error>{error}</Notice>}</View></Screen>;
+import {useFoundation} from '@/features/foundation/provider';
+import {CvHeader,StatusBadge,useCvDraft} from '@/features/cv/components';
+import {CvDocument} from '@/features/cv/document';
+import {sharePdf} from '@/features/cv/export';
+import {statusOf} from '@/features/cv/model';
+import {copyPhoto,deletePhoto,saveCvs} from '@/features/cv/storage';
+import {fileName,renderCv,templateInfo} from '@/features/cv/templates';
+
+// Ready to download (spec §6.3): the exact document, its status, and Download / Share / Edit.
+export default function CvPreview(){
+ const {account}=useFoundation(),owner=account?.id??'',{id}=useLocalSearchParams<{id:string}>(),{colors}=useStudyTheme();
+ const draft=useCvDraft(owner,id),cv=draft.cv;
+ const [width,setWidth]=useState(0),[zoom,setZoom]=useState(false),[ready,setReady]=useState<{pages:number;html:string}|null>(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[menu,setMenu]=useState(false),[remove,setRemove]=useState(false);
+ if(!cv)return <Screen decorated={false}><CvHeader title="Ready to download"/>{draft.error?<Notice error>{draft.error}</Notice>:<Notice>Loading…</Notice>}</Screen>;
+ const status=statusOf(cv),word=cv.kind==='cv'?'CV':'resume',web=Platform.OS==='web';
+ async function exportPdf(kind:'download'|'share'){if(!ready||!cv)return;setBusy(kind);setError('');try{await sharePdf(ready.html,fileName(cv),`Share your ${word}`);}catch(e){setError(e instanceof Error?e.message:'The PDF could not be made.');}finally{setBusy('');}}
+ // Saves and returns to the list of CVs, where a new one can be started.
+ async function finish(){if(!cv)return;setBusy('save');setError('');await draft.flush();setBusy('');router.dismissTo({pathname:'/cv-list',params:{saved:cv.name.trim()||cv.title}});}
+ async function duplicate(){if(!cv)return;setMenu(false);const copy={...cv,id:randomUUID(),title:`${cv.title} (copy)`,revision:0,updatedAt:Date.now()};try{await saveCvs(owner,[...draft.others().filter(x=>x.id!==cv.id),cv,copy]);await copyPhoto(owner,cv.id,copy.id);router.replace({pathname:'/cv-preview',params:{id:copy.id}});}catch{setError(`Could not duplicate this ${word}.`);}}
+ async function discard(){if(!cv)return;try{await saveCvs(owner,draft.others().filter(x=>x.id!==cv.id));await deletePhoto(owner,cv.id);router.replace('/cv-list');}catch{setError(`Could not delete this ${word}.`);}}
+ const pages=ready?.pages??0;
+ return <Screen decorated={false} footer={<View style={{gap:10}}>
+   <StatusBadge tone={status.tone} text={status.text} onPress={status.tab?()=>router.push({pathname:'/cv-builder',params:{id:cv.id,tab:status.tab}}):undefined}/>
+   {cv.kind==='resume'&&pages>2&&<Txt variant="small" style={{textAlign:'center'}}>Resumes are usually 1–2 pages. You have {pages}.</Txt>}
+   {web&&<Txt variant="small" style={{textAlign:'center'}}>The browser print window opens. Choose “Save as PDF”.</Txt>}
+   {/* Download first and full width, then Share and Edit side by side. */}
+   <Button title="Download PDF" busy={busy==='download'} disabled={status.tone==='missing'||!ready||!!busy} onPress={()=>void exportPdf('download')} icon={<Icon name="download" size={18} color={colors.onAccent}/>}/>
+   <View style={{flexDirection:'row',gap:8}}>
+    {!web&&<View style={{flex:1}}><Button title="Share" secondary busy={busy==='share'} disabled={status.tone==='missing'||!ready||!!busy} onPress={()=>void exportPdf('share')}/></View>}
+    <View style={{flex:1}}><Button title="Edit" secondary onPress={()=>router.push({pathname:'/cv-builder',params:{id:cv.id}})}/></View>
+   </View>
+   <Button title="Save and finish" secondary busy={busy==='save'} disabled={!!busy} onPress={()=>void finish()}/>
+   {!!error&&<Notice error>{error}</Notice>}
+  </View>}>
+  <CvHeader title="Ready to download" right="More" onRight={()=>setMenu(true)}/>
+  <View onLayout={e=>setWidth(e.nativeEvent.layout.width)} style={{gap:8,alignItems:'center'}}>
+   {width>0&&<Touch label={zoom?'Zoom out':'Zoom in'} onPress={()=>setZoom(z=>!z)} style={{alignSelf:'flex-end',flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:10,borderWidth:1,borderColor:colors.border}}><Txt style={{fontSize:13}}>{zoom?'− Zoom out':'+ Zoom in'}</Txt></Touch>}
+   {width>0&&<CvDocument html={renderCv(cv,{photo:draft.photo}).html} width={zoom?width:Math.min(width,360)} gap={14} onReady={setReady} label={`Your ${word} in the ${templateInfo(cv.design.template).name} template${pages?`, ${pages} page${pages>1?'s':''}`:''}`}/>}
+   {!ready&&<Txt variant="small">Laying out your pages…</Txt>}
+  </View>
+  <Dialog visible={menu} title={cv.title} onClose={()=>setMenu(false)} actions={<View style={{gap:8}}>
+   <Button title="Change look" secondary onPress={()=>{setMenu(false);router.push({pathname:'/cv-style',params:{id:cv.id,return:'1'}});}}/>
+   <Button title="Duplicate" secondary onPress={()=>void duplicate()}/>
+   <Button title="Attach to an application" secondary onPress={()=>{setMenu(false);router.push({pathname:'/cv-attach',params:{id:cv.id}});}}/>
+   <Button title="Delete" danger onPress={()=>{setMenu(false);setRemove(true);}}/>
+   <Button title="Close" secondary onPress={()=>setMenu(false)}/></View>}>{templateInfo(cv.design.template).name} · Version {cv.revision}</Dialog>
+  <Dialog visible={remove} title={`Delete this ${word}?`} onClose={()=>setRemove(false)} actions={<View style={{gap:8}}><Button title="Delete" danger onPress={()=>void discard()}/><Button title="Cancel" secondary onPress={()=>setRemove(false)}/></View>}>This cannot be undone. Applications that already have a copy keep it.</Dialog>
+ </Screen>;
 }
-function PreviewSection({title,children}:{title:string;children:React.ReactNode}){return <View style={{borderTopWidth:1,borderColor:'#CDD5DB',paddingTop:10,gap:4}}><Txt variant="label" style={{fontSize:12,letterSpacing:2,color:'#0A1B2E'}}>{title}</Txt>{children}</View>}
-function Entry({entry}:{entry:CvEntry}){return <View style={{paddingBottom:6}}><Txt variant="label" style={{fontSize:13,color:'#0A1B2E'}}>{entry.title}{entry.dates?'  ·  '+entry.dates:''}</Txt><Txt variant="small">{[entry.subtitle,entry.location].filter(Boolean).join('  ·  ')}</Txt>{entry.bullets.filter(Boolean).map((x,i)=><Txt key={i} variant="small">• {x}</Txt>)}</View>}

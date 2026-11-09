@@ -47,6 +47,12 @@ export function useUserPhoto(userId: string | undefined | null) {
   return entry?.url ?? null;
 }
 
+// Asks the server now for the user's own photo link (custom or Google), skipping the cache.
+export async function ownPhotoUrl(userId: string) {
+  const result = await call<{ photos: Record<string, string | null> }>({ action: 'urls', users: [userId] });
+  return result.photos[userId] ?? null;
+}
+
 export function forgetPhoto(userId: string) { cache.delete(userId); notify(); }
 export function forgetAllPhotos() { cache.clear(); notify(); }
 

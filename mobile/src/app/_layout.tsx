@@ -2,6 +2,7 @@
 import { markBoot, markBootPainted, usePerfReport } from '@/lib/perf';
 import { JournalProvider } from '@/features/journal/provider';
 import { WellnessProvider } from '@/features/wellness/provider';
+import { HisaabProvider } from '@/features/hisaab/provider';
 import { PlannerReminderScheduler } from '@/features/planner/reminder-provider';
 import { StudyProvider } from '@/features/study/provider';
 import { RoomsProvider } from '@/features/rooms/provider';
@@ -55,7 +56,7 @@ export default function RootLayout() {
   if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   if(databaseError)return <SafeAreaProvider><Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Local storage is unavailable</Txt><Notice error>{databaseError} Your existing data has not been reset.</Notice><Button title="Try again" onPress={()=>{setDatabaseError('');setDatabaseAttempt(value=>value+1);}}/></View></Screen></SafeAreaProvider>;
   if(!databaseReady)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
-  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><WellnessProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><ClubsProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></StudyProvider></ClubsProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></WellnessProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><WellnessProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><ClubsProvider><HisaabProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></StudyProvider></HisaabProvider></ClubsProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></WellnessProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
 }
 function AppRoutes(){
   const {loading,error,retry,account,cached}=useFoundation();
@@ -82,7 +83,7 @@ function AppRoutes(){
       <Stack.Screen name="timetable-import" options={{gestureEnabled:false}}/>
       <Stack.Screen name="class-editor" options={{gestureEnabled:false}}/><Stack.Screen name="deadline-editor" options={{gestureEnabled:false}}/>
       <Stack.Screen name="courses"/><Stack.Screen name="course/[id]"/>
-      <Stack.Screen name="notes"/><Stack.Screen name="journal"/><Stack.Screen name="journal-entry" options={{gestureEnabled:false}}/><Stack.Screen name="cv-list"/><Stack.Screen name="cv-builder" options={{gestureEnabled:false}}/><Stack.Screen name="cv-preview"/><Stack.Screen name="cv-improve"/><Stack.Screen name="cv-attach"/><Stack.Screen name="cv-attached"/><Stack.Screen name="customize-navigation"/>
+      <Stack.Screen name="notes"/><Stack.Screen name="journal"/><Stack.Screen name="journal-entry" options={{gestureEnabled:false}}/><Stack.Screen name="cv-list"/><Stack.Screen name="cv-style"/><Stack.Screen name="cv-builder"/><Stack.Screen name="cv-preview"/><Stack.Screen name="cv-improve"/><Stack.Screen name="cv-attach"/><Stack.Screen name="cv-attached"/><Stack.Screen name="customize-navigation"/>
       <Stack.Screen name="clubs"/><Stack.Screen name="club"/><Stack.Screen name="club-editor" options={{gestureEnabled:false}}/><Stack.Screen name="join-club"/><Stack.Screen name="club-chat"/><Stack.Screen name="club-events"/><Stack.Screen name="club-event-editor" options={{gestureEnabled:false}}/><Stack.Screen name="club-post" options={{gestureEnabled:false}}/><Stack.Screen name="club-showcase"/><Stack.Screen name="club-post-view"/><Stack.Screen name="club-members"/><Stack.Screen name="club-files"/><Stack.Screen name="club-challenge"/>
       <Stack.Screen name="wellness"/><Stack.Screen name="wellness-log"/><Stack.Screen name="wellness-session/[sessionId]"/>
       <Stack.Screen name="career"/><Stack.Screen name="career/[id]"/><Stack.Screen name="career-editor" options={{gestureEnabled:false}}/>

@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useStudyTheme } from '@/theme/provider';
 const decorative = Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false };
-export type IconName = 'plus'|'eye'|'external'|'lock'|'smile'|'info'|'video'|'user-plus'|'sort'|'down'|'more-vertical'|'pdf'|'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'folder'|'upload'|'download'|'search'|'edit'|'chat'|'pin'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'link'|'globe'|'logout'|'close';
+export type IconName = 'plus'|'eye'|'external'|'lock'|'smile'|'info'|'video'|'user-plus'|'sort'|'down'|'more-vertical'|'pdf'|'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'folder'|'upload'|'download'|'search'|'edit'|'chat'|'pin'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'link'|'globe'|'logout'|'close'|'wallet'|'target'|'swap';
 const paths: Record<IconName, string> = {
   plus:'M12 4v16M4 12h16', eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   external:'M14 3h7v7M21 3l-11 11M10 5H3v16h16v-7',lock:'M7 10V6a5 5 0 0 1 10 0v4M5 10h14v12H5V10zm7 5v3',
@@ -43,6 +43,7 @@ const paths: Record<IconName, string> = {
   shield: 'M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6l9-4zm-5 9l3 3 7-7',
   check: 'M4 12l5 5L20 5', link: 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2', globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM2 12h20M12 2c6 6 6 14 0 20-6-6-6-14 0-20z',
   logout: 'M10 3H3v18h7M8 12h14M17 7l5 5-5 5', close: 'M5 5l14 14M19 5L5 19',
+  wallet: 'M4 11a7 6 0 0 1 13-2h3v3l-2 2v3h-3v2h-3v-2H9v2H6v-3a6 6 0 0 1-2-5zM10 5h4M15 12h.01', target: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0', swap: 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
 };
 export function Icon({ name, size=24, color, filled=false }: { name: IconName; size?: number; color?: string; filled?: boolean }) {
   const { colors } = useStudyTheme();

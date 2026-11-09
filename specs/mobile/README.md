@@ -28,6 +28,12 @@ Created 2026-10-07 from the seven user-supplied mobile reference images.
 | 7 | [Room chat, Library, reminders, and activity](007-room-collaboration/spec.md) |
 | 8 | [Notifications, integration, and release verification](008-integration-release/spec.md) |
 
+Later feature specifications:
+
+- 2026-11-09 — [Career Tracker: add jobs from a link or text, board, follow-ups, progress, CV match and interview prep, later search](023-career-jobs/spec.md), with [AGENTS](023-career-jobs/AGENTS.md), [plan](023-career-jobs/plan.md), [tasks](023-career-jobs/tasks.md) and [implementation checklist](023-career-jobs/implementation.md).
+- 2026-11-08 — [CV Templates: Resume or CV, photo on/off, designed templates, PDF that matches the preview](022-cv-templates/spec.md), with [AGENTS](022-cv-templates/AGENTS.md), [plan](022-cv-templates/plan.md), [tasks](022-cv-templates/tasks.md), [implementation checklist](022-cv-templates/implementation.md), and [approved mockup](022-cv-templates/images/README.md). Builds on [014 CV Maker](014-cv-maker/spec.md).
+- 2026-11-03 — [Hisaab: pocket-money planner, budgets, goals, and Debit / Credit](021-hisaab/spec.md), with [AGENTS](021-hisaab/AGENTS.md), [plan](021-hisaab/plan.md), [tasks](021-hisaab/tasks.md), [implementation checklist](021-hisaab/implementation.md), and [approved mockups](021-hisaab/images/README.md).
+
 Each phase includes prioritized journeys, detailed owned screens, numbered requirements, validation/data rules, acceptance scenarios, edge cases, measurable goals, exclusions, decisions, and a separate `checklists/requirements.md`. These documents define what must work; checklist items remain unchecked until implementation is verified.
 
 Status: implementation spans all eight phases. See the [2026-10-09 implementation audit](implementation-audit.md) for completed fixes, executable evidence, and outstanding native/hosted/operational release gates. Do not interpret unchecked release checklists as missing application code or automated tests as full native acceptance.

@@ -1,5 +1,7 @@
 # CV Maker
 
+> **2026-11-08:** Templates, Resume or CV, photo and the designed PDF are specified in [022 CV Templates](../022-cv-templates/spec.md). Where the two differ, 022 wins.
+
 ## Goal
 Replace the single free text CV field with an offline usable, private CV workspace matching the supplied editor, preview, AI review, and attached CV reference screens. Sample names and jobs in the images are illustrative; the app uses the student's own data.
 

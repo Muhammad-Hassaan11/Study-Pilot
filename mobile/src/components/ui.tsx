@@ -56,7 +56,7 @@ export function Brand({back=false}: {back?:boolean}) {
 export function PageHeader({title,back,onCancel}: {title:string;back:()=>void;onCancel?:()=>void}) {
   return <View style={[styles.brand,{marginBottom:25}]}><Touch label="Back" onPress={back} style={{marginLeft:-12}}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{flex:1}}>{title}</Txt>{onCancel&&<Touch label="Cancel" onPress={onCancel}><Txt>Cancel</Txt></Touch>}</View>;
 }
-type TabName='Overview'|'Timetable'|'AI'|'Exams'|'Deadlines'|'Rooms'|'Clubs'|'Courses'|'Focus'|'Notes'|'Daily Journal'|'Careers'|'More';
+type TabName='Overview'|'Timetable'|'AI'|'Exams'|'Deadlines'|'Rooms'|'Clubs'|'Courses'|'Focus'|'Notes'|'Daily Journal'|'Careers'|'Hisaab'|'More';
 export function BottomTabs({active}: {active:TabName}) {
   const {colors}=useStudyTheme();const insets=useSafeAreaInsets(),preferences=useNavigationPreferences();
   const custom=preferences.value.map(id=>shortcuts[id]);
