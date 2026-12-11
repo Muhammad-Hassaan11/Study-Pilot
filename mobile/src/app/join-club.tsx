@@ -30,12 +30,12 @@ export default function JoinClub() {
     <Txt variant="muted">Paste the invite link or code a friend shared. You see the club first and join only when you choose to.</Txt>
     <Field label="Invite link or code" value={input} autoCapitalize="none" editable={!busy} onChangeText={value => { setInput(value); setPreview(null); operation.current = randomUUID(); }} />
     {!foundation.account || !clubs.available ? <Notice>Sign in with Google to join clubs.</Notice> : <>
-      {!foundation.profile?.name.trim() && <Button title="Add your name first" secondary onPress={() => router.push('/profile')} />}
+      {!foundation.profile?.name.trim() && <Button title="Add your name first" secondary onPress={() => router.push({pathname:'/profile',params:{edit:'1'}})} />}
       <Button title="Preview club" busy={busy} onPress={() => void run(inspect)} />
       {preview && <Card style={{ padding: 18, gap: 10, alignItems: 'center' }}>
         <ClubAvatar category={preview.category} size={64} />
         <Txt variant="section" numberOfLines={1}>{preview.name}</Txt>
-        <Txt variant="muted" style={{ textAlign: 'center' }}>{CLUB_CATEGORIES[categoryOf(preview.category)].label} club{preview.description ? ` · ${preview.description}` : ''}</Txt>
+        <Txt variant="muted" style={{ textAlign: 'center' }}>{CLUB_CATEGORIES[categoryOf(preview.category)].label} club{preview.description ? ` Â· ${preview.description}` : ''}</Txt>
         <Txt variant="small">{preview.members} of {MAX_MEMBERS} members</Txt>
         <View style={{ alignSelf: 'stretch' }}><Button title={preview.joined ? 'Open club' : 'Join club'} busy={busy} disabled={!foundation.profile?.name.trim() || (!preview.joined && preview.full)} onPress={() => void run(join)} /></View>
         {preview.full && !preview.joined && <Notice>This club is full.</Notice>}

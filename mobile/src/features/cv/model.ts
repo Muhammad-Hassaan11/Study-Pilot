@@ -6,7 +6,7 @@ export type CvEntry={id:string;title:string;subtitle:string;dates:string;locatio
  start?:MonthYear|null;end?:MonthYear|null;current?:boolean;expected?:MonthYear|null;grade?:string;live?:CvLink;repo?:CvLink;link?:CvLink;tech?:string[]};
 export type CvSection='personal'|'summary'|'education'|'experience'|'skills'|'projects'|'languages'|'certificates'|'awards'|'interests'|'references'|'custom';
 export type CvKind='resume'|'cv';
-export type TemplateId='classic'|'header-band'|'dark-sidebar'|'soft-sidebar'|'timeline'|'accent-minimal'|'section-bars'|'framed';
+export type TemplateId='classic'|'header-band'|'dark-sidebar'|'soft-sidebar'|'timeline'|'accent-minimal'|'section-bars'|'framed'|'horizon';
 export type AccentId='forest'|'mint'|'gold'|'rust'|'navy';
 export type LanguageLevel='native'|'fluent'|'good'|'basic';
 export type CvLanguage={id:string;name:string;level:LanguageLevel};
@@ -20,7 +20,7 @@ export const sections:CvSection[]=['personal','summary','education','experience'
 const KIND_SECTIONS:Record<CvKind,CvSection[]>={resume:['personal','summary','experience','projects','education','skills','languages','custom'],cv:['personal','summary','education','experience','projects','certificates','awards','skills','languages','interests','references','custom']};
 export const sectionsFor=(kind:CvKind)=>KIND_SECTIONS[kind];
 export const LEVELS:Record<LanguageLevel,string>={native:'Native',fluent:'Fluent',good:'Good',basic:'Basic'};
-const TEMPLATE_IDS:TemplateId[]=['classic','header-band','dark-sidebar','soft-sidebar','timeline','accent-minimal','section-bars','framed'],ACCENT_IDS:AccentId[]=['forest','mint','gold','rust','navy'];
+const TEMPLATE_IDS:TemplateId[]=['classic','header-band','dark-sidebar','soft-sidebar','timeline','accent-minimal','section-bars','framed','horizon'],ACCENT_IDS:AccentId[]=['forest','mint','gold','rust','navy'];
 // Section order for a kind: the kind's suggested order, then the remaining sections.
 const orderFor=(kind:CvKind)=>[...KIND_SECTIONS[kind],...sections.filter(s=>!KIND_SECTIONS[kind].includes(s))];
 export function emptyCv(id:string,kind:CvKind='resume'):Cv{return {id,title:kind==='cv'?'Untitled CV':'Untitled resume',kind,design:{template:'classic',accent:'forest'},photo:{on:false,updatedAt:null},name:'',headline:'',email:'',phone:'',location:'',website:'',portfolioOn:false,linkedin:'',github:'',summary:'',education:[],experience:[],projects:[],certificates:[],awards:[],skills:[],languages:[],interests:[],references:{on:false,onRequest:true,entries:[]},custom:[],order:orderFor(kind),extra:[],revision:0,updatedAt:Date.now()};}

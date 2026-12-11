@@ -131,7 +131,7 @@ export function parseHisaab(raw: string | null, owner: string): HisaabStore {
   const value = JSON.parse(raw) as { owner?: unknown };
   if (value.owner !== owner) throw new Error('Hisaab data belongs to another account.');
   const store = normaliseHisaab(value, owner);
-  if (!store) throw new Error('This Hisaab data was saved by a newer version of StudyPilot. Update the app to open it.');
+  if (!store) throw new Error('This Hisaab data was saved by a newer version of Kaivo. Update the app to open it.');
   return store;
 }
 

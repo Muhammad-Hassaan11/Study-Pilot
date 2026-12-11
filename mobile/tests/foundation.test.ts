@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { IdentityEpoch, initials, newProfile, parseDeviceProfile, validateProfile, validTimezone } from '../src/features/foundation/model.ts';
+import { IdentityEpoch, initials, newProfile, normalizeProfileDetails, mergeProfileDetails, parseDeviceProfile, readProfileDetails, validateProfile, validTimezone } from '../src/features/foundation/model.ts';
 
 test('an empty device workspace has no invented student values', () => {
   const profile=newProfile('device-test','Asia/Karachi');
@@ -36,4 +36,35 @@ test('late account responses are invalid after switch/signout/delete',()=>{
   assert.equal(epoch.isCurrent(accountA),false);
   assert.equal(epoch.isCurrent(accountB),true);
   epoch.advance();assert.equal(epoch.isCurrent(accountB),false);
+});
+
+test('profile details validate: trim, 80-char limit, semester 1-12',()=>{
+  const base={name:'Sara',university:'',timezone:'UTC'};
+  assert.deepEqual(validateProfile({...base,degree:'BS CS',semester:6,bio:'Hi'}),{});
+  assert.deepEqual(validateProfile({...base,degree:'  ',semester:null,bio:''}),{});
+  assert.deepEqual(validateProfile({...base,degree:'x'.repeat(80),bio:'  '+'y'.repeat(80)+'  '}),{});
+  assert.equal(validateProfile({...base,degree:'x'.repeat(81)}).degree,'Keep it under 80 characters.');
+  assert.equal(validateProfile({...base,bio:'y'.repeat(81)}).bio,'Keep it under 80 characters.');
+  for(const semester of [0,13,-1,2.5,Number.NaN])assert.equal(validateProfile({...base,semester}).semester,'Semester must be 1–12.');
+  for(const semester of [1,12])assert.equal(validateProfile({...base,semester}).semester,undefined);
+});
+test('profile detail normalisation trims and nulls empty values',()=>{
+  assert.deepEqual(normalizeProfileDetails({degree:'  BSc  ',semester:3,bio:'  hello '}),{degree:'BSc',semester:3,bio:'hello'});
+  assert.deepEqual(normalizeProfileDetails({degree:'   ',bio:''}),{degree:null,semester:null,bio:null});
+  assert.deepEqual(normalizeProfileDetails({}),{degree:null,semester:null,bio:null});
+});
+test('stored profile details are read defensively and default to null',()=>{
+  assert.deepEqual(readProfileDetails({}),{degree:null,semester:null,bio:null});
+  assert.deepEqual(readProfileDetails({degree:'BSc',semester:4,bio:'x'}),{degree:'BSc',semester:4,bio:'x'});
+  assert.deepEqual(readProfileDetails({degree:5,semester:13,bio:''}),{degree:null,semester:null,bio:null});
+  const legacy=newProfile('device-old','UTC');
+  const {degree,semester,bio,...old}=legacy;void degree;void semester;void bio;
+  assert.deepEqual(parseDeviceProfile(JSON.stringify(old)),legacy);
+});
+test('mergeProfileDetails: undefined keeps, null or empty clears',()=>{
+  const cur={degree:'BSc',semester:3,bio:'hi'};
+  assert.deepEqual(mergeProfileDetails(cur,{degree:undefined,semester:undefined,bio:undefined}),cur);
+  assert.deepEqual(mergeProfileDetails(cur,{}),cur);
+  assert.deepEqual(mergeProfileDetails(cur,{degree:null,semester:null,bio:''}),{degree:null,semester:null,bio:null});
+  assert.deepEqual(mergeProfileDetails(cur,{degree:' MSc ',semester:5}),{degree:'MSc',semester:5,bio:'hi'});
 });

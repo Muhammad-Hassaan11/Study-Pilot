@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Kaivo logo concepts 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#F4F6F1;font-family:'DM Sans',sans-serif;color:#091C30}
+  .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:32px}
+  .c{background:#fff;border:1px solid #D8E1E1;border-radius:22px;overflow:hidden}
+  .hero{height:200px;display:flex;align-items:center;justify-content:center;gap:16px}
+  .word{font-family:'Plus Jakarta Sans';font-weight:800;font-size:50px;letter-spacing:-2px;color:#091C30}
+  .row{display:flex;gap:12px;align-items:center;padding:14px 20px;border-top:1px solid #EEF2EE}
+  .dark{background:#07120D}.dark .word{color:#F2EFE6}.dark .row{border-color:#1D3A2B}.dark p{color:#8FA79A}.dark h3{color:#F2EFE6}
+  h3{margin:0;font-family:'Plus Jakarta Sans';font-size:18px}
+  p{margin:4px 0 0;font-size:13px;color:#52677A;line-height:1.4}
+  .sz{display:flex;gap:14px;align-items:flex-end}
+</style></head><body>
+<div class="wrap" id="w"></div>
+<script>
+// Each mark is drawn on a 96 grid; `small` is the simplified favicon version.
+const C = {
+ J:{t:'J · Kite (Patang)',d:'Basant ki <b>patang</b> jo upar uri ja rahi hai: azadi, unchai aur Pakistani rooh. Dor ka ek jhatka K jaisa mod leta hai.',bg:'#063E2B',
+  m:`<path d="M56 14l20 22-20 22-20-22z" fill="#7BE59A"/><path d="M56 14v44M36 36h40" stroke="#063E2B" stroke-width="3"/><path d="M56 58c-4 8-14 6-16 14s-8 10-14 8" fill="none" stroke="#F2EFE6" stroke-width="4" stroke-linecap="round"/>`,
+  s:`<path d="M54 12l24 26-24 26-24-26z" fill="#7BE59A"/><path d="M54 64c-6 10-16 8-22 18" fill="none" stroke="#F2EFE6" stroke-width="8" stroke-linecap="round"/>`},
+ K:{t:'K · North star',d:'Chaar kono wala <b>rehnuma sitara</b>: jab sab kuch bikhra ho, Kaivo raasta dikhata hai. Neeche ki lambi kiran K ka stem hai.',bg:'#091C30',
+  m:`<path d="M48 10l7 31 23 7-23 7-7 31-7-31-23-7 23-7z" fill="#F2EFE6"/><circle cx="48" cy="48" r="6" fill="#7BE59A"/>`,
+  s:`<path d="M48 8l9 31 29 9-29 9-9 31-9-31-29-9 29-9z" fill="#F2EFE6"/>`},
+ L:{t:'L · Life stack',d:'Teen <b>rounded layers</b>: padhai, paisa, sehat. Ek ke upar ek, saath mil kar K ki shakal. Har hissa apni jagah par.',bg:'#F2EFE6',
+  m:`<rect x="20" y="20" width="14" height="56" rx="7" fill="#063E2B"/><rect x="40" y="20" width="36" height="14" rx="7" fill="#7BE59A" transform="rotate(-30 40 34)"/><rect x="42" y="50" width="34" height="14" rx="7" fill="#FFC35C" transform="rotate(35 42 50)"/>`,
+  s:`<rect x="18" y="18" width="18" height="60" rx="9" fill="#063E2B"/><rect x="40" y="22" width="40" height="18" rx="9" fill="#7BE59A" transform="rotate(-30 40 40)"/><rect x="42" y="50" width="38" height="18" rx="9" fill="#FFC35C" transform="rotate(35 42 50)"/>`},
+ M:{t:'M · Endless loop',d:'Ek <b>loop</b> jo kabhi nahi tootta: subah ka plan, din ka kaam, raat ka review, phir naya din. Ek hi line, koi rukawat nahi.',bg:'#063E2B',
+  m:`<path d="M48 48c-8-12-26-12-26 0s18 12 26 0 26-12 26 0-18 12-26 0z" fill="none" stroke="#7BE59A" stroke-width="8" stroke-linecap="round"/><circle cx="74" cy="48" r="5" fill="#F2EFE6"/>`,
+  s:`<path d="M48 48c-9-14-30-14-30 0s21 14 30 0 30-14 30 0-21 14-30 0z" fill="none" stroke="#7BE59A" stroke-width="12"/>`},
+ N:{t:'N · Pulse up',d:'Ek <b>dhadkan ki line</b> jo aakhir mein <b>upar ke arrow</b> mein badal jati hai. Zindagi ki raftaar, aur har din pichle se behtar.',bg:'#7BE59A',
+  m:`<path d="M14 56h18l8-20 12 34 8-22 8 8h14" fill="none" stroke="#063E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 24h12v12" fill="none" stroke="#063E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M68 38l14-14" stroke="#063E2B" stroke-width="7" stroke-linecap="round"/>`,
+  s:`<path d="M12 58h18l10-24 12 34 10-26 8 8h14" fill="none" stroke="#063E2B" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`},
+ O:{t:'O · AI buddy',d:'Ek <b>chat bubble</b> jiske andar k hai, aur kone par ek chhota sa <b>sparkle</b>. Kaivo aapka saathi hai jo baat sunta hai.',bg:'#063E2B',dark:1,
+  m:`<path d="M18 30a14 14 0 0 1 14-14h32a14 14 0 0 1 14 14v22a14 14 0 0 1-14 14H40l-14 12V66a14 14 0 0 1-8-12z" fill="#7BE59A"/><path d="M38 28v28M42 44l12-12M45 46l10 10" stroke="#063E2B" stroke-width="6" stroke-linecap="round"/><path d="M70 14l2.5 6.5L79 23l-6.5 2.5L70 32l-2.5-6.5L61 23l6.5-2.5z" fill="#FFC35C"/>`,
+  s:`<path d="M16 28a14 14 0 0 1 14-14h36a14 14 0 0 1 14 14v26a14 14 0 0 1-14 14H40l-16 14V68a14 14 0 0 1-8-14z" fill="#7BE59A"/><path d="M38 28v28M42 44l14-14M45 46l12 12" stroke="#063E2B" stroke-width="9" stroke-linecap="round"/>`},
+};
+const icon=(k,s,body)=>`<svg width="${s}" height="${s}" viewBox="0 0 96 96"><rect width="96" height="96" rx="26" fill="${C[k].bg}"/>${body}</svg>`;
+document.getElementById('w').innerHTML=Object.keys(C).map(k=>{const c=C[k];return `<div class="c ${c.dark?'dark':''}">
+ <div class="hero">${icon(k,92,c.m)}<span class="word">kaivo</span></div>
+ <div class="row"><div><h3>${c.t}</h3><p>${c.d}</p></div></div>
+ <div class="row sz">${icon(k,60,c.m)}${icon(k,32,c.s)}${icon(k,16,c.s)}<span style="font-size:12px;color:#52677A">app icon · 32px · 16px favicon</span></div></div>`}).join('');
+</script>
+</body></html>

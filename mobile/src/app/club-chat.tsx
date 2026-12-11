@@ -159,6 +159,6 @@ export default function ClubChat() {
       <Field label="What happened?" value={detail} onChangeText={setDetail} maxLength={4000} multiline />
       <Button title="Send report" danger disabled={!detail.trim()} onPress={() => { const target = selected; setSheet(''); setSelected(null); if (target) void act(async () => { await clubs.request('report', { club: id, id: randomUUID(), target: target.id, kind: 'message', reason, detail: detail.trim() }); setNote('Thanks. Your report was sent.'); }); }} />
       <Button title="Cancel" secondary onPress={() => { setSheet(''); setSelected(null); }} />
-    </View>}>Reports go to the StudyPilot team. Serious reports hide the message right away.</Dialog>
+    </View>}>Reports go to the Kaivo team. Serious reports hide the message right away.</Dialog>
   </View>;
 }

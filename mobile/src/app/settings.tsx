@@ -1,38 +1,124 @@
 import { useNotifications } from '@/features/rooms/notifications';
-import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import type { FeatureKey } from '@/features/rooms/notification-model';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, Switch, View } from 'react-native';
 import { router } from 'expo-router';
-import { Avatar, Brand, Card, Notice, Row, Screen, Touch, Txt, styles } from '@/components/ui';
+import Constants from 'expo-constants';
+import { Avatar, Card, Notice, PageHeader, Row, Screen, Touch, Txt, styles } from '@/components/ui';
 import { Icon, type IconName } from '@/components/icon';
 import { useFoundation } from '@/features/foundation/provider';
+import { SignOutButton } from '@/features/foundation/sign-out';
+import { useSpokenReplies } from '@/features/ai/spoken';
+import { useSmartSettings } from '@/features/smart/use-smart-settings';
+import { clearMood } from '@/features/insights/use-mood';
+import type { SmartKey } from '@/features/smart/preferences';
+import { shortcuts, useNavigationPreferences } from '@/features/navigation/preferences';
+import { usePlannerClock } from '@/features/planner/clock';
+import { useOffline } from '@/lib/offline/connectivity';
+import { getSyncState, lastUploadedAt, subscribeSync } from '@/lib/offline/sync-runtime';
 import { useStudyTheme, type TextSize } from '@/theme/provider';
 import { accents } from '@/theme/tokens';
+import { offsetLabel } from '@/features/rooms/reminder-offset';
 import { type Appearance } from '@/features/foundation/model';
-const textSizes:{value:TextSize;label:string;sample:number}[]=[{value:'default',label:'Default',sample:15},{value:'large',label:'Large',sample:18}];
-const themes:{value:Appearance;label:string;icon:IconName}[]=[{value:'light',label:'Light',icon:'sun'},{value:'dark',label:'Dark',icon:'moon'},{value:'system',label:'System',icon:'monitor'}];
+
+const textSizes:{value:TextSize;label:string}[]=[{value:'default',label:'Default'},{value:'large',label:'Large'}];
+const themes:{value:Appearance;label:string}[]=[{value:'system',label:'System'},{value:'light',label:'Light'},{value:'dark',label:'Dark'}];
+const featureRows:{key:FeatureKey;label:string;icon:IconName}[]=[
+ {key:'classes',label:'Classes',icon:'cap'},{key:'deadlines',label:'Deadlines & exams',icon:'calendar'},{key:'hisaabEvening',label:'Hisaab evening report',icon:'chart'},
+ {key:'workout',label:'Workout reminder',icon:'target'},{key:'clubs',label:'Clubs & rooms',icon:'people'},
+];
+
+const smartRows:{key:SmartKey;label:string;icon:IconName;androidOnly?:boolean}[]=[
+ {key:'hisaab',label:'Hisaab category suggestions',icon:'chart'},{key:'effort',label:'Deadline estimates',icon:'calendar'},{key:'reminderTime',label:'Reminder time tips',icon:'clock'},
+ {key:'mood',label:'Mood insights',icon:'sparkle'},{key:'photoScan',label:'Offline photo scan',icon:'document'},{key:'activity',label:'Activity auto-detect',icon:'target',androidOnly:true},
+];
+
+function Section({title,children}:{title:string;children:ReactNode}){
+ return <View style={styles.section}><Txt variant="section" accessibilityRole="header">{title}</Txt><Card>{children}</Card></View>;
+}
+function Segmented<T extends string>({items,value,onChange,label,disabled}:{items:{value:T;label:string}[];value:T|undefined;onChange:(v:T)=>void;label:string;disabled?:boolean}){
+ const {colors}=useStudyTheme();
+ return <View style={{flexDirection:'row',flexWrap:'wrap',gap:2,backgroundColor:colors.background,borderRadius:12,padding:2}}>{items.map(item=>
+  <Touch key={item.value} label={`${item.label} ${label}`} selected={value===item.value} disabled={disabled} onPress={()=>onChange(item.value)} style={{flexGrow:1,paddingHorizontal:12,backgroundColor:value===item.value?colors.mint:'transparent'}}><Txt style={{fontSize:14,textAlign:'center'}}>{item.label}</Txt></Touch>)}</View>;
+}
+function Block({icon,title,children,last=false}:{icon:IconName;title:string;children:ReactNode;last?:boolean}){
+ const {colors}=useStudyTheme();
+ return <View style={{paddingVertical:10,paddingHorizontal:15,gap:10,borderBottomWidth:last?0:1,borderBottomColor:colors.border}}><View style={{flexDirection:'row',alignItems:'center',gap:16,minHeight:38}}><Icon name={icon} size={23}/><Txt style={{fontSize:15,flex:1}}>{title}</Txt></View>{children}</View>;
+}
+
 export default function Settings(){
-  const notifications=useNotifications();
-  const {profile,account,setAppearance,visit}=useFoundation();const {colors,textSize,setTextSize,accent,setAccent}=useStudyTheme();
-  const [error,setError]=useState('');const [saving,setSaving]=useState(false);
-  useEffect(()=>visit('settings'),[visit]);
-  async function theme(value:Appearance){setError('');setSaving(true);try{await setAppearance(value);}catch(e){setError(e instanceof Error?e.message:'Appearance could not be saved.');}finally{setSaving(false);}}
-  return <Screen tab="More"><Brand/><Txt variant="title" accessibilityRole="header" style={{marginBottom:16}}>Settings</Txt>
-    <Card><Touch label="Edit profile" onPress={()=>router.push('/profile')}><View style={{flexDirection:'row',gap:15,alignItems:'center',padding:14}}><Avatar name={profile?.name??''} size={50} userId={account?.id}/><View style={{flex:1,gap:2}}><Txt variant="label">{profile?.name||'Add your name'}</Txt><Txt variant="muted">{profile?.university||'University not added'}</Txt></View><Icon name="chevron" size={18}/></View></Touch></Card>
-    <View style={styles.section}><Txt variant="section">Study preferences</Txt><Card>
-      <Row icon="globe" title="Study timezone" detail={profile?.timezone.replaceAll('_',' ')} onPress={()=>router.push('/profile')}/>
-      <Row icon="more" title="Customize navigation" detail="Choose your two shortcuts" onPress={()=>router.push('/customize-navigation' as never)} last/>
-    </Card></View>
-    <View style={styles.section}><Txt variant="section">Reminders</Txt><Card>
-      <Row icon="bell" title="In-app reminders" detail={notifications.preferences.inApp?'On':'Off'} onPress={()=>router.push('/notification-settings')}/>
-      <Row icon="monitor" title={Platform.OS==='web'?'Browser notifications':'Device notifications'} detail={`${notifications.permission} · ${notifications.preferences.device&&notifications.permission==='granted'?'Foreground only':'Not enabled'}`} onPress={()=>router.push('/notification-settings')}/>
-      <Row icon="clock" title="Reminder timing" detail="Defaults for new deadlines" onPress={()=>router.push('/notification-settings')} last/>
-    </Card></View>
-    <View style={styles.section}><Txt variant="section">Appearance</Txt><Card style={{padding:4}}><View style={{flexDirection:'row',flexWrap:'wrap',gap:2}}>{themes.map(item=><Touch key={item.value} label={item.label+' appearance'} selected={profile?.appearance===item.value} disabled={saving} onPress={()=>void theme(item.value)} style={{flex:1,minWidth:82,paddingVertical:9,paddingHorizontal:5,backgroundColor:profile?.appearance===item.value?colors.mint:'transparent'}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,flexWrap:'wrap'}}><Icon name={item.icon} size={21}/><Txt style={{fontSize:14}}>{item.label}</Txt></View></Touch>)}</View></Card>{saving&&<Txt variant="small" accessibilityLiveRegion="polite">Saving…</Txt>}</View><View style={styles.section}><Txt variant="section">Color</Txt><Card style={{paddingVertical:12,paddingHorizontal:6}}><View style={{flexDirection:'row',justifyContent:'space-around',flexWrap:'wrap',rowGap:10}}>{accents.map(item=><Touch key={item.value} label={item.label+' color'} selected={accent===item.value} onPress={()=>void setAccent(item.value)} style={{alignItems:'center',gap:6,paddingVertical:4,paddingHorizontal:4,minWidth:58}}><View style={{width:40,height:40,borderRadius:20,backgroundColor:item.swatch,alignItems:'center',justifyContent:'center',borderWidth:3,borderColor:accent===item.value?colors.ink:'transparent'}}>{accent===item.value&&<Icon name="check" size={18} color="#FFFFFF"/>}</View><Txt style={{fontSize:13}}>{item.label}</Txt></Touch>)}</View></Card><Txt variant="small">Changes buttons and highlights on this device.</Txt></View><View style={styles.section}><Txt variant="section">Text size</Txt><Card style={{padding:4}}><View style={{flexDirection:'row',flexWrap:'wrap',gap:2}}>{textSizes.map(item=><Touch key={item.value} label={item.label+' text size'} selected={textSize===item.value} onPress={()=>void setTextSize(item.value)} style={{flex:1,minWidth:82,paddingVertical:9,paddingHorizontal:5,backgroundColor:textSize===item.value?colors.mint:'transparent'}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:7,flexWrap:'wrap'}}><Txt style={{fontSize:item.sample}}>Aa</Txt><Txt style={{fontSize:14}}>{item.label}</Txt></View></Touch>)}</View></Card><Txt variant="small">Applies to this device, on top of the font size set on your phone.</Txt></View>
-    {!!error&&<View style={{marginTop:14}}><Notice error>{error}</Notice></View>}
-    <Card style={{marginTop:17,padding:13,gap:12}}><Txt variant="label">Google account</Txt><Txt variant="muted">{account?.email}</Txt>
-      <Touch label="Account and data" onPress={()=>router.push('/account')}><Txt style={{textAlign:'center',fontSize:14,color:colors.success}}>Account and data</Txt></Touch>
-      {Platform.OS!=='web'&&<Touch label="Sync status" onPress={()=>router.push('/sync-status')}><Txt style={{textAlign:'center',fontSize:14,color:colors.success}}>Sync status</Txt></Touch>}
-    </Card>
-    <Touch label="Delete account and personal data" onPress={()=>router.push('/account')} style={{marginTop:5}}><View style={{flexDirection:'row',gap:10,alignItems:'center'}}><Icon name="trash" size={18} color={colors.danger}/><Txt style={{fontSize:13,color:colors.danger}}>Delete account and personal data</Txt></View></Touch>
-  </Screen>;
+ const {features,setFeature,preferences,permission}=useNotifications();
+ const {profile,account,setAppearance,visit}=useFoundation();const {colors,textSize,setTextSize,accent,setAccent}=useStudyTheme();
+ const nav=useNavigationPreferences();const offline=useOffline();const now=usePlannerClock();
+ const [spoken,setSpoken]=useSpokenReplies(account?.id??'');const smart=useSmartSettings();
+ const [error,setError]=useState('');const [saving,setSaving]=useState(false);
+ const [sync,setSync]=useState(getSyncState);const [syncedAt,setSyncedAt]=useState<number|null>(null);const owner=account?.id??'';
+ useEffect(()=>visit('settings'),[visit]);
+ // Last-sync time comes from lastUploadedAt, the same source the Sync status screen uses.
+ useEffect(()=>{let alive=true;const load=()=>{if(owner)void lastUploadedAt(owner).then(at=>{if(alive)setSyncedAt(at);}).catch(()=>{});};load();
+  const off=subscribeSync(next=>{setSync(next);load();});return()=>{alive=false;off();};},[owner]);
+ async function theme(value:Appearance){setError('');setSaving(true);try{await setAppearance(value);}catch(e){setError(e instanceof Error?e.message:'Appearance could not be saved.');}finally{setSaving(false);}}
+ async function toggle(key:FeatureKey,on:boolean){setError('');try{await setFeature(key,on);}catch(e){setError(e instanceof Error?e.message:'Reminder setting could not be saved.');}}
+
+ const syncLine=(()=>{
+  if(offline||sync.status==='offline')return {text:'Offline',icon:'cloud-off' as IconName,color:colors.muted};
+  if(sync.status==='auth')return {text:'Sign in again to sync',icon:'clock' as IconName,color:colors.warningLabel};
+  if(['error','review','protocol'].includes(sync.status))return {text:'Sync paused',icon:'clock' as IconName,color:colors.warningLabel};
+  if(sync.pending>0||['waiting','syncing'].includes(sync.status))return {text:'Waiting to sync',icon:'clock' as IconName,color:colors.warningLabel};
+  if(syncedAt!==null){const mins=Math.max(0,Math.floor((now-syncedAt)/60000));return {text:mins<1?'Synced just now':mins<60?`Synced ${mins} min ago`:mins<1440?`Synced ${Math.floor(mins/60)} h ago`:`Synced ${Math.floor(mins/1440)} d ago`,icon:'check' as IconName,color:colors.success};}
+  return {text:'Synced',icon:'check' as IconName,color:colors.success};
+ })();
+ const device=!preferences.device?'Off':permission==='granted'?'On':'Not enabled';
+ const tabNames=['Overview',shortcuts[nav.value[0]].name,'AI',shortcuts[nav.value[1]].name,'More'].join(', ');
+ const version=Constants.expoConfig?.version;
+
+ return <Screen tab="More"><PageHeader title="Settings" back={()=>router.canGoBack()?router.back():router.replace('/workspace')}/>
+  <Card><View style={{flexDirection:'row',gap:14,alignItems:'center',padding:14,flexWrap:'wrap'}}>
+   <Avatar name={profile?.name??''} size={64} userId={account?.id}/>
+   <View style={{flex:1,minWidth:150,gap:2}}>
+    <Txt variant="label">{profile?.name||'Add your name'}</Txt>
+    {!!account?.email&&<Txt variant="muted" style={{fontSize:13}}>{account.email}</Txt>}
+    {Platform.OS!=='web'?<Touch label={`${syncLine.text}. Open sync status`} onPress={()=>router.push('/sync-status')} style={{alignSelf:'flex-start'}}><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Icon name={syncLine.icon} size={15} color={syncLine.color}/><Txt accessibilityLiveRegion="polite" style={{fontSize:13}}>{syncLine.text}</Txt></View></Touch>:null}
+   </View>
+   <Touch label="Edit profile" onPress={()=>router.push({pathname:'/profile',params:{edit:'1'}})} style={{paddingHorizontal:6}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Txt style={{fontSize:14}}>Edit profile</Txt><Icon name="chevron" size={16}/></View></Touch>
+  </View></Card>
+
+  <Section title="Appearance">
+   <Block icon="sun" title="Theme"><Segmented items={themes} value={profile?.appearance} label="theme" disabled={saving} onChange={v=>void theme(v)}/>{saving&&<Txt variant="small" accessibilityLiveRegion="polite">Saving…</Txt>}</Block>
+   <Block icon="edit" title="Accent color"><View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{accents.map(item=><Touch key={item.value} label={`${item.label} accent color`} selected={accent===item.value} onPress={()=>void setAccent(item.value)} style={{alignItems:'center',justifyContent:'center',borderRadius:22}}><View style={{width:34,height:34,borderRadius:17,backgroundColor:item.swatch,alignItems:'center',justifyContent:'center',borderWidth:3,borderColor:accent===item.value?colors.ink:'transparent'}}>{accent===item.value&&<Icon name="check" size={16} color="#FFFFFF"/>}</View></Touch>)}</View></Block>
+   <Block icon="document" title="Text size" last><Segmented items={textSizes} value={textSize} label="text size" onChange={v=>void setTextSize(v)}/><Txt variant="small">Applies on top of the font size set on your phone.</Txt></Block>
+  </Section>
+
+  <Section title="Notifications">
+   <Row icon="bell" title={Platform.OS==='web'?'Browser notifications':'Device notifications'} value={device} onPress={()=>router.push('/notification-settings')}/>
+   <Row icon="clock" title="Default reminder" value={offsetLabel(preferences.offsets)} onPress={()=>router.push('/notification-settings')}/>
+   <Row icon="bell" title="In-app reminders" value={preferences.inApp?'On':'Off'} onPress={()=>router.push('/notification-settings')}/>
+   {featureRows.map(row=><Row key={row.key} icon={row.icon} title={row.label} trailing={<Switch accessibilityLabel={`${row.label} reminders`} value={features[row.key]} onValueChange={on=>void toggle(row.key,on)}/>}/>)}
+   <View style={{paddingHorizontal:15,paddingVertical:10}}><Txt variant="small">{"Turning a switch off silences that feature's reminders, even ones you set up."}</Txt></View>
+  </Section>
+
+  <Section title="Study">
+   <Row icon="globe" title="Study timezone" value={profile?.timezone.replaceAll('_',' ')} onPress={()=>router.push({pathname:'/profile',params:{edit:'1'}})}/>
+   <Row icon="more" title="Bottom tabs" value={tabNames} onPress={()=>router.push('/customize-navigation' as never)} last/>
+  </Section>
+
+  <Section title="Kaivo AI">
+   <Row icon="mic" title="Spoken replies" trailing={<Switch accessibilityLabel="Spoken replies" value={spoken} disabled={!account} onValueChange={setSpoken}/>}/>
+   <Row icon="sparkle" title="What Kaivo AI can use" onPress={()=>router.push({pathname:'/profile',params:{section:'ai'}})} last/>
+  </Section>
+
+  <Section title="Smart suggestions">
+   {smartRows.filter(r=>!r.androidOnly||Platform.OS==='android').map((r,i,list)=><Row key={r.key} icon={r.icon} title={r.label} last={i===list.length-1} trailing={<Switch accessibilityLabel={r.label} value={smart.value?.[r.key]??false} disabled={!smart.ready} onValueChange={on=>{void smart.set(r.key,on);if(r.key==='mood'&&!on)void clearMood(owner);}}/>}/>)}
+   <View style={{paddingHorizontal:15,paddingVertical:10}}><Txt variant="small">These run on your phone only. Mood insights stay off until you turn them on, and turning them off deletes the saved weekly summary. Offline photo scan and Activity auto-detect take effect in a later update.</Txt></View>
+  </Section>
+
+  <Section title="Privacy & data">
+   {Platform.OS!=='web'&&<Row icon="refresh" title="Sync status" value={syncLine.text} onPress={()=>router.push('/sync-status')}/>}
+   <Row icon="shield" title="Where your data lives" value="Account and data" onPress={()=>router.push('/account')}/>
+   <Touch label="Delete account and personal data. Destructive action" onPress={()=>router.push('/account')}><View style={{flexDirection:'row',alignItems:'center',gap:16,paddingVertical:13,paddingHorizontal:15,minHeight:58}}><Icon name="trash" size={23} color={colors.danger}/><Txt style={{flex:1,fontSize:15,color:colors.danger}}>Delete account and personal data</Txt><Icon name="chevron" size={18}/></View></Touch>
+  </Section>
+
+  {!!error&&<View style={{marginTop:14}}><Notice error>{error}</Notice></View>}
+  <View style={{marginTop:22,gap:12}}><SignOutButton/>{!!version&&<Txt variant="small" style={{textAlign:'center'}}>Kaivo {version}</Txt>}</View>
+ </Screen>;
 }

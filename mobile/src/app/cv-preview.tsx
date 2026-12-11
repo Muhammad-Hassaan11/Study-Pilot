@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Platform,View} from 'react-native';
+import {Platform,ScrollView,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {randomUUID} from 'expo-crypto';
 import {Button,Dialog,Notice,Screen,Touch,Txt} from '@/components/ui';
@@ -42,7 +42,8 @@ export default function CvPreview(){
   <CvHeader title="Ready to download" right="More" onRight={()=>setMenu(true)}/>
   <View onLayout={e=>setWidth(e.nativeEvent.layout.width)} style={{gap:8,alignItems:'center'}}>
    {width>0&&<Touch label={zoom?'Zoom out':'Zoom in'} onPress={()=>setZoom(z=>!z)} style={{alignSelf:'flex-end',flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:10,borderWidth:1,borderColor:colors.border}}><Txt style={{fontSize:13}}>{zoom?'− Zoom out':'+ Zoom in'}</Txt></Touch>}
-   {width>0&&<CvDocument html={renderCv(cv,{photo:draft.photo}).html} width={zoom?width:Math.min(width,360)} gap={14} onReady={setReady} label={`Your ${word} in the ${templateInfo(cv.design.template).name} template${pages?`, ${pages} page${pages>1?'s':''}`:''}`}/>}
+   {/* Zoom in shows the page 1.8× wider than the screen; scroll sideways to read it. */}
+   {width>0&&<ScrollView key={zoom?'zoomed':'fit'} horizontal scrollEnabled={zoom} showsHorizontalScrollIndicator={zoom} style={{alignSelf:'stretch'}} contentContainerStyle={{flexGrow:1,justifyContent:'center'}}><CvDocument html={renderCv(cv,{photo:draft.photo}).html} width={zoom?Math.round(width*1.8):width} gap={14} onReady={setReady} label={`Your ${word} in the ${templateInfo(cv.design.template).name} template${pages?`, ${pages} page${pages>1?'s':''}`:''}`}/></ScrollView>}
    {!ready&&<Txt variant="small">Laying out your pages…</Txt>}
   </View>
   <Dialog visible={menu} title={cv.title} onClose={()=>setMenu(false)} actions={<View style={{gap:8}}>

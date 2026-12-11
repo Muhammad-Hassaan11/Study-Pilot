@@ -1,7 +1,7 @@
 import type { AccentId, Cv, TemplateId } from '../model.ts';
 import { documentHtml, type Accent, type Ctx, type Parts } from './base.ts';
 import { SAMPLE_PHOTO, withSample } from './sample.ts';
-import { accentMinimal, classic, compass, gallery, darkSidebar, headerBand, softSidebar, timeline } from './layouts.ts';
+import { accentMinimal, classic, compass, gallery, horizon, darkSidebar, headerBand, softSidebar, timeline } from './layouts.ts';
 
 export type { Accent } from './base.ts';
 // photoSlot: designed around a photo ("With photo" filter). ats: one column, read top to bottom.
@@ -15,6 +15,7 @@ export const TEMPLATES: TemplateInfo[] = [
   { id: 'accent-minimal', name: 'Spotlight', photoSlot: false, ats: true, render: accentMinimal },
   { id: 'section-bars', name: 'Compass', photoSlot: false, ats: true, render: compass },
   { id: 'framed', name: 'Gallery', photoSlot: false, ats: false, render: gallery },
+  { id: 'horizon', name: 'Horizon', photoSlot: true, ats: false, render: horizon },
 ];
 export const templateInfo = (id: TemplateId) => TEMPLATES.find(t => t.id === id) ?? TEMPLATES[0];
 

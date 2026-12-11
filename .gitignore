@@ -10,3 +10,7 @@ node_modules/
 test-results/
 playwright-report/
 .tmp/
+
+# Local Expo module build outputs
+mobile/modules/*/android/build/
+mobile/modules/*/android/.cxx/

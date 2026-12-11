@@ -20,8 +20,8 @@ test('central AI tab saves a real atomic class batch and Undo reverses it',async
   }else throw new Error('Unexpected AI call');
   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
  });
- await page.goto('/overview');await page.getByRole('button',{name:'StudyPilot AI',exact:true}).click();
- await expect(page.getByRole('heading',{name:'StudyPilot AI',exact:true})).toBeVisible();
+ await page.goto('/overview');await page.getByRole('button',{name:'Kaivo AI',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Kaivo AI',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Projects',exact:true})).toBeVisible();
  await page.getByRole('textbox',{name:'Your instruction'}).fill('Add Physics tomorrow from 10 to 11 AM in room 204.');
  await page.getByRole('button',{name:'Send instruction'}).click();

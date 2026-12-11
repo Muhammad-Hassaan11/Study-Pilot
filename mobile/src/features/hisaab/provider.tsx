@@ -109,10 +109,10 @@ function Owned({ owner, children }: { owner: string; children: ReactNode }) {
   useEffect(() => {
     if (!owner || !ready || !reminders.supported || !notifications.ready || notifications.permission === 'unknown') return;
     let live = true;
-    const desired = notifications.permission === 'granted' ? hisaabReminders(store, today, zone, Date.now()) : [];
+    const desired = notifications.permission === 'granted' && notifications.features.hisaabEvening ? hisaabReminders(store, today, zone, Date.now()) : [];
     void reminders.reconcile(owner, desired, () => live && alive.current).catch(() => {});
     return () => { live = false; };
-  }, [owner, ready, store, today, zone, notifications.ready, notifications.permission]);
+  }, [owner, ready, store, today, zone, notifications.ready, notifications.features.hisaabEvening, notifications.permission]);
 
   const value = useMemo<Value>(() => ({
     available: !!owner, ready: ready || !owner, error, store, today, zone,

@@ -39,11 +39,14 @@ export default function CvStyle(){
    </View>
    {cv.photo.on&&!!draft.photo&&<Touch label="Change photo" onPress={()=>setSheet(true)} style={{alignSelf:'flex-end',marginTop:-10}}><Txt variant="small" style={{color:colors.accent,fontFamily:fonts.semibold}}>Change photo</Txt></Touch>}
    <View onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
-    {width>0&&<FlatList ref={list} data={shown} horizontal keyExtractor={t=>t.id} showsHorizontalScrollIndicator={false} snapToInterval={item} decelerationRate="fast" initialNumToRender={3} windowSize={3}
+    {width>0&&<FlatList ref={list} data={shown} horizontal keyExtractor={t=>t.id} showsHorizontalScrollIndicator={false} snapToInterval={item} decelerationRate="fast" // Keep every template mounted: Android blanks a WebView that is detached or remounted while swiping.
+     initialNumToRender={TEMPLATES.length} windowSize={21} removeClippedSubviews={false}
      contentContainerStyle={{paddingHorizontal:side}} getItemLayout={(_,i)=>({length:item,offset:item*i,index:i})}
      onMomentumScrollEnd={e=>{const i=Math.round(e.nativeEvent.contentOffset.x/item);if(i!==index)go(i);}}
-     renderItem={({item:t,index:i})=><View style={{width:item,paddingHorizontal:8,opacity:i===index?1:.55}}>
+     renderItem={({item:t,index:i})=><View style={{width:item,paddingHorizontal:8}}>
       <CvDocument html={renderCv({...cv,design:{...cv.design,template:t.id}},{photo:draft.photo,sample:true}).html} width={item-16} firstPageOnly label={`${t.name}, template ${i+1} of ${shown.length}${i===index?', selected':''}`} style={{borderRadius:8,backgroundColor:'#FFFFFF',borderWidth:1,borderColor:colors.border}}/>
+      {/* Dim the side templates with an overlay: changing a WebView's own opacity blanks it on Android. */}
+      {i!==index&&<View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:8,right:8,borderRadius:8,backgroundColor:colors.background,opacity:.45}}/>}
      </View>}/>}
     {width>0&&<><Arrow side="left" disabled={index===0} onPress={()=>go(index-1)}/><Arrow side="right" disabled={index===shown.length-1} onPress={()=>go(index+1)}/></>}
    </View>

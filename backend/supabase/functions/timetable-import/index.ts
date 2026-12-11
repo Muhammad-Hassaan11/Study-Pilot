@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.117.3';
 import jpeg from 'npm:jpeg-js@0.4.4';
-import { defaultTimetableModel, extractWithProviders, groqProvider, ImportError } from './provider.ts';
+import { defaultTimetableModel, extractExams, extractWithProviders, groqProvider, ImportError } from './provider.ts';
 
 const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
 const MAX_BYTES = 6 * 1024 * 1024;
@@ -25,7 +25,7 @@ async function readInput(req: Request) {
     // Decode, not just extension/sniff validation. Bound decoder allocation for untrusted files.
     const decoded=jpeg.decode(image,{useTArray:true,tolerantDecoding:false,maxResolutionInMP:4,maxMemoryUsageInMB:48});
     if(!decoded.width||!decoded.height)throw new Error();
-    return input.image as string;
+    return { image: input.image as string, kind: input.kind === 'exams' ? 'exams' as const : 'timetable' as const };
   } catch(e) {
     if(e instanceof ImportError)throw e;
     throw new ImportError('INVALID_IMAGE',400,'This image could not be read. Please choose another photo.');
@@ -42,9 +42,14 @@ Deno.serve(async req=>{
     if(error||!user)throw new ImportError('AUTH_REQUIRED',401,'Sign in to scan your timetable.');
     const providerKey=Deno.env.get('GROQ_API_KEY')?.trim(), model=Deno.env.get('TIMETABLE_IMPORT_GROQ_MODEL')?.trim()||defaultTimetableModel;
     if(!providerKey)throw new ImportError('AI_UNAVAILABLE',503,'Timetable scanning is not configured yet. You can still add classes manually.');
-    const image=await readInput(req);
+    const {image,kind}=await readInput(req);
+    if(kind==='exams'){
+      const exams=await extractExams(providerKey,model,image);
+      if(!exams.datesheet_found||!exams.exams.length)throw new ImportError('NO_TIMETABLE_FOUND',422,'No exams were found. Choose a clear photo showing the whole datesheet.');
+      return Response.json({...exams,provider:'groq',request_id:requestId},{headers});
+    }
     const result=await extractWithProviders([groqProvider(providerKey,model)],image);
-    if(!result.timetable_found||!result.classes.length)throw new ImportError('NO_TIMETABLE_FOUND',422,'No classes were found. Choose a clear photo showing the whole timetable.');
+    if(!result.timetable_found||!result.classes.length)throw new ImportError('NO_TIMETABLE_FOUND',422,'No classes were found. Choose a clear photo showing the whole timetable. For an exam datesheet, use Exam Datesheet → Import from photo.');
     return Response.json({...result,request_id:requestId},{headers});
   } catch(e) {
     const error=e instanceof ImportError?e:new ImportError('INTERNAL_ERROR',500,'The scan could not be completed. Please try later.');

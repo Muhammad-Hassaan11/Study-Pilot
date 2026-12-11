@@ -34,6 +34,8 @@ import {
   resolveLocal,
 } from "@/features/planner/time";
 import { usePlannerClock } from "@/features/planner/clock";
+import { useSmartSettings } from '@/features/smart/use-smart-settings';
+import { useEffortEstimate } from "@/features/insights/hooks";
 import { useStudyTheme } from "@/theme/provider";
 import { DatePickerField, TimePickerField } from "@/components/date-time-picker";
 export default function DeadlineEditor() {
@@ -49,7 +51,7 @@ function Editor() {
   const params = useLocalSearchParams<{ id?: string; course?: string; type?: string; title?:string; fromJournal?:string }>(),
     { data } = usePlanner(),
     { data: academics } = useCourses(),
-    { profile } = useFoundation(),
+    { account, profile } = useFoundation(),
     { colors } = useStudyTheme();
   const [id] = useState(() => params.id || randomUUID()),
     existing = data.deadlines.find((d) => d.id === id);
@@ -72,6 +74,8 @@ function Editor() {
           reminders: params.fromJournal ? [] : [...notifications.preferences.offsets],
         },
   );
+  const smart = useSmartSettings();
+  const effort = useEffortEstimate(account?.id ?? '', data.deadlines, draft.type, draft.courseId, smart.value?.effort === true, id);
   const [errors, setErrors] = useState<Record<string, string>>({}),
     [remindersOpen, showReminders] = useState(false);
   const finish = useCallback(
@@ -179,6 +183,11 @@ function Editor() {
           onChange={(v) => update("type", v as DeadlineDraft["type"])}
           disabled={editor.saving}
         />
+        {effort !== null && (
+          <Txt variant="small">
+            Usually takes you about {effort} {effort === 1 ? "day" : "days"}
+          </Txt>
+        )}
         {draft.type === "Assignment" && (
           <Touch
             label="Lab report"

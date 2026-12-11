@@ -109,7 +109,7 @@ export class MiniPDF {
       objs[pageIds[i]] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentIds[i]} 0 R >>`;
       objs[contentIds[i]] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
     });
-    objs[infoId] = `<< /Title (${escape(pdfSafe(info.title ?? 'Report'))}) /Author (${escape(pdfSafe(info.author ?? ''))}) /Producer (StudyPilot) /Creator (StudyPilot Hisaab) >>`;
+    objs[infoId] = `<< /Title (${escape(pdfSafe(info.title ?? 'Report'))}) /Author (${escape(pdfSafe(info.author ?? ''))}) /Producer (Kaivo) /Creator (Kaivo Hisaab) >>`;
     let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
     const offsets: number[] = [];
     for (let i = 1; i < objs.length; i++) { offsets[i] = out.length; out += `${i} 0 obj\n${objs[i]}\nendobj\n`; }

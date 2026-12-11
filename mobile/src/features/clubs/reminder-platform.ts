@@ -13,7 +13,7 @@ const scheduler = createReminderReconciler({
   cancel: cancelScheduledNotificationAsync,
   async schedule(owner, r) {
     // Generic copy: a lock screen must never show a private club or event title.
-    await scheduleNotificationAsync({ identifier: r.id, content: { title: 'StudyPilot reminder', body: 'Open StudyPilot to view your current reminders.', data: { owner, target: r.target } }, trigger: { type: SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: 'study-reminders' } });
+    await scheduleNotificationAsync({ identifier: r.id, content: { title: 'Kaivo reminder', body: 'Open Kaivo to view your current reminders.', data: { owner, target: r.target } }, trigger: { type: SchedulableTriggerInputTypes.DATE, date: new Date(r.at), channelId: 'study-reminders' } });
   },
 });
 export function reconcile(owner: string, desired: ScheduledReminder[], current: () => boolean) {

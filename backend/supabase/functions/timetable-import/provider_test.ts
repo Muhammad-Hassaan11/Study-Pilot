@@ -1,4 +1,4 @@
-import {extractWithProviders, groqProvider, ImportError, type Provider} from './provider.ts';
+import {extractExams, extractWithProviders, groqProvider, ImportError, type Provider} from './provider.ts';
 const assert=(value:unknown)=>{if(!value)throw new Error('Assertion failed');};
 const empty={timetable_found:false,classes:[]};
 const response=(result:unknown,finish_reason='stop')=>Response.json({choices:[{finish_reason,message:{content:JSON.stringify(result)}}]});
@@ -37,4 +37,15 @@ Deno.test('fallback only uses retryable provider errors and never leaks error bo
   let called=false;
   const result=await extractWithProviders([{name:'first',extract:async()=>empty},{name:'second',extract:async()=>{called=true;return empty;}}],'image');
   assert(!called&&!result.timetable_found);
+});
+Deno.test('exam datesheet scan validates rows and fails closed on bad output',async()=>{
+  const ok=await extractExams('key','model','image',async(_input,init)=>{
+    const body=JSON.parse(String(init?.body));
+    assert(String(body.messages[0].content).includes('exam schedule'));
+    return response({datesheet_found:true,exams:[{course:'Calculus I',date:'12-10',start:'09:00',end:'12:00',room:'Hall A',needs_review:false,review_reason:null},{course:null,date:null,start:null,end:null,room:null,needs_review:false,review_reason:null}]});
+  });
+  assert(ok.exams.length===2&&ok.exams[0].date==='12-10'&&!ok.exams[0].needs_review&&ok.exams[1].needs_review);
+  let code='';
+  try{await extractExams('key','model','image',async()=>response({datesheet_found:true,exams:[{course:'X',date:'2026-13-40',start:null,end:null,room:null,needs_review:false,review_reason:null}]}));}catch(e){code=(e as ImportError).code;}
+  assert(code==='AI_INVALID_RESPONSE');
 });

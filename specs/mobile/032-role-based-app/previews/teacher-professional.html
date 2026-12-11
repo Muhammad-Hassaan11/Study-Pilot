@@ -1,0 +1,262 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Kaivo Overview preview</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FAFAF4;--surface:#FDFDF9;--ink:#091C30;--sec:#52677A;--border:#D8E1E1;--mint:#DCF3E2;--mintS:#ADDDBE;--accent:#103747;--onAccent:#E1F8E7;--gold:#FFC35C;--focus:#237760}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#ECEBE4;align-items:flex-start;font-family:'DM Sans',sans-serif;color:var(--ink);display:flex;justify-content:center;padding:28px}
+.phone{width:430px;height:932px;border-radius:58px;background:#0b0f0d;padding:13px;box-shadow:0 40px 80px rgba(0,0,0,.25)}
+.screen{width:100%;height:100%;border-radius:46px;background:var(--bg);overflow:hidden;position:relative}
+.status{height:50px;display:flex;align-items:center;justify-content:space-between;padding:8px 30px 0;font-weight:600;font-size:15px}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:20px;background:#000}
+.content{padding:6px 20px 0}
+.top{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.logo{width:34px;height:34px;border-radius:9px;background:#063E2B;display:flex;align-items:center;justify-content:center}
+.brand{font-family:'Plus Jakarta Sans';font-weight:800;font-size:20px;flex:1}
+.av{width:34px;height:34px;border-radius:17px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.date{font-size:11px;letter-spacing:1.5px;color:var(--sec);text-transform:uppercase}
+h1{font-family:'Plus Jakarta Sans';font-weight:800;font-size:27px;margin-top:2px}
+.muted{color:var(--sec);font-size:13px}
+.hero{margin-top:16px;border-radius:18px;background:var(--accent);padding:16px;color:#fff;position:relative;overflow:hidden}
+.hero .cap{font-size:10.5px;letter-spacing:1.4px;color:var(--mintS);font-weight:600}
+.hero .t{font-family:'Plus Jakarta Sans';font-weight:800;font-size:20px;margin-top:4px}
+.hero .s{font-size:13px;color:#cfe3da;margin-top:2px}
+.ring{position:absolute;right:16px;top:16px;width:58px;height:58px;border-radius:50%;border:5px solid rgba(255,255,255,.18);border-top-color:#7BE59A;border-right-color:#7BE59A;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pill{display:inline-block;margin-top:12px;background:var(--mint);color:var(--ink);border-radius:999px;padding:7px 14px;font-weight:600;font-size:12.5px}
+.sh{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px}
+.sh b{font-family:'Plus Jakarta Sans';font-size:18px}.sh span{font-size:12.5px;color:var(--sec)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--border)}.row:first-child{border-top:0}
+.row .tm{width:62px;font-size:12px;color:var(--sec)}
+.dot{width:10px;height:10px;border-radius:5px}
+.row .ti{font-weight:600;font-size:14.5px}.row .su{font-size:12px;color:var(--sec)}
+.chev{margin-left:auto;color:var(--sec)}
+.smart{display:flex;gap:10px;margin-top:18px}
+.sc{width:124px;padding:13px;border-radius:16px;background:var(--surface);border:1px solid var(--border)}
+.ic{width:32px;height:32px;border-radius:10px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-size:16px}
+.sc .v{font-family:'Plus Jakarta Sans';font-weight:800;font-size:18px;margin-top:8px}.sc .l{font-size:12px;color:var(--sec)}
+.ai{margin-top:16px;display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:16px;border:1px solid var(--border);background:var(--surface)}
+.spark{width:32px;height:32px;border-radius:16px;background:var(--gold);display:flex;align-items:center;justify-content:center}
+.ai span{flex:1;color:var(--sec);font-size:14.5px}
+.short{display:flex;justify-content:space-between;margin-top:18px}
+.sh2{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;font-size:12px}
+.circ{width:52px;height:52px;border-radius:26px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-size:22px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:84px;border-top:1px solid var(--border);background:var(--bg);display:flex;padding:6px 6px 20px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;border-radius:12px;margin:0 2px}
+.tab.on{background:var(--mint);font-weight:600}
+.aib{width:48px;height:48px;border-radius:24px;background:var(--gold);border:4px solid var(--bg);margin-top:-26px;display:flex;align-items:center;justify-content:center}
+.wk{display:flex;justify-content:space-between}
+.d{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:12px}
+.d span{font-size:11px;color:var(--sec)}.d b{font-family:'Plus Jakarta Sans';font-size:16px}
+.d i{display:flex;gap:3px;height:6px}.d em,.legend em{display:inline-block;width:6px;height:6px;border-radius:3px}
+.d.now{background:var(--accent);color:#fff}.d.now span{color:#cfe3da}
+em.c{background:var(--accent)}.d.now em.c{background:#7BE59A}em.g{background:var(--gold)}em.r{background:#D2453B}em.k{background:var(--focus)}
+.legend{display:flex;gap:14px;justify-content:center;margin-top:10px;font-size:11px;color:var(--sec)}.legend span{display:flex;align-items:center;gap:5px}
+.cal{width:46px;border-radius:10px;background:var(--mint);text-align:center;padding:5px 0}.cal b{display:block;font-family:'Plus Jakarta Sans';font-size:16px}.cal span{font-size:9.5px;color:var(--sec);font-weight:600}
+.chip{margin-left:auto;font-size:11px;font-weight:600;padding:4px 9px;border-radius:999px;background:var(--mint);white-space:nowrap}.chip.red{background:#FCE4E1;color:#B3261E}
+.phone{height:auto}.screen{height:auto}.tabs{position:relative;margin-top:16px}
+svg{display:block}
+
+.hero2{margin-top:16px;border-radius:22px;background:var(--accent);padding:18px;color:#fff}
+.hero2 .cap{font-size:10.5px;letter-spacing:1.4px;color:var(--mintS);font-weight:600;display:flex;justify-content:space-between}
+.hero2 .t{font-family:'Plus Jakarta Sans';font-weight:800;font-size:22px;margin-top:6px}
+.hero2 .s{font-size:13px;color:#cfe3da;margin-top:2px}
+.rail{position:relative;margin:22px 4px 6px;height:4px;border-radius:2px;background:rgba(255,255,255,.16)}
+.rail .fill{position:absolute;left:0;top:0;bottom:0;width:46%;border-radius:2px;background:#7BE59A}
+.rail .now{position:absolute;left:46%;top:-6px;width:16px;height:16px;border-radius:8px;background:#fff;border:4px solid #7BE59A;transform:translateX(-50%)}
+.stop{position:absolute;top:-4px;width:12px;height:12px;border-radius:6px;transform:translateX(-50%);border:2px solid var(--accent)}
+.lbl{display:flex;justify-content:space-between;font-size:10.5px;color:#cfe3da;margin-top:12px}
+.lbl div{text-align:center;width:25%}.lbl b{display:block;color:#fff;font-size:12px;font-weight:600}
+.btns{display:flex;gap:8px;margin-top:16px}.btns span{background:var(--mint);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:600;font-size:12.5px}.btns span.o{background:rgba(255,255,255,.12);color:#fff}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.b{border-radius:18px;padding:14px;background:var(--surface);border:1px solid var(--border);min-height:118px;display:flex;flex-direction:column}
+.b .k{font-size:10.5px;letter-spacing:1.2px;font-weight:700;color:var(--sec)}
+.b .big{font-family:'Plus Jakarta Sans';font-weight:800;font-size:34px;line-height:1;margin-top:10px}
+.b .big small{font-size:14px;font-weight:700}
+.b .n{font-weight:600;font-size:14px;margin-top:auto}.b .m{font-size:12px;color:var(--sec)}
+.b.exam{background:#FFF1DA;border-color:#F6DDB0;grid-row:span 2}
+.b.exam .bar{display:flex;gap:4px;margin-top:14px}.b.exam .bar i{flex:1;height:26px;border-radius:6px;background:#F6DDB0}.b.exam .bar i.on{background:var(--gold)}
+.b.mint{background:var(--mint);border-color:var(--mintS)}
+.tag{align-self:flex-start;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;background:#fff;margin-top:8px}
+
+.hello{display:flex;align-items:flex-end;justify-content:space-between}
+.wx{font-size:12px;color:var(--sec);text-align:right}
+.nx{margin-top:16px;border-radius:22px;background:var(--surface);border:1px solid var(--border);padding:16px;display:flex;gap:14px;align-items:center}
+.clock{width:64px;height:64px;border-radius:32px;background:conic-gradient(var(--focus) 0 70%,var(--mint) 0);display:flex;align-items:center;justify-content:center}
+.clock div{width:50px;height:50px;border-radius:25px;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans';font-weight:800;font-size:17px;line-height:1}.clock small{font-size:9px;color:var(--sec);font-family:'DM Sans';font-weight:600}
+.nx .cap{font-size:10.5px;letter-spacing:1.3px;color:var(--focus);font-weight:700}
+.nx .t{font-family:'Plus Jakarta Sans';font-weight:800;font-size:19px;margin-top:2px}.nx .s{font-size:12.5px;color:var(--sec)}
+.go{margin-left:auto;width:38px;height:38px;border-radius:19px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center}
+.strip{display:flex;gap:8px;margin-top:10px;overflow:hidden}
+.p{flex:0 0 auto;border-radius:14px;padding:9px 12px;background:var(--surface);border:1px solid var(--border);font-size:12px}
+.p b{display:block;font-size:13px}.p.done{opacity:.45;text-decoration:line-through}.p.gold{background:#FFF1DA;border-color:#F6DDB0}.p.now{background:var(--accent);color:#fff;border-color:var(--accent)}
+.week{display:flex;gap:10px;overflow:hidden}
+.wc{flex:0 0 132px;border-radius:18px;padding:13px;background:var(--surface);border:1px solid var(--border)}
+.wc .dd{display:flex;justify-content:space-between;font-size:11px;font-weight:700;color:var(--sec);letter-spacing:1px}
+.wc .n{font-weight:600;font-size:14px;margin-top:22px}.wc .m{font-size:11.5px;color:var(--sec)}
+.ai2{margin-top:18px;border-radius:22px;background:var(--accent);padding:14px;color:#fff}
+.ai2 .q{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border-radius:14px;padding:11px 12px;font-size:14px;color:#cfe3da}
+.sug{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.sug span{font-size:11.5px;padding:6px 10px;border-radius:999px;background:rgba(123,229,154,.16);color:#BFF0CE}
+
+.hd2{margin-top:4px;border-radius:24px;padding:18px;background:linear-gradient(135deg,#103747,#1d5a52);color:#fff;position:relative;overflow:hidden}
+.hd2:after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:75px;background:rgba(123,229,154,.12)}
+.hd2 .date{color:#9FD8C4}.hd2 h1{color:#fff;font-size:24px}
+.streak{display:inline-flex;align-items:center;gap:6px;margin-top:10px;background:rgba(255,195,92,.18);color:#FFD891;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600}
+.up{margin-top:14px;background:rgba(255,255,255,.1);border-radius:16px;padding:12px;display:flex;align-items:center;gap:12px}
+.up .tm{font-family:'Plus Jakarta Sans';font-weight:800;font-size:20px;line-height:1;text-align:center}.up .tm small{display:block;font-size:9.5px;color:#9FD8C4;font-family:'DM Sans';font-weight:600}
+.up .vl{width:1px;align-self:stretch;background:rgba(255,255,255,.18)}
+.up .t{font-weight:700;font-size:15px}.up .s{font-size:12px;color:#cfe3da}
+.up .go{margin-left:auto;background:#7BE59A;color:var(--ink);width:34px;height:34px}
+.ach{display:flex;gap:10px;overflow:hidden}
+.bd{flex:0 0 96px;border-radius:18px;padding:12px 8px;background:var(--surface);border:1px solid var(--border);text-align:center}
+.bd .em{width:46px;height:46px;margin:0 auto;border-radius:23px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.bd b{display:block;font-size:12.5px;margin-top:7px}.bd span{font-size:10.5px;color:var(--sec)}
+.bd.lock{opacity:.5}
+.prog{height:5px;border-radius:3px;background:var(--mint);margin-top:6px;overflow:hidden}.prog i{display:block;height:100%;background:var(--focus)}
+.life{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lf{border-radius:18px;padding:13px;display:flex;gap:10px;align-items:center;border:1px solid var(--border);background:var(--surface)}
+.lf .ic{flex:0 0 36px;height:36px;border-radius:12px}
+.lf b{display:block;font-size:13.5px}.lf span{font-size:11.5px;color:var(--sec)}
+.aiF{margin-top:18px;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--surface);border:1.5px solid var(--gold);box-shadow:0 6px 18px rgba(255,195,92,.25)}
+.aiF span{flex:1;font-size:14px;color:var(--sec)}.aiF .spark{width:38px;height:38px;border-radius:19px}
+
+.gr{display:flex;justify-content:space-between;align-items:center}
+.gr h1{font-size:25px}
+.fire{display:flex;flex-direction:column;align-items:center;background:#FFF1DA;border:1px solid #F6DDB0;border-radius:16px;padding:6px 10px;font-weight:800;font-family:'Plus Jakarta Sans';font-size:16px;line-height:1.1}.fire small{font-size:9.5px;font-family:'DM Sans';color:#9A6A12;font-weight:600}
+.nc{margin-top:14px;border-radius:22px;background:var(--mint);border:1px solid var(--mintS);padding:14px;display:flex;gap:14px}
+.tcol{background:var(--accent);color:#fff;border-radius:16px;width:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 0}
+.tcol b{font-family:'Plus Jakarta Sans';font-size:26px;line-height:1}.tcol span{font-size:10px;color:#9FD8C4;font-weight:600;letter-spacing:1px}
+.nc .cap{font-size:10.5px;letter-spacing:1.3px;color:var(--focus);font-weight:700}
+.nc .t{font-family:'Plus Jakarta Sans';font-weight:800;font-size:18px;margin-top:2px}
+.nc .meta{display:flex;gap:6px;margin-top:8px}.nc .meta span{font-size:11.5px;background:#fff;border-radius:999px;padding:4px 9px;font-weight:600}
+.cd{height:5px;border-radius:3px;background:rgba(16,55,71,.12);margin-top:10px}.cd i{display:block;width:72%;height:100%;border-radius:3px;background:var(--focus)}
+.dt{width:58px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:var(--surface);text-align:center}
+.dt span{display:block;background:var(--accent);color:#9FD8C4;font-size:10px;font-weight:700;letter-spacing:1.2px;padding:3px 0}
+.dt b{display:block;font-family:'Plus Jakarta Sans';font-size:22px;font-weight:800;padding:4px 0 0}.dt small{display:block;font-size:10px;color:var(--sec);padding-bottom:5px}
+.nc2{margin-top:14px;border-radius:24px;background:var(--accent);color:#fff;padding:18px;position:relative;overflow:hidden}
+.nc2 .wm{position:absolute;right:-18px;bottom:-30px;opacity:.08}
+.nc2 .row1{display:flex;justify-content:space-between;align-items:center}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:1.2px;color:#7BE59A}
+.live i{width:8px;height:8px;border-radius:4px;background:#7BE59A;box-shadow:0 0 0 4px rgba(123,229,154,.2)}
+.code{font-size:11px;font-weight:700;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:999px}
+.nc2 .big{font-family:'Plus Jakarta Sans';font-weight:800;font-size:28px;margin-top:10px;line-height:1.1}
+.nc2 .in{font-size:14px;color:#cfe3da;margin-top:4px}.nc2 .in b{color:#FFC35C}
+.tl{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:11.5px;color:#cfe3da}
+.tl .bar{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.14);position:relative}
+.tl .bar i{position:absolute;left:0;top:0;bottom:0;width:22%;border-radius:3px;background:linear-gradient(90deg,#7BE59A,#FFC35C)}
+.facts{display:flex;gap:8px;margin-top:14px}
+.facts div{flex:1;background:rgba(255,255,255,.08);border-radius:14px;padding:9px 10px}
+.facts span{display:block;font-size:10px;color:#9FD8C4;letter-spacing:1px;font-weight:600}.facts b{font-size:13.5px}
+
+.ed{display:flex;align-items:center;gap:14px;margin-top:2px}
+.ed .num{font-family:'Plus Jakarta Sans';font-weight:800;font-size:56px;line-height:.9;color:var(--accent);letter-spacing:-2px}
+.ed .side{border-left:2px solid var(--gold);padding-left:12px}
+.ed .side b{display:block;font-size:13px;letter-spacing:1.4px;text-transform:uppercase}
+.ed .side span{font-size:12px;color:var(--sec)}
+.hi{font-family:'Plus Jakarta Sans';font-weight:800;font-size:25px;margin-top:4px}.hi em{font-style:normal;color:var(--focus)}
+.tk{margin-top:14px;display:flex;border-radius:22px;overflow:hidden;filter:drop-shadow(0 10px 18px rgba(16,55,71,.18))}
+.tk .main{flex:1;background:var(--accent);color:#fff;padding:16px 16px 16px 18px;position:relative}
+.tk .stub{width:96px;background:#FFC35C;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;border-left:2px dashed rgba(16,55,71,.35)}
+.tk .stub:before,.tk .stub:after{content:"";position:absolute;left:-11px;width:20px;height:20px;border-radius:10px;background:var(--bg)}
+.tk .stub:before{top:-10px}.tk .stub:after{bottom:-10px}
+.tk .stub b{font-family:'Plus Jakarta Sans';font-size:32px;font-weight:800;line-height:1}.tk .stub span{font-size:10.5px;font-weight:700;letter-spacing:1.2px}
+.tk .stub small{margin-top:8px;font-size:10px;background:var(--accent);color:#fff;border-radius:999px;padding:3px 9px}
+.tk .k{font-size:10.5px;letter-spacing:1.4px;color:#7BE59A;font-weight:700}
+.tk .t{font-family:'Plus Jakarta Sans';font-weight:800;font-size:22px;margin-top:4px}
+.tk .c{font-size:12px;color:#9FD8C4}
+.tk .ff{display:flex;gap:18px;margin-top:14px}.tk .ff span{display:block;font-size:9.5px;letter-spacing:1.2px;color:#9FD8C4;font-weight:600}.tk .ff b{font-size:14px}
+</style></head><style>
+body{display:flex!important;gap:24px;align-items:flex-start;padding:20px!important;width:auto!important}
+.phone{height:auto}.screen{height:auto;padding-bottom:12px}
+.bk{display:flex;align-items:center;gap:10px;margin:4px 0 12px}.bk .bb{width:36px;height:36px;border-radius:18px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center}
+.sync{font-size:11.5px;color:var(--sec);display:flex;align-items:center;gap:6px;margin-top:4px}.sync i{width:7px;height:7px;border-radius:4px;background:var(--focus)}
+.seg{display:flex;gap:6px;margin:14px 0}.seg span{font-size:12.5px;font-weight:600;padding:7px 13px;border-radius:999px;background:var(--surface);border:1px solid var(--border)}.seg span.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.cc{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:13px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.cc .sw{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;font-family:'Plus Jakarta Sans'}
+.cc b{display:block;font-size:14.5px}.cc span{font-size:11.5px;color:var(--sec)}
+.cc .due{margin-left:auto;text-align:right;font-size:11px;font-weight:700}.cc .due small{display:block;color:var(--sec);font-weight:500}
+.tagL{font-size:10px;background:var(--mint);padding:2px 7px;border-radius:999px;font-weight:700;margin-left:6px;vertical-align:middle}
+.chd{border-radius:22px;background:var(--accent);color:#fff;padding:16px}
+.chd .c{font-size:11px;color:#7BE59A;font-weight:700;letter-spacing:1.2px}.chd .t{font-family:'Plus Jakarta Sans';font-weight:800;font-size:21px;margin-top:3px}.chd .s{font-size:12px;color:#cfe3da}
+.chd .info{display:flex;gap:8px;margin-top:12px}.chd .info span{font-size:11.5px;background:rgba(255,255,255,.1);padding:6px 10px;border-radius:999px}
+.wkl{margin-top:14px}.wh{display:flex;justify-content:space-between;align-items:center;padding:10px 2px}.wh b{font-size:15px}.wh span{font-size:11.5px;color:var(--sec)}
+.wh.cur b:after{content:"This week";margin-left:8px;font-size:10px;background:var(--gold);padding:3px 8px;border-radius:999px;vertical-align:middle}
+.it{display:flex;gap:11px;align-items:center;padding:11px 12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:7px}
+.it .ic2{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.it b{display:block;font-size:13.5px}.it span{font-size:11px;color:var(--sec)}
+.st{margin-left:auto;font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap}
+.closed{display:flex;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);margin-bottom:7px;font-size:13px}.closed span{color:var(--sec);font-size:11.5px}
+.dh{font-family:'Plus Jakarta Sans';font-weight:800;font-size:22px;margin-top:8px}
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.kv div{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:11px}.kv span{display:block;font-size:10px;letter-spacing:1px;color:var(--sec);font-weight:700}.kv b{font-size:14px}
+.big2{margin-top:14px;border-radius:18px;background:#FFF1DA;border:1px solid #F6DDB0;padding:14px;text-align:center}.big2 b{font-family:'Plus Jakarta Sans';font-size:30px}.big2 span{display:block;font-size:12px;color:var(--sec)}
+.note{margin-top:12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px;font-size:13px}.note span{display:block;font-size:10px;letter-spacing:1px;color:var(--sec);font-weight:700;margin-bottom:4px}
+.btn{margin-top:12px;border-radius:14px;padding:13px;text-align:center;font-weight:700;font-size:14px}
+.cap2{text-align:center;font-weight:700;margin-top:10px;font-size:14px;color:#333}
+</style></head><body></head><style>
+body{display:flex!important;width:max-content!important;margin:0!important;gap:22px;padding:20px!important}
+.grid6{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g6{border-radius:16px;padding:12px 6px;text-align:center;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:600}
+.g6 i{display:block;font-style:normal;width:40px;height:40px;margin:0 auto 6px;border-radius:13px;font-size:19px;line-height:40px}
+.stat3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.stat3 div{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px}.stat3 b{font-family:'Plus Jakarta Sans';font-size:20px;display:block}.stat3 span{font-size:11px;color:var(--sec)}
+.tabbar{position:relative;margin-top:14px;height:74px;border-top:1px solid var(--border);background:var(--bg);display:flex;padding:6px 6px 14px}
+.tabbar div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;border-radius:12px;margin:0 2px}
+.tabbar .on{background:var(--mint);font-weight:700}
+.tabbar .ai{width:46px;height:46px;border-radius:23px;background:var(--gold);border:4px solid var(--bg);margin-top:-24px;display:flex;align-items:center;justify-content:center}
+.rolechip{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:1px;padding:4px 9px;border-radius:999px;background:var(--mint);color:var(--focus)}
+.task{display:flex;align-items:center;gap:11px;padding:11px 12px;background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:7px}
+.task .cbx{width:20px;height:20px;border-radius:6px;border:2px solid var(--border)}.task.dn .cbx{background:var(--focus);border-color:var(--focus)}.task.dn b{text-decoration:line-through;color:var(--sec)}
+.task b{font-size:13.5px;display:block}.task span{font-size:11px;color:var(--sec)}
+.pr{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;margin-left:auto}
+.fab{margin-top:14px;border-radius:18px;background:var(--accent);color:#fff;padding:14px;display:flex;align-items:center;gap:12px}
+.fab .pl{width:38px;height:38px;border-radius:19px;background:var(--gold);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+.fab b{display:block;font-size:15px}.fab span{font-size:12px;color:#cfe3da}
+.mini{display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--border);background:var(--surface);border-radius:14px;margin-top:8px}
+.mini b{font-size:14px;display:block}.mini span{font-size:11.5px;color:var(--sec)}
+.lmsbar{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--sec);background:#F2FBF5;border:1px solid var(--mintS);border-radius:12px;padding:8px 10px}
+</style><body><div><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● 82%</span></div><div class="content"><span class="rolechip">TEACHER</span>
+<div class="hi" style="margin-top:6px">Good morning, <em>Ms Meerab.</em></div>
+<div class="tk"><div class="main"><div class="k">YOU TEACH NEXT · CSC-105 LAB</div><div class="t">Programming Fund.</div><div class="c">Section 2603-1453 · 45 students</div>
+<div class="ff"><div><span>TIME</span><b>10:30 AM</b></div><div><span>ROOM</span><b>SF-201</b></div><div><span>ENDS</span><b>11:30</b></div></div></div>
+<div class="stub"><span>IN</span><b>40</b><span>MIN</span><small>QR attend ›</small></div></div>
+<div class="sh"><b>Today</b><span>Teaching ›</span></div>
+<div class="card">
+<div class="row"><div class="tm">12:00 PM</div><div class="dot" style="background:var(--focus)"></div><div><div class="ti">Department meeting</div><div class="su">Agenda · 3 action items</div></div><span class="chev">›</span></div>
+<div class="row"><div class="tm">2:00 PM</div><div class="dot" style="background:var(--gold)"></div><div><div class="ti">Office hours</div><div class="su">2 students booked</div></div><span class="chev">›</span></div>
+<div class="row"><div class="tm">4:00 PM</div><div class="dot" style="background:var(--accent)"></div><div><div class="ti">Programming Fund. · Theory</div><div class="su">SF-212 · 52 students</div></div><span class="chev">›</span></div></div>
+<div class="sh"><b>Keep an eye on</b><span></span></div>
+<div class="bento"><div class="b exam"><div class="k">CONFERENCE</div><div class="big">6<small> days</small></div><div class="bar"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></div><div class="n" style="margin-top:auto">ICET 2027 · full paper</div><div class="m">Status: Draft</div></div>
+<div class="b"><div class="k">CLOSING TONIGHT</div><div class="n">lab manual 10</div><div class="m">CSC-105 Lab · LMS</div></div>
+<div class="b mint"><div class="k">REIMBURSEMENT</div><div class="n">Workshop travel</div><div class="m">Submitted · pending</div></div></div></div><div class="tabbar"><div class="on">⌂<span>Overview</span></div><div>🧑‍🏫<span>Teaching</span></div><div><div class="ai">✦</div><span>AI</span></div><div>👛<span>Hisaab</span></div><div>•••<span>More</span></div></div></div></div><div class="cap2">Teacher · Overview</div></div><div><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● 82%</span></div><div class="content"><div class="hi" style="margin-top:6px">Teaching</div>
+<div class="lmsbar">🔗 SHU LMS · teacher access in 3 courses</div>
+<div class="fab"><div class="pl">+</div><div><b>Create for a class</b><span>Assignment, quiz or project</span></div></div>
+<div class="grid6" style="margin-top:14px">
+<div class="g6"><i style="background:var(--mint)">📅</i>Timetable</div><div class="g6"><i style="background:#FFF1DA">✅</i>Attendance</div><div class="g6"><i style="background:#E3ECF7">⏰</i>Office hours</div>
+<div class="g6"><i style="background:#F3E8FB">🤝</i>Meetings</div><div class="g6"><i style="background:#FFE4DC">🎤</i>Conferences</div><div class="g6"><i style="background:var(--mint)">📢</i>Announce</div></div>
+<div class="sh"><b>My classes</b><span>3</span></div>
+<div class="mini"><div><b>Programming Fund. · Lab</b><span>Mon 10:30 · SF-201 · 45 students</span></div><span style="font-size:20px">›</span></div>
+<div class="mini"><div><b>Programming Fund.</b><span>Wed 4:00 · SF-212 · 52 students</span></div><span style="font-size:20px">›</span></div>
+<div class="mini"><div><b>Intro to Computing</b><span>Thu 8:30 · SF-205 · 40 students</span></div><span style="font-size:20px">›</span></div>
+<div class="stat3"><div><b>94%</b><span>Avg attendance</span></div><div><b>2</b><span>Live tasks</span></div><div><b>1</b><span>Quiz scheduled</span></div></div></div><div class="tabbar"><div class="on">⌂<span>Overview</span></div><div>🧑‍🏫<span>Teaching</span></div><div><div class="ai">✦</div><span>AI</span></div><div>👛<span>Hisaab</span></div><div>•••<span>More</span></div></div></div></div><div class="cap2">Teacher · Teaching hub</div></div><div><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● 82%</span></div><div class="content"><span class="rolechip" style="background:#E3ECF7;color:#1D4E89">PROFESSIONAL</span>
+<div class="hi" style="margin-top:6px">Good morning, <em>Hamza.</em></div>
+<div class="tk"><div class="main"><div class="k">NEXT MEETING · GOOGLE MEET</div><div class="t">Sprint planning</div><div class="c">Product team · 6 people</div>
+<div class="ff"><div><span>TIME</span><b>11:00 AM</b></div><div><span>LENGTH</span><b>45 min</b></div><div><span>AGENDA</span><b>4 items</b></div></div></div>
+<div class="stub"><span>IN</span><b>25</b><span>MIN</span><small>Join ›</small></div></div>
+<div class="sh"><b>Today's tasks</b><span>Work ›</span></div>
+<div class="task dn"><div class="cbx"></div><div><b>Review PR #214</b><span>Kaivo app</span></div></div>
+<div class="task"><div class="cbx"></div><div><b>Finish Q4 report</b><span>Due 5:00 PM</span></div><span class="pr" style="background:#FCE4E1;color:#B3261E">High</span></div>
+<div class="task"><div class="cbx"></div><div><b>Send invoice to client</b><span>Freelance · Rs 45,000</span></div><span class="pr" style="background:#FFF1DA">Money</span></div>
+<div class="sh"><b>Keep an eye on</b><span></span></div>
+<div class="bento"><div class="b exam" style="background:#E3ECF7;border-color:#C9D8EE"><div class="k">FOLLOW-UPS</div><div class="big">3<small> waiting</small></div><div class="n" style="margin-top:auto">Sara (design) · Ali (HR)</div><div class="m">Oldest: 4 days ago</div></div>
+<div class="b"><div class="k">CERTIFICATE</div><div class="n">AWS Cloud Practitioner</div><div class="m">Exam in 12 days</div></div>
+<div class="b mint"><div class="k">AFTER WORK</div><div class="n">Gym · leg day</div><div class="m">7:00 PM</div></div></div></div><div class="tabbar"><div class="on">⌂<span>Overview</span></div><div>💼<span>Work</span></div><div><div class="ai">✦</div><span>AI</span></div><div>👛<span>Hisaab</span></div><div>•••<span>More</span></div></div></div></div><div class="cap2">Professional · Overview</div></div><div><div class="phone"><div class="screen"><div class="island"></div><div class="status"><span>9:41</span><span>●●● 82%</span></div><div class="content"><div class="hi" style="margin-top:6px">Work</div>
+<div class="seg"><span class="on">Today</span><span>This week</span><span>Projects</span></div>
+<div class="grid6">
+<div class="g6"><i style="background:var(--mint)">✅</i>Tasks</div><div class="g6"><i style="background:#E3ECF7">📁</i>Projects</div><div class="g6"><i style="background:#F3E8FB">🤝</i>Meetings</div>
+<div class="g6"><i style="background:#FFF1DA">↩️</i>Follow-ups</div><div class="g6"><i style="background:#FFE4DC">🧑‍🤝‍🧑</i>Contacts</div><div class="g6"><i style="background:var(--mint)">⏱️</i>Focus</div></div>
+<div class="sh"><b>Projects</b><span>See all ›</span></div>
+<div class="mini"><div><b>Kaivo mobile app</b><span>8 of 12 tasks · due 20 Dec</span><div class="prog" style="width:180px"><i style="width:66%"></i></div></div><span style="font-size:20px">›</span></div>
+<div class="mini"><div><b>Client website · Freelance</b><span>3 of 9 tasks · due 5 Jan</span><div class="prog" style="width:180px"><i style="width:33%"></i></div></div><span style="font-size:20px">›</span></div>
+<div class="sh"><b>Meetings this week</b><span>4</span></div>
+<div class="it"><div class="ic2" style="background:#F3E8FB">🤝</div><div><b>Sprint planning</b><span>Today 11:00 · 2 action items for you</span></div></div>
+<div class="it"><div class="ic2" style="background:#F3E8FB">🤝</div><div><b>1:1 with manager</b><span>Fri 3:00 · notes ready</span></div></div></div><div class="tabbar"><div class="on">⌂<span>Overview</span></div><div>💼<span>Work</span></div><div><div class="ai">✦</div><span>AI</span></div><div>👛<span>Hisaab</span></div><div>•••<span>More</span></div></div></div></div><div class="cap2">Professional · Work hub</div></div></body></html>

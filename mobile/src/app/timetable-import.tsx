@@ -16,7 +16,8 @@ import { useStudyTheme } from '@/theme/provider';
 import { days } from '@/features/timetable-import/schema';
 import { conflicts, draftFor, linkCourses, newCourses, proposalErrors, saveImport, startFor, withNewCourses, type Proposal } from '@/features/timetable-import/model';
 import type { Change, Course } from '@/features/courses/model';
-import { discardImage, pickTimetable, scanTimetable, type ImportImage } from '@/features/timetable-import/image';
+import { discardImage, pickTimetable, scanTimetableSmart, type ImportImage } from '@/features/timetable-import/image';
+import { useSmartSettings } from '@/features/smart/use-smart-settings';
 
 export default function ImportRoute() {
   const {account}=useFoundation();
@@ -31,6 +32,8 @@ function ImportScreen() {
   const [until,setUntil]=useState(()=>period?.end||addDays(from,112));
   const [step,setStep]=useState<1|2|3>(1),[image,setImage]=useState<ImportImage|null>(null),[rows,setRows]=useState<Proposal[]>([]);
   const [edit,setEdit]=useState<Proposal|null>(null),[photo,setPhoto]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[acknowledged,setAcknowledged]=useState(''),[done,setDone]=useState(false);
+  const [offline,setOffline]=useState(''),[scanSource,setScanSource]=useState<'device'|'ai'|null>(null);
+  const smart=useSmartSettings(), onDevice=!!smart.value?.photoScan;
   const [accepted,setAccepted]=useState(0),[started,setStarted]=useState(false),[total,setTotal]=useState(0),[reloaded,setReloaded]=useState(false),[courseCount,setCourseCount]=useState(0);
   const pending=useRef<PlannerChange[]>([]), cursor=useRef(0), lock=useRef(false), source=useRef<ImportImage|null>(null), abort=useRef<AbortController|null>(null), alive=useRef(true);
   // Courses this import adds, with fixed operation ids so a retry never creates a course twice.
@@ -50,17 +53,20 @@ function ImportScreen() {
     try {
       const result=await pickTimetable(camera);
       if(!alive.current){discardImage(result);return;}
-      if(result){discardImage(source.current);source.current=result;setImage(result);}
+      if(result){discardImage(source.current);source.current=result;setImage(result);setOffline('');}
     }catch(e){if(alive.current)setError((e as Error).message);}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
-  async function scan() {
-    if(!image||lock.current)return;lock.current=true;setBusy(true);setError('');
+  // On-device first (spec 029 REQ-OCR); "Scan with AI" sends the same photo to the existing server scan.
+  async function scan(forceAi=false) {
+    if(!image||lock.current)return;lock.current=true;setBusy(true);setError('');setOffline('');
     const controller=new AbortController();abort.current=controller;
     const timer=setTimeout(()=>controller.abort(),60000);
     try{
-      const result=await scanTimetable(image,controller.signal);
+      const outcome=await scanTimetableSmart(image,controller.signal,{onDevice,forceAi});
       if(!alive.current||controller.signal.aborted)return;
+      if('offline' in outcome){setOffline(outcome.offline);setStep(1);return;}
+      const result=outcome.result;setScanSource(outcome.source);
       setRows(linkCourses(result.classes.map(c=>({...c,id:randomUUID(),courseId:'',reviewed:false,skipped:false})),academics,selectedPeriod,randomUUID));
       setStep(2);
     }catch(e){if(alive.current)setError(controller.signal.aborted?'Scan stopped. You can scan again whenever you are ready.':(e as Error).message);}
@@ -107,23 +113,26 @@ function ImportScreen() {
     const next=linkCourses(rows.map(r=>r.id===edit.id?{...edit,reviewed:true}:r),academics,selectedPeriod,randomUUID);
     const problems=proposalErrors(next.find(r=>r.id===edit.id)!,withNewCourses(next,academics,selectedPeriod),timezone,from,until);
     if(problems.length){setError(problems.join(' '));return;}setRows(next);setEdit(null);setError('');
-  }}/>:step===1?<Button title={busy?'Reading your timetable…':'Scan timetable'} busy={busy} disabled={!image||!period} onPress={()=>void scan()}/>:step===2?<Button title="Continue to final review" disabled={invalid||!selected.length} onPress={()=>{setError('');setStep(3);}}/>:<Button title={started?`Resume import (${accepted}/${total})`:`Add ${selected.length} ${selected.length===1?'class':'classes'}`} busy={busy} disabled={!started&&(invalid||!selected.length||issues.some(i=>i.kind!=='overlap')||(issues.length>0&&!ack))} onPress={()=>void confirm()}/>;
+  }}/>:step===1?<Button title={busy?'Reading your timetable…':'Scan timetable'} busy={busy} disabled={!image||!period||!smart.ready} onPress={()=>void scan()}/>:step===2?<Button title="Continue to final review" disabled={invalid||!selected.length} onPress={()=>{setError('');setStep(3);}}/>:<Button title={started?`Resume import (${accepted}/${total})`:`Add ${selected.length} ${selected.length===1?'class':'classes'}`} busy={busy} disabled={!started&&(invalid||!selected.length||issues.some(i=>i.kind!=='overlap')||(issues.length>0&&!ack))} onPress={()=>void confirm()}/>;
   return <Screen tab="Timetable" footer={footer}>
-    <PageHeader title="StudyPilot" back={back}/>
+    <PageHeader title="Kaivo" back={back}/>
     <View style={{gap:18}}>
       <Txt variant="small">{step} of 3 · {timezone}</Txt>
       <Txt variant="title">{edit?'Check the details':step===1?'Import your timetable':step===2?'Review your classes':'Ready to add'}</Txt>
       {!!error&&<Notice error>{error}</Notice>}
+      {!!offline&&!edit&&step===1&&<Notice>{offline}</Notice>}
       {image&&<Card style={{padding:10,gap:8}}><Image source={{uri:image.uri}} accessibilityLabel="Selected timetable photo" resizeMode="contain" style={{width:'100%',height:step===1?240:130}}/><Button secondary title="View photo" onPress={()=>setPhoto(true)}/></Card>}
       {step===1&&!edit&&<>
         {period?<Txt variant="small">Courses from the photo are added to {period.name} in My Courses.</Txt>:<><Notice>Add an academic period, like Fall 2026, before scanning. New courses from the photo are saved in it.</Notice><Button secondary title="Add academic period" onPress={()=>router.push('/period-editor')}/></>}
         <Txt variant="muted">Take a clear photo or choose a screenshot. We’ll prepare classes for you to review.</Txt>
         <View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title="Take photo" disabled={busy} onPress={()=>void pick(true)}/></View><View style={{flex:1}}><Button secondary title="Choose image" disabled={busy} onPress={()=>void pick(false)}/></View></View>
         <Card style={{padding:18,gap:12}}><Txt variant="section">For best results</Txt><Txt>Keep the full table visible.</Txt><Txt>Avoid blur and shadows.</Txt><Txt>Use one timetable per import.</Txt></Card>
-        <Txt variant="small">Scanning sends this image to our AI service. StudyPilot does not store the uploaded photo on its server.</Txt>
+        <Txt variant="small">{onDevice?'Kaivo first reads the photo on this phone. If it can’t, scanning sends the image to our AI service.':'Scanning sends this image to our AI service.'} Kaivo does not store the uploaded photo on its server.</Txt>
+        {!!offline&&<Button secondary title="Scan with AI" disabled={busy||!image||!period} onPress={()=>void scan(true)}/>}
         {busy&&<Button secondary title="Stop waiting" onPress={()=>abort.current?.abort()}/>}
       </>}
       {step===2&&!edit&&<>
+        {scanSource==='device'&&!started&&<><Txt variant="small">Read on this phone. If something looks off, scan the same photo with AI.</Txt><Button secondary title="Scan with AI" disabled={busy} onPress={()=>void scan(true)}/></>}
         <Notice>{selected.length} selected · {selected.filter(r=>proposalErrors(r,planned,timezone,from,until).length).length} need review{adding.length?` · ${adding.length} new ${adding.length===1?'course':'courses'}`:''}</Notice>
         {/* Classes repeat weekly across the academic period; dates are asked only when the period has none. */}
         {period?.start&&period?.end?<Txt variant="small">Classes repeat weekly until {period.end}. Courses not in My Courses yet are added there when you confirm.</Txt>:<>

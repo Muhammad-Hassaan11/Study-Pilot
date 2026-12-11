@@ -83,6 +83,6 @@ export default function ClubPostView() {
     <Dialog visible={confirm === 'report'} title="Report this post" onClose={() => setConfirm('')} actions={<View style={{ gap: 10 }}>
       <Field label="What is wrong with it?" value={detail} onChangeText={setDetail} maxLength={4000} multiline />
       <Button title="Send report" danger busy={busy} disabled={!detail.trim()} onPress={() => void report()} /><Button title="Cancel" secondary onPress={() => setConfirm('')} />
-    </View>}>Reports go to the StudyPilot team.</Dialog>
+    </View>}>Reports go to the Kaivo team.</Dialog>
   </Screen>;
 }

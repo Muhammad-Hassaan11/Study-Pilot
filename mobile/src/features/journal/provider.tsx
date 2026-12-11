@@ -49,3 +49,5 @@ function Owned({owner,children}:{owner:string;children:ReactNode}){
  return <Context.Provider value={{syncMessage,entries:store.entries.filter(e=>!e.deleted),conflicts:store.conflicts,ready,pending:store.pending.length,error,save,remove,removeAll,retry,keepBoth,activate}}>{children}</Context.Provider>;
 }
 export function useJournal(){const value=useContext(Context);if(!value)throw new Error('JournalProvider missing');const {activate}=value;useEffect(()=>{activate();},[activate]);return value;}
+// Overview: read the locally loaded entries without starting a sync (spec 028/030).
+export function useJournalPassive(){return useContext(Context);}

@@ -65,7 +65,10 @@ function Datesheet() {
       <Txt variant="muted">{next.location || 'Location not set'}{academic.courses.find(course => course.id === next.courseId)?.code ? ` · ${academic.courses.find(course => course.id === next.courseId)!.code}` : ''}</Txt>
     </Touch></Card> : <Card style={{ padding: 18, gap: 6 }}><Txt variant="section">No upcoming exams</Txt><Txt variant="muted">Add an exam to plan what comes next.</Txt></Card>}
     {!selectedExams.length && <Txt variant="muted">No exams on {dateLabel(selected, { day: 'numeric', month: 'short' })}.</Txt>}
-    <Button title="Add exam" secondary onPress={() => router.push({ pathname: '/deadline-editor', params: { type: 'Exam' } })} />
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flex: 1 }}><Button title="Import from photo" secondary icon={<Icon name="upload" size={17} />} onPress={() => router.push('/exam-import' as never)} /></View>
+      <View style={{ flex: 1 }}><Button title="Add exam" secondary onPress={() => router.push({ pathname: '/deadline-editor', params: { type: 'Exam' } })} /></View>
+    </View>
   </View></>;
   return <ListScreen tab="Exams" data={rows} keyExtractor={entry => entry.key} header={header} footer={<Txt variant="small">Times shown in {zone}. Open an exam to edit its details.</Txt>} renderItem={entry => {
     if (!entry.exam) return <Txt variant="section" accessibilityRole="header">{entry.title}</Txt>;

@@ -1,0 +1,102 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Kaivo logos: all 15</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--z:1}
+body{margin:0;background:#F4F6F1;font-family:'DM Sans',sans-serif;color:#091C30}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #D8E1E1;padding:14px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+header b{font-family:'Plus Jakarta Sans';font-size:20px}
+label{display:flex;gap:10px;align-items:center;font-weight:600}
+input[type=range]{width:220px}
+.btn{border:1px solid #D8E1E1;background:#fff;border-radius:999px;padding:8px 14px;cursor:pointer;font:600 14px 'DM Sans'}
+.btn.on{background:#063E2B;color:#fff;border-color:#063E2B}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(340px*var(--z)),1fr));gap:22px;padding:24px}
+.c{background:#fff;border:1px solid #D8E1E1;border-radius:20px;overflow:hidden;cursor:zoom-in;transition:box-shadow .2s}
+.c:hover{box-shadow:0 10px 30px rgba(6,62,43,.15)}
+.bgdark .c{background:#07120D;border-color:#1D3A2B}.bgdark .word{color:#F2EFE6}.bgdark p{color:#8FA79A}.bgdark h3{color:#F2EFE6}
+.hero{display:flex;align-items:center;justify-content:center;gap:calc(14px*var(--z));padding:calc(34px*var(--z)) 10px}
+.word{font-family:'Plus Jakarta Sans';font-weight:800;font-size:calc(46px*var(--z));letter-spacing:-2px}
+.info{padding:12px 18px;border-top:1px solid #EEF2EE}.bgdark .info,.bgdark .sz{border-color:#1D3A2B}
+h3{margin:0;font-family:'Plus Jakarta Sans';font-size:18px}p{margin:4px 0 0;font-size:13.5px;color:#52677A;line-height:1.45}
+.sz{display:flex;gap:14px;align-items:flex-end;padding:12px 18px;border-top:1px solid #EEF2EE;font-size:12px;color:#52677A}
+#big{position:fixed;inset:0;background:rgba(7,18,13,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:28px;z-index:10;cursor:zoom-out;color:#F2EFE6;text-align:center;padding:20px}
+#big .row{display:flex;gap:40px;align-items:center;flex-wrap:wrap;justify-content:center}
+#big .tiny{display:flex;gap:22px;align-items:flex-end}
+#big h2{font-family:'Plus Jakarta Sans';margin:0;font-size:30px}#big p{color:#B6CFC2;max-width:640px;font-size:17px}
+.nav{position:fixed;top:50%;font-size:42px;color:#fff;background:none;border:0;cursor:pointer;z-index:11;display:none}
+</style></head><body>
+<header><b>Kaivo · 15 logo concepts</b>
+<label>Zoom <input id="z" type="range" min="0.7" max="2.2" step="0.1" value="1"><span id="zv">100%</span></label>
+<button class="btn" id="bg">Dark background</button>
+<span style="color:#52677A;font-size:14px">Kisi logo par click karein: bada dikhega, ← → se agla/pichla, Esc se band</span></header>
+<div class="grid" id="w"></div>
+<div id="big"></div>
+<script>
+const C = {
+ A:{t:'A · Moment K',d:'K ki upar wali bazu ek chamakte dot tak jati hai: "sahi lamha".',bg:'#063E2B',
+  m:`<path d="M32 24v48" stroke="#7BE59A" stroke-width="10" stroke-linecap="round"/><path d="M38 50L62 26M44 52L64 72" stroke="#F2EFE6" stroke-width="10" stroke-linecap="round"/><circle cx="68" cy="24" r="7" fill="#7BE59A"/>`,
+  s:`<path d="M32 24v48M38 50L62 26M44 52L64 72" stroke="#7BE59A" stroke-width="14" stroke-linecap="round"/>`},
+ B:{t:'B · Orbit',d:'Beech ka dot aap, aage badhta orbit aapki padhai, paisa, sehat aur career.',bg:'#063E2B',
+  m:`<path d="M48 20A28 28 0 1 1 22.4 59.4" fill="none" stroke="#7BE59A" stroke-width="9" stroke-linecap="round"/><circle cx="22.4" cy="59.4" r="8" fill="#F2EFE6"/><circle cx="48" cy="48" r="9" fill="#7BE59A"/>`,
+  s:`<path d="M48 20A28 28 0 1 1 22.4 59.4" fill="none" stroke="#7BE59A" stroke-width="14" stroke-linecap="round"/>`},
+ C:{t:'C · Forward V',d:'"vo" ka V jiski bazu upar ke arrow mein badalti hai: aage aur upar.',bg:'#7BE59A',
+  m:`<path d="M26 30L48 66L70 30" fill="none" stroke="#063E2B" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M60 22H72V34" fill="none" stroke="#063E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
+  s:`<path d="M26 30L48 66L70 30" fill="none" stroke="#063E2B" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>`},
+ D:{t:'D · Sunrise',d:'Line ke upar <b>ugta hua sooraj</b>: naya din, sahi waqt par shuru. Andar ki do kirnein ek halka sa K banati hain.',bg:'#063E2B',
+  m:`<path d="M20 64h56" stroke="#F2EFE6" stroke-width="7" stroke-linecap="round"/><path d="M28 64a20 20 0 0 1 40 0" fill="#7BE59A"/><path d="M48 22v10M27 30l6 7M69 30l-6 7" stroke="#7BE59A" stroke-width="6" stroke-linecap="round"/>`,
+  s:`<path d="M18 66h60" stroke="#F2EFE6" stroke-width="10" stroke-linecap="round"/><path d="M26 66a22 22 0 0 1 44 0" fill="#7BE59A"/>`},
+ E:{t:'E · KV Monogram',d:'<b>K</b> aur <b>V</b> ek hi line mein jude hain. K ki bazu hi V ban jati hai, jaise "kai" aur "vo" ka milap.',bg:'#091C30',
+  m:`<path d="M26 22v52" stroke="#F2EFE6" stroke-width="9" stroke-linecap="round"/><path d="M60 22L34 50l20 24 20-46" fill="none" stroke="#7BE59A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`,
+  s:`<path d="M26 22v52" stroke="#F2EFE6" stroke-width="13" stroke-linecap="round"/><path d="M62 22L36 50l20 24 18-44" fill="none" stroke="#7BE59A" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>`},
+ F:{t:'F · AI Spark',d:'Rounded <b>k</b> ke saath ek <b>chamakta sitara</b>, jo app ke gold AI button wala sparkle hai. AI saathi ki pehchaan.',bg:'#F2EFE6',
+  m:`<path d="M30 20v56" stroke="#063E2B" stroke-width="10" stroke-linecap="round"/><path d="M34 54c10 0 16-8 22-16M40 56l16 18" fill="none" stroke="#063E2B" stroke-width="10" stroke-linecap="round"/><path d="M68 16l3.5 10.5L82 30l-10.5 3.5L68 44l-3.5-10.5L54 30l10.5-3.5z" fill="#FFC35C"/>`,
+  s:`<path d="M30 20v56M38 52l22-24M42 56l18 18" stroke="#063E2B" stroke-width="13" stroke-linecap="round"/><circle cx="70" cy="24" r="10" fill="#FFC35C"/>`},
+ G:{t:'G · Journey path',d:'Dotted <b>raasta</b> jo aakhir mein ek <b>jhande</b> par khatam hota hai. Har din ek qadam, manzil ki taraf.',bg:'#063E2B',
+  m:`<path d="M22 72c10 0 12-14 22-14s10-18 22-18" fill="none" stroke="#7BE59A" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 11"/><path d="M66 22v26" stroke="#F2EFE6" stroke-width="6" stroke-linecap="round"/><path d="M66 22h14l-5 6 5 6H66z" fill="#7BE59A"/><circle cx="22" cy="72" r="6" fill="#F2EFE6"/>`,
+  s:`<path d="M22 74c12 0 14-16 24-16s10-20 20-20" fill="none" stroke="#7BE59A" stroke-width="10" stroke-linecap="round"/><path d="M66 20h16l-5 7 5 7H66z" fill="#F2EFE6"/>`},
+ H:{t:'H · Time-check',d:'Ek ghari jiski <b>suiyan check mark</b> banati hain: kaam waqt par, aur ho gaya. Planner aur reminders ka seedha ishara.',bg:'#7BE59A',
+  m:`<circle cx="48" cy="48" r="28" fill="none" stroke="#063E2B" stroke-width="7"/><path d="M36 48l9 9 17-20" fill="none" stroke="#063E2B" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="20" r="4" fill="#063E2B"/>`,
+  s:`<circle cx="48" cy="48" r="30" fill="none" stroke="#063E2B" stroke-width="10"/><path d="M34 48l10 10 18-22" fill="none" stroke="#063E2B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>`},
+ I:{t:'I · Growth leaves',d:'Do <b>patte</b> mil kar V banate hain, aur beech se ek kopal upar nikalti hai. Zindagi ke har hissa mein growth, jaise Weekly Bloom.',bg:'#063E2B',dark:1,
+  m:`<path d="M48 74C30 70 20 52 22 32c16 2 26 14 26 30" fill="#7BE59A"/><path d="M48 74c18-4 28-22 26-42-16 2-26 14-26 30" fill="#B6EACB"/><path d="M48 74V44" stroke="#063E2B" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="24" r="6" fill="#F2EFE6"/>`,
+  s:`<path d="M48 76C28 72 18 52 20 30c18 2 28 16 28 34" fill="#7BE59A"/><path d="M48 76c20-4 30-24 28-46-18 2-28 16-28 34" fill="#B6EACB"/>`},
+ J:{t:'J · Kite (Patang)',d:'Basant ki <b>patang</b> jo upar uri ja rahi hai: azadi, unchai aur Pakistani rooh. Dor ka ek jhatka K jaisa mod leta hai.',bg:'#063E2B',
+  m:`<path d="M56 14l20 22-20 22-20-22z" fill="#7BE59A"/><path d="M56 14v44M36 36h40" stroke="#063E2B" stroke-width="3"/><path d="M56 58c-4 8-14 6-16 14s-8 10-14 8" fill="none" stroke="#F2EFE6" stroke-width="4" stroke-linecap="round"/>`,
+  s:`<path d="M54 12l24 26-24 26-24-26z" fill="#7BE59A"/><path d="M54 64c-6 10-16 8-22 18" fill="none" stroke="#F2EFE6" stroke-width="8" stroke-linecap="round"/>`},
+ K:{t:'K · North star',d:'Chaar kono wala <b>rehnuma sitara</b>: jab sab kuch bikhra ho, Kaivo raasta dikhata hai. Neeche ki lambi kiran K ka stem hai.',bg:'#091C30',
+  m:`<path d="M48 10l7 31 23 7-23 7-7 31-7-31-23-7 23-7z" fill="#F2EFE6"/><circle cx="48" cy="48" r="6" fill="#7BE59A"/>`,
+  s:`<path d="M48 8l9 31 29 9-29 9-9 31-9-31-29-9 29-9z" fill="#F2EFE6"/>`},
+ L:{t:'L · Life stack',d:'Teen <b>rounded layers</b>: padhai, paisa, sehat. Ek ke upar ek, saath mil kar K ki shakal. Har hissa apni jagah par.',bg:'#F2EFE6',
+  m:`<rect x="20" y="20" width="14" height="56" rx="7" fill="#063E2B"/><rect x="40" y="20" width="36" height="14" rx="7" fill="#7BE59A" transform="rotate(-30 40 34)"/><rect x="42" y="50" width="34" height="14" rx="7" fill="#FFC35C" transform="rotate(35 42 50)"/>`,
+  s:`<rect x="18" y="18" width="18" height="60" rx="9" fill="#063E2B"/><rect x="40" y="22" width="40" height="18" rx="9" fill="#7BE59A" transform="rotate(-30 40 40)"/><rect x="42" y="50" width="38" height="18" rx="9" fill="#FFC35C" transform="rotate(35 42 50)"/>`},
+ M:{t:'M · Endless loop',d:'Ek <b>loop</b> jo kabhi nahi tootta: subah ka plan, din ka kaam, raat ka review, phir naya din. Ek hi line, koi rukawat nahi.',bg:'#063E2B',
+  m:`<path d="M48 48c-8-12-26-12-26 0s18 12 26 0 26-12 26 0-18 12-26 0z" fill="none" stroke="#7BE59A" stroke-width="8" stroke-linecap="round"/><circle cx="74" cy="48" r="5" fill="#F2EFE6"/>`,
+  s:`<path d="M48 48c-9-14-30-14-30 0s21 14 30 0 30-14 30 0-21 14-30 0z" fill="none" stroke="#7BE59A" stroke-width="12"/>`},
+ N:{t:'N · Pulse up',d:'Ek <b>dhadkan ki line</b> jo aakhir mein <b>upar ke arrow</b> mein badal jati hai. Zindagi ki raftaar, aur har din pichle se behtar.',bg:'#7BE59A',
+  m:`<path d="M14 56h18l8-20 12 34 8-22 8 8h14" fill="none" stroke="#063E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M70 24h12v12" fill="none" stroke="#063E2B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M68 38l14-14" stroke="#063E2B" stroke-width="7" stroke-linecap="round"/>`,
+  s:`<path d="M12 58h18l10-24 12 34 10-26 8 8h14" fill="none" stroke="#063E2B" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`},
+ O:{t:'O · AI buddy',d:'Ek <b>chat bubble</b> jiske andar k hai, aur kone par ek chhota sa <b>sparkle</b>. Kaivo aapka saathi hai jo baat sunta hai.',bg:'#063E2B',dark:1,
+  m:`<path d="M18 30a14 14 0 0 1 14-14h32a14 14 0 0 1 14 14v22a14 14 0 0 1-14 14H40l-14 12V66a14 14 0 0 1-8-12z" fill="#7BE59A"/><path d="M38 28v28M42 44l12-12M45 46l10 10" stroke="#063E2B" stroke-width="6" stroke-linecap="round"/><path d="M70 14l2.5 6.5L79 23l-6.5 2.5L70 32l-2.5-6.5L61 23l6.5-2.5z" fill="#FFC35C"/>`,
+  s:`<path d="M16 28a14 14 0 0 1 14-14h36a14 14 0 0 1 14 14v26a14 14 0 0 1-14 14H40l-16 14V68a14 14 0 0 1-8-14z" fill="#7BE59A"/><path d="M38 28v28M42 44l14-14M45 46l12 12" stroke="#063E2B" stroke-width="9" stroke-linecap="round"/>`},
+};
+const keys=Object.keys(C);
+const icon=(k,s,body)=>`<svg width="${s}" height="${s}" viewBox="0 0 96 96"><rect width="96" height="96" rx="26" fill="${C[k].bg}"/>${body}</svg>`;
+function draw(){const z=+document.getElementById('z').value;document.documentElement.style.setProperty('--z',z);document.getElementById('zv').textContent=Math.round(z*100)+'%';
+ document.getElementById('w').innerHTML=keys.map(k=>{const c=C[k];return `<div class="c" data-k="${k}">
+ <div class="hero">${icon(k,Math.round(88*z),c.m)}<span class="word">kaivo</span></div>
+ <div class="info"><h3>${c.t}</h3><p>${c.d}</p></div>
+ <div class="sz">${icon(k,60,c.m)}${icon(k,32,c.s)}${icon(k,16,c.s)} app icon · 32px · 16px favicon</div></div>`}).join('');
+ document.querySelectorAll('.c').forEach(e=>e.onclick=()=>open(e.dataset.k));}
+let cur=null;const big=document.getElementById('big');
+function open(k){cur=k;const c=C[k];big.style.display='flex';big.innerHTML=`<h2>${c.t}</h2>
+ <div class="row">${icon(k,300,c.m)}<span style="font-family:'Plus Jakarta Sans';font-weight:800;font-size:110px;letter-spacing:-4px">kaivo</span></div>
+ <p>${c.d}</p><div class="tiny">${icon(k,128,c.m)}${icon(k,64,c.m)}${icon(k,48,c.s)}${icon(k,32,c.s)}${icon(k,16,c.s)}</div>
+ <p style="font-size:13px">← → agla / pichla · click ya Esc se band</p>`;}
+big.onclick=()=>{big.style.display='none';cur=null};
+document.addEventListener('keydown',e=>{if(!cur)return;const i=keys.indexOf(cur);
+ if(e.key==='Escape'){big.style.display='none';cur=null}
+ if(e.key==='ArrowRight')open(keys[(i+1)%keys.length]); if(e.key==='ArrowLeft')open(keys[(i-1+keys.length)%keys.length]);});
+document.getElementById('z').oninput=draw;
+document.getElementById('bg').onclick=e=>{document.body.classList.toggle('bgdark');e.target.classList.toggle('on')};
+draw();
+</script></body></html>

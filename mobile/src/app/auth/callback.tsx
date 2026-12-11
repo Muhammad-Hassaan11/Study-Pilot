@@ -20,5 +20,5 @@ export default function AuthCallback(){
     }
     void complete();
   },[params,refresh]);
-  return <Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">{error?'Let’s try again.':'Opening your workspace…'}</Txt>{!!error&&<><Notice error>{error}</Notice><Button title="Return to StudyPilot" onPress={()=>router.replace(account?'/settings':'/')}/></>}</View></Screen>;
+  return <Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">{error?'Let’s try again.':'Opening your workspace…'}</Txt>{!!error&&<><Notice error>{error}</Notice><Button title="Return to Kaivo" onPress={()=>router.replace(account?'/settings':'/')}/></>}</View></Screen>;
 }

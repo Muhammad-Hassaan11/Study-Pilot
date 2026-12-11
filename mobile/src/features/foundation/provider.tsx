@@ -7,7 +7,7 @@ import { getNetworkStateAsync } from 'expo-network';
 import { randomUUID } from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/lib/supabase';
-import { DEVICE_KEY, IdentityEpoch, newProfile, parseDeviceProfile, validTimezone, validateProfile, type Account, type Appearance, type Profile, type ProfileDraft } from './model';
+import { DEVICE_KEY, IdentityEpoch, newProfile, mergeProfileDetails, parseDeviceProfile, readProfileDetails, validTimezone, validateProfile, type Account, type Appearance, type Profile, type ProfileDraft } from './model';
 import { cancelFocusReminders } from '../study/reminder-runtime';
 import { cancelOwner as cancelPlannerReminders } from '../planner/schedule-platform';
 import { cancelOwner as cancelRoomReminders } from '../rooms/reminder-platform';
@@ -48,7 +48,7 @@ async function finishCleanup(raw:string){
   await AsyncStorage.removeItem(cleanupKey);
 }
 function fromRow(row: Record<string, unknown>): Profile {
-  return { id: String(row.id), name: String(row.display_name), university: String(row.university), timezone: String(row.study_timezone), appearance: row.appearance as Appearance, revision: Number(row.revision) };
+  return { id: String(row.id), name: String(row.display_name), university: String(row.university), timezone: String(row.study_timezone), appearance: row.appearance as Appearance, revision: Number(row.revision), ...readProfileDetails(row) };
 }
 export function FoundationProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Snapshot>(initial);
@@ -168,6 +168,10 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       const cleanup=await AsyncStorage.getItem(cleanupKey);
       if(cleanup){signingOut.current=true;try{await finishCleanup(cleanup);}finally{signingOut.current=false;}}
       if (supabase) {
+        // Open the saved workspace first: getSession() can wait on a token refresh, which takes
+        // 10–15 seconds to time out offline. The server check still runs straight after.
+        const knownOwner=await AsyncStorage.getItem(localOwnerKey).catch(()=>null);
+        if(knownOwner&&epoch.current.isCurrent(ticket))await loadOfflineOwner(knownOwner,undefined,ticket,true).catch(()=>false);
         const { data, error } = await supabase.auth.getSession();
         if (error) throw error;
         if (epoch.current.isCurrent(ticket)) await loadSession(data.session);
@@ -235,12 +239,13 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       let saved: Profile;
       if(Platform.OS!=='web'){
         const change:ProfileChange={operation:randomUUID(),id:owner.id,kind:'profile',revision:expectedRevision,
-          draft:{name:next.name,university:next.university,timezone:next.timezone,appearance:next.appearance}};
+          draft:{name:next.name,university:next.university,timezone:next.timezone,appearance:next.appearance,degree:next.degree,semester:next.semester,bio:next.bio}};
         saved=profileDocument(await saveOfflineChange(owner.id,'profile',change),owner.id);
       }else{
         if (!supabase) throw new Error('Sign-in is not configured.');
         const { data, error } = await supabase.rpc('save_student_profile', {
           expected_revision: expectedRevision, profile_name: next.name, profile_university: next.university, profile_timezone: next.timezone, profile_appearance: next.appearance,
+          profile_details: { degree: next.degree, semester: next.semester, bio: next.bio },
         });
         if (error) throw new Error(error.code === '40001' ? 'Your profile changed on another device. Reload it, review your draft, and try again.' : 'Your profile could not be saved. Your draft is still here.');
         saved = fromRow(data);
@@ -256,7 +261,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     if (Object.keys(validateProfile(draft)).length) throw new Error('Check the highlighted profile fields.');
     const current = stateRef.current.profile;
     if (!current) throw new Error('Open your workspace first.');
-    await persist({ ...current, name: draft.name.trim(), university: draft.university.trim(), timezone: draft.timezone.trim() }, revision);
+    await persist({ ...current, name: draft.name.trim(), university: draft.university.trim(), timezone: draft.timezone.trim(), ...mergeProfileDetails(current, draft) }, revision);
   };
   const setAppearance = async (appearance: Appearance) => {
     const current = stateRef.current.profile;
@@ -289,7 +294,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       await loadSession(data.session);
     } catch {
       throw new Error(original?.kind === 'anonymous' && !separate
-        ? 'Google could not be linked. If it belongs to another StudyPilot account, the accounts will stay separate. Your guest workspace is preserved.'
+        ? 'Google could not be linked. If it belongs to another Kaivo account, the accounts will stay separate. Your guest workspace is preserved.'
         : 'Google sign-in could not finish. Please try again.');
     } finally { busy.current = false; }
   };

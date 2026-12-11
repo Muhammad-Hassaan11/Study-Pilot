@@ -75,13 +75,14 @@ function Owned({ owner, available, children }: { owner: string; available: boole
 
   // Device reminders 30 minutes before events the user asked to be reminded about.
   const deviceOn = notifications.preferences.device && notifications.permission === 'granted';
+  const clubsOn = notifications.features.clubs;
   useEffect(() => {
     if (!owner || !reminders.supported || !notifications.ready || notifications.permission === 'unknown') return;
     let current = true;
-    const desired = deviceOn ? reminderList.map(r => ({ id: `club:${owner}:${r.event}`, target: `club-event:${r.club}:${r.event}`, at: r.at, title: '', timezone: 'UTC' })) : [];
+    const desired = deviceOn && clubsOn ? reminderList.map(r => ({ id: `club:${owner}:${r.event}`, target: `club-event:${r.club}:${r.event}`, at: r.at, title: '', timezone: 'UTC' })) : [];
     void reminders.reconcile(owner, desired, () => current).catch(() => {});
     return () => { current = false; };
-  }, [owner, reminderList, deviceOn, notifications.ready, notifications.permission]);
+  }, [owner, reminderList, deviceOn, clubsOn, notifications.ready, notifications.permission]);
 
   const reminded = useCallback((event: string) => reminderList.some(r => r.event === event), [reminderList]);
   const toggleReminder = useCallback(async (club: string, event: ClubEvent) => {

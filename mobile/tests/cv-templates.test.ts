@@ -20,9 +20,9 @@ function contrast(a: string, b: string) {
   return (x + 0.05) / (y + 0.05);
 }
 
-test('eight templates with the right filters', () => {
-  assert.deepEqual(TEMPLATES.map(t => t.id), ['classic', 'header-band', 'dark-sidebar', 'soft-sidebar', 'timeline', 'accent-minimal', 'section-bars', 'framed']);
-  assert.deepEqual(TEMPLATES.filter(t => t.photoSlot).map(t => t.id), ['header-band', 'dark-sidebar', 'soft-sidebar', 'timeline']);
+test('nine templates with the right filters', () => {
+  assert.deepEqual(TEMPLATES.map(t => t.id), ['classic', 'header-band', 'dark-sidebar', 'soft-sidebar', 'timeline', 'accent-minimal', 'section-bars', 'framed', 'horizon']);
+  assert.deepEqual(TEMPLATES.filter(t => t.photoSlot).map(t => t.id), ['header-band', 'dark-sidebar', 'soft-sidebar', 'timeline', 'horizon']);
   assert.deepEqual(TEMPLATES.filter(t => t.ats).map(t => t.id), ['classic', 'accent-minimal', 'section-bars']);
 });
 
@@ -91,7 +91,7 @@ test('the carousel sample fills empty parts only and is never the default', () =
   const mine = renderCv({ ...blank, name: 'Ali Raza' }, { sample: true }).html;
   assert.ok(mine.includes('Ali Raza') && !mine.includes('Zara Qureshi') && mine.includes('Campus Bus Tracker'));
   assert.ok(!renderCv(blank).html.includes('Zara Qureshi'));
-  assert.deepEqual(TEMPLATES.map(t => t.name), ['Scholar', 'Banner', 'Midnight', 'Meadow', 'Pathway', 'Spotlight', 'Compass', 'Gallery']);
+  assert.deepEqual(TEMPLATES.map(t => t.name), ['Scholar', 'Banner', 'Midnight', 'Meadow', 'Pathway', 'Spotlight', 'Compass', 'Gallery', 'Horizon']);
 });
 
 test('new fields: GitHub, portfolio switch, education grade without location, project links and tech, certificate link', () => {

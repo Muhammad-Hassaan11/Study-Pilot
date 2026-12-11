@@ -7,6 +7,8 @@ import { Icon } from '@/components/icon';
 import { fonts, layout } from '@/theme/tokens';
 import { useHisaab } from '@/features/hisaab/provider';
 import { parseSpend, type ParsedItem } from '@/features/hisaab/parser';
+import { useSmartSettings } from '@/features/smart/use-smart-settings';
+import { useCategorySuggestion } from '@/features/hisaab/use-suggestion';
 import { SHORT_NAME, canEditDate, goalSaved, learnWord, updateSettings } from '@/features/hisaab/model';
 import { activeGoal, etaLine, frequentItems, streak, summary, week } from '@/features/hisaab/stats';
 import { addDays, dayLabel, formatRs, isDate, longDate } from '@/features/hisaab/format';
@@ -101,14 +103,16 @@ function Report() {
           {!editable && <Notice>Reports older than 7 days can’t be changed.</Notice>}
           {(parsed.items.length > 0 || parsed.nothing) && <View style={cardStyle(colors)}>
             <Txt style={{ fontFamily: fonts.display, fontSize: 18, marginBottom: 6 }}>{parsed.nothing ? 'Nothing spent today 🙌' : `I found ${parsed.items.length} thing${parsed.items.length === 1 ? '' : 's'} · ${formatRs(parsed.total)}`}</Txt>
-            {parsed.items.map((item, i) => <Touch key={i} disabled={!editable} label={`${item.label}, ${catName(item.category)}, ${item.amount ? formatRs(item.amount) : 'no amount'}. Edit`} onPress={() => setEditing(i)} style={{ borderRadius: 10 }}>
+            {parsed.items.map((item, i) => <View key={i}><Touch disabled={!editable} label={`${item.label}, ${catName(item.category)}, ${item.amount ? formatRs(item.amount) : 'no amount'}. Edit`} onPress={() => setEditing(i)} style={{ borderRadius: 10 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
                 <Txt numberOfLines={2} style={{ flex: 1, fontSize: 15 }}>
                   {item.label} · <Txt style={{ fontSize: 15, color: item.uncertain ? colors.warningLabel : colors.ink, backgroundColor: item.uncertain ? colors.warningMuted : undefined }}>{item.uncertain ? 'Other ?' : catName(item.category)}</Txt> · {item.error === 'no-amount' ? <Txt style={{ fontSize: 15, color: colors.warningLabel, backgroundColor: colors.warningMuted }}>Add an amount</Txt> : item.error === 'range' ? <Txt style={{ fontSize: 15, color: colors.danger }}>Check amount</Txt> : formatRs(item.amount!)}
                 </Txt>
                 <CategoryBadge icon={store.categories.find(c => c.id === item.category)?.icon ?? 'dots'} name={catName(item.category)} size={30} />
               </View>
-            </Touch>)}
+            </Touch>
+              {editable && <RowSuggest item={item} onPick={category => editItem(i, { label: item.label, amount: item.amount, category })} />}
+            </View>)}
           </View>}
 
           {editable && <>
@@ -145,19 +149,30 @@ function Report() {
 function ItemSheet({ item, onClose, onSave, onDelete }: { item: ParsedItem; onClose: () => void; onSave: (next: { label: string; amount: number | null; category: string }) => void; onDelete: () => void }) {
   const hisaab = useHisaab(), { colors } = useHisaabColors();
   const [label, setLabel] = useState(item.label), [amount, setAmount] = useState(item.amount ? String(item.amount) : ''), [category, setCategory] = useState(item.category);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''), [picked, setPicked] = useState(false), taken = useRef(''), smart = useSmartSettings();
+  const { suggestion, record } = useCategorySuggestion({ title: label, amount: parseAmount(amount) || null, skip: picked, enabled: smart.value?.hisaab === true });
+  const suggestedName = suggestion && hisaab.store.categories.find(c => c.id === suggestion.category)?.name;
   return <Sheet visible title="Edit item" onClose={onClose}>
     <Field label="What" value={label} onChangeText={setLabel} maxLength={40} />
     <Field label="Amount (Rs)" keyboardType="number-pad" value={amount} onChangeText={setAmount} error={error} />
     <Txt variant="label">Category</Txt>
+    {!!suggestion && !!suggestedName && suggestion.category !== category && <Chip tone="outline" label={`Suggested category: ${suggestedName}. Tap to use it`} onPress={() => { setCategory(suggestion.category); taken.current = suggestion.category; record(label, suggestion.category); }} style={{ alignSelf: 'flex-start', minHeight: 40 }}>{`${suggestedName}?`}</Chip>}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      {hisaab.store.categories.filter(c => !c.hidden || c.id === category).map(c => <Touch key={c.id} label={c.name} selected={c.id === category} onPress={() => setCategory(c.id)} style={{ alignItems: 'center', width: 70, gap: 4, paddingVertical: 6, borderRadius: 14, borderWidth: 2, borderColor: c.id === category ? colors.accent : 'transparent' }}>
+      {hisaab.store.categories.filter(c => !c.hidden || c.id === category).map(c => <Touch key={c.id} label={c.name} selected={c.id === category} onPress={() => { setCategory(c.id); setPicked(true); }} style={{ alignItems: 'center', width: 70, gap: 4, paddingVertical: 6, borderRadius: 14, borderWidth: 2, borderColor: c.id === category ? colors.accent : 'transparent' }}>
         <CategoryBadge icon={c.icon} name={c.name} size={40} /><Txt numberOfLines={1} style={{ fontSize: 11 }}>{SHORT_NAME[c.id] ?? c.name}</Txt>
       </Touch>)}
     </View>
-    <Button title="Save" onPress={() => { const value = parseAmount(amount); if (!value || value > 1000000) return setError('Enter an amount from Rs 1 to Rs 1,000,000.'); if (!label.trim()) return setError('Say what it was.'); onSave({ label: label.trim(), amount: value, category }); }} />
+    <Button title="Save" onPress={() => { const value = parseAmount(amount); if (!value || value > 1000000) return setError('Enter an amount from Rs 1 to Rs 1,000,000.'); if (!label.trim()) return setError('Say what it was.'); if (picked && taken.current !== category) record(label.trim(), category); onSave({ label: label.trim(), amount: value, category }); }} />
     <Button title="Delete item" secondary onPress={onDelete} />
   </Sheet>;
+}
+
+function RowSuggest({ item, onPick }: { item: ParsedItem; onPick: (category: string) => void }) {
+  const hisaab = useHisaab(), smart = useSmartSettings();
+  const { suggestion, record } = useCategorySuggestion({ title: item.label, amount: item.amount, enabled: smart.value?.hisaab === true });
+  const name = suggestion && hisaab.store.categories.find(c => c.id === suggestion.category)?.name;
+  if (!suggestion || !name || suggestion.category === item.category) return null;
+  return <Chip tone="outline" label={`Suggested category for ${item.label}: ${name}. Tap to use it`} onPress={() => { record(item.label, suggestion.category); onPick(suggestion.category); }} style={{ alignSelf: 'flex-start', minHeight: 44, marginBottom: 6 }}>{`${name}?`}</Chip>;
 }
 
 function Done({ roundUp, date }: { roundUp: number; date: string }) {

@@ -16,6 +16,7 @@ import { useCourses } from '@/features/courses/provider';
 import { usePlanner } from '@/features/planner/provider';
 import { useNotifications } from '@/features/rooms/notifications';
 import { AIServiceUnavailable, aiCapabilities, aiRequest, aiState, mediaBytes, type Conversation, type Message, type Turn } from '@/features/ai/client';
+import { subscribeSpokenReplies, writeSpokenReplies } from '@/features/ai/spoken';
 import { cleanupAudio, discardRecording, playbackFile, recordingBase64 } from '@/features/ai/audio-files';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
@@ -40,6 +41,7 @@ function Chat({owner}:{owner:string}){
  const retrying=useRef(false);
  const unavailable=offline||serviceFailed||(ready&&!caps.enabled);
  const base='studypilot.ai.'+owner;
+ useEffect(()=>subscribeSpokenReplies((who,value)=>{if(who!==owner)return;setSpoken(value);spokenRef.current=value;}),[owner]);
  const stopAudio=useCallback(()=>{player.pause();void Speech.stop();setPlaying('');},[player]);
  const reload=useCallback(async()=>{const c=await aiState<Conversation>('read');if(alive.current){revision.current=c.revision;setConversation(c);}return c;},[]);
  useEffect(()=>{
@@ -121,7 +123,7 @@ function Chat({owner}:{owner:string}){
  async function undo(id:string){if(busy.current)return;busy.current=true;setStage('Undoing');try{await aiState('undo',{id});await reload();await refreshRecords();}catch(e){setError((e as Error).message);}finally{busy.current=false;setStage('');}}
  const back=()=>router.canGoBack()?router.back():router.replace('/overview');
  return <View style={{flex:1,backgroundColor:colors.background,paddingTop:insets.top}}><View style={{flex:1,width:'100%',maxWidth:540,alignSelf:'center'}}>
-  <View style={{paddingHorizontal:16,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',gap:8}}><Touch label="Back" onPress={back}><Icon name="back"/></Touch><View style={{flex:1}}><Txt variant="label" accessibilityRole="header" style={{fontFamily:fonts.bold,fontSize:22}}>StudyPilot AI</Txt><Txt style={{fontSize:13,color:colors.success}}>Your study assistant</Txt></View><Touch label="Clear conversation" onPress={()=>setClear(true)} disabled={unavailable||!!stage}><Icon name="more"/></Touch></View>
+  <View style={{paddingHorizontal:16,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',gap:8}}><Touch label="Back" onPress={back}><Icon name="back"/></Touch><View style={{flex:1}}><Txt variant="label" accessibilityRole="header" style={{fontFamily:fonts.bold,fontSize:22}}>Kaivo AI</Txt><Txt style={{fontSize:13,color:colors.success}}>Your study assistant</Txt></View><Touch label="Clear conversation" onPress={()=>setClear(true)} disabled={unavailable||!!stage}><Icon name="more"/></Touch></View>
   <KeyboardAvoidingView style={{flex:1}} behavior="padding">
    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:20,gap:14}} onScroll={e=>{const {layoutMeasurement,contentOffset,contentSize}=e.nativeEvent;nearBottom.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-80;}} scrollEventThrottle={100} onContentSizeChange={()=>{if(unavailable)scroll.current?.scrollTo({y:0,animated:false});else if(nearBottom.current)scroll.current?.scrollToEnd({animated:false});else setNewReply(true);}}>
     {!unavailable&&<Txt variant="label" style={{fontSize:14}}>Tell me what to plan.</Txt>}
@@ -142,7 +144,7 @@ function Chat({owner}:{owner:string}){
     {!!error&&<Notice error>{error}</Notice>}
     {!!voicePending&&!stage&&<Button title="Check transcript" secondary onPress={()=>void recoverVoice()}/>}
     {pending&&!stage&&<Button title="Check save status" secondary onPress={()=>void checkStatus()}/>}
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Txt variant="small">Spoken replies</Txt><Switch accessibilityLabel="Spoken replies" value={spoken} onValueChange={value=>{setSpoken(value);spokenRef.current=value;void AsyncStorage.setItem(base+'.spoken',String(value));if(!value)void Speech.stop();}}/></View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Txt variant="small">Spoken replies</Txt><Switch accessibilityLabel="Spoken replies" value={spoken} onValueChange={value=>{setSpoken(value);spokenRef.current=value;void writeSpokenReplies(owner,value);if(!value)void Speech.stop();}}/></View>
     <Touch label="Notification settings" onPress={()=>router.push('/notification-settings')}><Txt variant="small">Reminders: {notifications.preferences.device&&notifications.permission==='granted'?'device alerts enabled':'enable alerts in notification settings'} ↗</Txt></Touch>
     </>}
    </ScrollView>

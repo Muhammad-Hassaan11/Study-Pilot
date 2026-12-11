@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ScrollView,Switch,TextInput,View} from 'react-native';
-import {router} from 'expo-router';
+import {router,useFocusEffect} from 'expo-router';
 import {randomUUID} from 'expo-crypto';
 import {Icon} from '@/components/icon';
 import {Button,Card,Dialog,Notice,Touch,Txt} from '@/components/ui';
@@ -19,7 +19,8 @@ export function CvPill({label,selected,onPress}:{label:string;selected:boolean;o
 export function useCvDraft(owner:string,id:string|undefined){
  const [cv,setCv]=useState<Cv|null>(null),[photo,setPhotoState]=useState<string|null>(null),[error,setError]=useState(''),[state,setState]=useState<'idle'|'pending'|'saving'|'saved'|'failed'>('idle');
  const list=useRef<Cv[]>([]),latest=useRef<Cv|null>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),queue=useRef(Promise.resolve());
- useEffect(()=>{let active=true;void loadCvs(owner).then(async rows=>{if(!active)return;list.current=rows;const found=rows.find(x=>x.id===id)??null;latest.current=found;setCv(found);if(!found){setError('This CV could not be found.');return;}const p=await loadPhoto(owner,found.id).catch(()=>null);if(active)setPhotoState(p);}).catch(()=>{if(active)setError('Could not read your CVs on this device.');});return()=>{active=false;};},[owner,id]);
+ // Reload whenever the screen comes back into view (e.g. after Change look), unless an edit here is still waiting to save.
+ useFocusEffect(useCallback(()=>{if(timer.current)return;let active=true;void loadCvs(owner).then(async rows=>{if(!active)return;list.current=rows;const found=rows.find(x=>x.id===id)??null;latest.current=found;setCv(found);if(!found){setError('This CV could not be found.');return;}const p=await loadPhoto(owner,found.id).catch(()=>null);if(active)setPhotoState(p);}).catch(()=>{if(active)setError('Could not read your CVs on this device.');});return()=>{active=false;};},[owner,id]));
  const flush=useCallback(()=>{if(timer.current){clearTimeout(timer.current);timer.current=null;}const next=latest.current;if(!next)return queue.current;
   queue.current=queue.current.then(async()=>{setState('saving');const saved={...next,revision:next.revision+1,updatedAt:Date.now()};const rows=[...list.current.filter(x=>x.id!==saved.id),saved];try{await saveCvs(owner,rows);list.current=rows;if(latest.current===next){latest.current=saved;setCv(saved);}setState('saved');}catch{setState('failed');}});return queue.current;},[owner]);
  const edit=useCallback((change:Partial<Cv>)=>{const base=latest.current;if(!base)return;const next={...base,...change};latest.current=next;setCv(next);setState('pending');if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>void flush(),900);},[flush]);

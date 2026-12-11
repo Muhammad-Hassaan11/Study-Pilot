@@ -1,0 +1,422 @@
+# 032 Role-based app: tasks
+
+Read [plan.md](plan.md) and [implementation.md](implementation.md) first.
+
+**How to read each task:**
+
+- **Files:** paths are relative to the repo root. `(NEW)` marks a file that does not exist yet.
+- **Dep:** the tasks that must be finished first.
+- **Check:** the acceptance check.
+- **Size:** S is under half a day, M is 1–2 days, L is 3 or more days.
+
+**Gates after every phase:**
+
+- `npx tsc --noEmit` passes.
+- `npx expo lint` shows only the 2 accepted errors, in `offline-status.tsx` and `workout-detail.tsx`.
+- `npm test` passes, with at least 266 tests.
+
+---
+
+## P0: Foundation
+
+- [ ] **T-001** Audit every use of `mobile_google_user` and `mobile_google_access` in `backend/supabase/migrations/*.sql` and `backend/supabase/functions/**`, and every `kind==='google'` / `kind:'google'` in `mobile/src`. Produce a list in the PR description.
+  - Files: none (audit only)
+  - Dep: none
+  - Check: the list is complete, and a grep shows no unlisted hits.
+  - Size: S
+- [ ] **T-002** Write the role columns migration: `role`, `role_context`, `interests`, `onboarded_at`, plus the table comment.
+  - Files: `backend/supabase/migrations/202612110001_role_based_app.sql` (NEW)
+  - Dep: none
+  - Check: `supabase db reset` applies it cleanly, and existing rows get `role` null and `interests` `{}`.
+  - Size: S
+- [ ] **T-003** Add the `save_profile_role` RPC (security invoker, revision check, validation).
+  - Files: the same migration
+  - Dep: T-002
+  - Check: an invalid role raises 22023, a stale revision raises 40001, and an anon call is denied.
+  - Size: S
+- [ ] **T-004** Add `mobile_account_user` and `mobile_account_access`, and redefine `mobile_google_access` as a wrapper. Switch every caller found in T-001.
+  - Files: the same migration
+  - Dep: T-001
+  - Check: SQL returns true for confirmed google, azure and email identities; false for an unconfirmed email and for anonymous.
+  - Size: M
+- [ ] **T-005** Write the RLS verification script for `student_profiles` with the new columns (user A cannot read or update B's row).
+  - Files: `backend/supabase/tests/role_rls.sql` (NEW)
+  - Dep: T-002
+  - Check: the script passes locally.
+  - Size: S
+- [ ] **T-006** Extend the types: add `Role`, `RoleContext`, `role`, `roleContext`, `interests` and `onboardedAt` to `Profile`. Widen `Account.kind` with `'azure'|'email'`. Add `isFullAccount()`.
+  - Files: `mobile/src/features/foundation/model.ts`
+  - Dep: none
+  - Check: tsc passes, with no runtime change.
+  - Size: S
+- [ ] **T-007** Map the new columns in `fromRow`, and keep the cached-profile validation backwards compatible: the new fields are optional and default when missing.
+  - Files: `mobile/src/features/foundation/provider.tsx`
+  - Dep: T-006
+  - Check: an old cache JSON without role still loads offline.
+  - Size: S
+- [ ] **T-008** Teach `profileDocument` / `ProfileChange` about the role fields, so offline role saves queue and replay through `save_profile_role`.
+  - Files: `mobile/src/lib/offline/personal-domain.ts`, the offline sync push handler
+  - Dep: T-003, T-006
+  - Check: an airplane-mode role change syncs after reconnect, and old queued changes still apply.
+  - Size: M
+- [ ] **T-009** Replace the `kind==='google'` checks with `isFullAccount`, including `setOfflineOwner`.
+  - Files: `provider.tsx` and the other files from T-001
+  - Dep: T-006
+  - Check: Google behaviour is unchanged (foundation tests are green).
+  - Size: S
+- [ ] **T-010** Add the role config registry: the `RoleConfig` type, `roleConfigs`, `roleContexts` and `roleInterests`.
+  - Files: `mobile/src/features/role/config.ts` (NEW)
+  - Dep: T-006
+  - Check: unit test T-013 passes.
+  - Size: M
+- [ ] **T-011** Add the `useRole()` hook and `setRole()`, which wraps the profile save, plus a `RoleGate` component.
+  - Files: `mobile/src/features/role/provider.tsx` (NEW)
+  - Dep: T-007, T-010
+  - Check: role null returns `'student'` with `needsRolePrompt` true.
+  - Size: M
+- [ ] **T-012** Add the flags module and document the keys.
+  - Files: `mobile/src/lib/flags.ts` (NEW), `mobile/.env.example`
+  - Dep: none
+  - Check: flags default as in plan §3.10.
+  - Size: S
+- [ ] **T-013** Unit tests for the role config.
+  - Files: `mobile/tests/role-config.test.ts` (NEW)
+  - Dep: T-010
+  - Check: every role has exactly 5 tabs with Overview first and More last; no Classroom route for teacher or professional; every href is in `_layout.tsx`.
+  - Size: S
+- [ ] **T-014** Foundation tests for profile parsing with and without the role fields.
+  - Files: `mobile/tests/foundation.test.ts`
+  - Dep: T-007
+  - Check: green.
+  - Size: S
+
+## P1: Auth and onboarding
+
+- [ ] **T-015** Configure the Supabase `azure` provider (Entra app registration, redirect URLs for the app scheme and web) and enable email confirmation and password rules.
+  - Files: Supabase dashboard; `backend/supabase/config.toml` for local
+  - Dep: none
+  - Check: OAuth round trip works on a dev build.
+  - Size: M
+- [ ] **T-016** Add the auth API to `FoundationProvider`: `signInWithProvider('google'|'azure')`, `signInWithEmail`, `signUpWithEmail`, `resetPassword`. Keep `google()` as a wrapper. Expose `isNewProfile`.
+  - Files: `mobile/src/features/foundation/provider.tsx`
+  - Dep: T-006, T-009
+  - Check: Google sign-in is unchanged; azure returns to `/auth/callback`.
+  - Size: L
+- [ ] **T-017** Relax the identity check (line ~128) to accept azure and email, and call `mobile_account_access`.
+  - Files: `provider.tsx`
+  - Dep: T-004, T-016
+  - Check: an email user is no longer treated as legacy anonymous.
+  - Size: S
+- [ ] **T-018** Make the callback handle the azure code exchange and the email-confirmation and recovery links (`type=recovery` → reset screen).
+  - Files: `mobile/src/app/auth/callback.tsx`, `mobile/src/app/+native-intent.tsx`
+  - Dep: T-016
+  - Check: tapping a confirmation email link opens the app signed in.
+  - Size: M
+- [ ] **T-019** Add the app-icon mark component: centered dark-green K, using `assets/branding/mark.svg`.
+  - Files: `mobile/src/components/icon.tsx`
+  - Dep: none
+  - Check: renders in light and dark.
+  - Size: S
+- [ ] **T-020** Build the E-minimal sign-in screen (Microsoft primary, Google, Email).
+  - Files: `mobile/src/app/sign-in.tsx` (NEW), `mobile/src/app/_layout.tsx`
+  - Dep: T-016, T-019, T-012
+  - Check: matches the design; buttons are disabled while busy; errors show in a `Notice`.
+  - Size: M
+- [ ] **T-021** Reduce `index.tsx` to a router: sign-in, migration, onboarding or overview.
+  - Files: `mobile/src/app/index.tsx`
+  - Dep: T-020, T-026
+  - Check: every branch is covered manually; there is no flash of the wrong screen while `loading`.
+  - Size: S
+- [ ] **T-022** Build the email screen: segmented Sign in / Create account, email and password, show/hide, confirm password, forgot password, inline validation.
+  - Files: `mobile/src/app/sign-in-email.tsx` (NEW)
+  - Dep: T-016
+  - Check: validation rules from implementation.md §4.3; a "Check your inbox" state after sign-up.
+  - Size: M
+- [ ] **T-023** Build the reset-password screen, reached from the recovery link.
+  - Files: `mobile/src/app/reset-password.tsx` (NEW)
+  - Dep: T-018
+  - Check: a new password saves through `updateUser`.
+  - Size: S
+- [ ] **T-024** Email validation helpers and tests.
+  - Files: `mobile/src/features/foundation/auth-validation.ts` (NEW), `mobile/tests/auth-email.test.ts` (NEW)
+  - Dep: none
+  - Check: covers empty input, bad format, short password and mismatch.
+  - Size: S
+- [ ] **T-025** Add the onboarding draft context and reducer.
+  - Files: `mobile/src/features/onboarding/draft.tsx` (NEW), `mobile/src/features/onboarding/model.ts` (NEW)
+  - Dep: T-010
+  - Check: reducer tests T-033.
+  - Size: S
+- [ ] **T-026** Add the onboarding layout: Stack, progress bar and Skip.
+  - Files: `mobile/src/app/onboarding/_layout.tsx` (NEW), `_layout.tsx`
+  - Dep: T-025
+  - Check: progress shows 1/5…5/5; Skip is visible on steps 1–4.
+  - Size: M
+- [ ] **T-027** Step 1: name and photo.
+  - Files: `mobile/src/app/onboarding/name.tsx` (NEW)
+  - Dep: T-026
+  - Check: the name is required to press Continue (Skip is still allowed); the photo uses `features/profile/photos.ts`; prefilled from the provider's `full_name`.
+  - Size: M
+- [ ] **T-028** Step 2: role, with auto-advance.
+  - Files: `mobile/src/app/onboarding/role.tsx` (NEW)
+  - Dep: T-026
+  - Check: a tap selects the role and navigates in about 250 ms; flag-disabled hubs show "coming soon".
+  - Size: S
+- [ ] **T-029** Step 3: context, with auto-advance and role-specific options.
+  - Files: `mobile/src/app/onboarding/context.tsx` (NEW)
+  - Dep: T-028
+  - Check: shows the options for the chosen role only.
+  - Size: S
+- [ ] **T-030** Step 4: interest tick boxes (role feature boxes and shared topic chips).
+  - Files: `mobile/src/app/onboarding/interests.tsx` (NEW)
+  - Dep: T-029
+  - Check: multi-select; accessible checkbox role; maximum 30.
+  - Size: M
+- [ ] **T-031** Step 5: All set. Commits the draft through `save_profile_role` and the name/photo save, then `router.replace('/overview')`.
+  - Files: `mobile/src/app/onboarding/done.tsx` (NEW)
+  - Dep: T-030, T-011
+  - Check: one profile write; a 40001 conflict retries once.
+  - Size: M
+- [ ] **T-032** Skip semantics: write the partial draft, default the role to student, set `onboarded_at`.
+  - Files: `features/onboarding/draft.tsx`
+  - Dep: T-031
+  - Check: Skip on step 1 lands on Overview, and onboarding never reappears.
+  - Size: S
+- [ ] **T-033** Onboarding model tests.
+  - Files: `mobile/tests/onboarding.test.ts` (NEW)
+  - Dep: T-025
+  - Check: green.
+  - Size: S
+- [ ] **T-034** Existing-user role prompt dialog on Overview, with the local seen key.
+  - Files: `mobile/src/features/role/role-prompt.tsx` (NEW), `mobile/src/app/overview.tsx`
+  - Dep: T-011
+  - Check: shown once for an existing account with null role; never shown to new or onboarded users.
+  - Size: S
+- [ ] **T-035** Migration screen compatibility: legacy users who link Google still work and land on the role prompt.
+  - Files: `mobile/src/app/migration.tsx`
+  - Dep: T-016
+  - Check: the legacy link flow works end to end.
+  - Size: S
+
+## P2: Role navigation
+
+- [ ] **T-036** Make `BottomTabs` read `useRole().config.tabs` when `ROLE_TABS` is on, and widen `TabName`.
+  - Files: `mobile/src/components/ui.tsx`
+  - Dep: T-011, T-012
+  - Check: the student sees Overview · Classroom · AI · Hisaab · More; selection highlights correctly.
+  - Size: M
+- [ ] **T-037** Update every `Screen tab="…"` usage for the new tab names: Classroom, Teaching, Work.
+  - Files: `mobile/src/app/classroom.tsx` and others found by grep
+  - Dep: T-036
+  - Check: tsc passes; the correct tab is highlighted on each hub.
+  - Size: S
+- [ ] **T-038** Make More read `config.moreGroups`.
+  - Files: `mobile/src/app/workspace.tsx`
+  - Dep: T-010
+  - Check: the teacher More has no Classroom, Rooms or Clubs; the professional More has no LMS items.
+  - Size: S
+- [ ] **T-039** Filter `customize-navigation` by role, or hide it behind the flag (open question 1).
+  - Files: `mobile/src/app/customize-navigation.tsx`, `mobile/src/features/navigation/preferences.tsx`
+  - Dep: T-036
+  - Check: a teacher cannot pick `courses`.
+  - Size: S
+- [ ] **T-040** Soft route guard: a `RoleGate` wrapper on the classroom, teaching and work hubs.
+  - Files: `features/role/provider.tsx`, the hub routes
+  - Dep: T-011
+  - Check: a teacher deep link to `/classroom` lands on `/teaching`.
+  - Size: S
+- [ ] **T-041** Settings → Profile role picker (role and context), with the "changes layout only" note.
+  - Files: `mobile/src/app/profile.tsx`, `mobile/src/app/settings.tsx`
+  - Dep: T-011
+  - Check: changing the role re-shapes tabs and More immediately, and the stack resets to `/overview`.
+  - Size: M
+- [ ] **T-042** Make `destinations` (in foundation `model.ts`) role-aware, or derive it from the config.
+  - Files: `mobile/src/features/foundation/model.ts` and its consumers
+  - Dep: T-010
+  - Check: no student-only destination is shown to the other roles.
+  - Size: S
+- [ ] **T-043** AI planner context: pass the role (and the interests, if open question 7 says yes) in the planner request.
+  - Files: `mobile/src/features/ai/client.ts`, `backend/supabase/functions/mobile-ai-planner/index.ts`
+  - Dep: T-011
+  - Check: the prompt includes the role; the function stays backwards compatible when the role is absent.
+  - Size: S
+
+## P3: Teacher hub
+
+- [ ] **T-044** Migration for the `meetings` (incl. office hours) and `conference_items` tables with owner RLS and sync columns.
+  - Files: `backend/supabase/migrations/202612110002_role_teacher.sql` (NEW)
+  - Dep: T-002
+  - Check: RLS denial matrix passes.
+  - Size: M
+- [ ] **T-045** Offline domains and pull-gate registration for meetings and conferences.
+  - Files: `mobile/src/lib/offline/*` (NEW domain files), `tests/offline-schema.test.ts`, `tests/pull-gate.test.ts`
+  - Dep: T-044
+  - Check: offline create syncs; the tests are extended.
+  - Size: L
+- [ ] **T-046** Meetings feature model and provider.
+  - Files: `mobile/src/features/meetings/model.ts`, `provider.tsx` (NEW)
+  - Dep: T-045
+  - Check: unit tests for recurrence and today's list.
+  - Size: M
+- [ ] **T-047** Meetings screens.
+  - Files: `mobile/src/app/meetings.tsx`, `meeting-editor.tsx` (NEW)
+  - Dep: T-046
+  - Check: CRUD works; a reminder is scheduled.
+  - Size: M
+- [ ] **T-048** Office hours, a filtered meetings view.
+  - Files: `mobile/src/app/office-hours.tsx` (NEW)
+  - Dep: T-047
+  - Check: weekly slots are shown; "Now open" badge.
+  - Size: S
+- [ ] **T-049** Conferences and papers.
+  - Files: `mobile/src/features/conferences/model.ts` (NEW), `mobile/src/app/conferences.tsx`, `conference-editor.tsx` (NEW)
+  - Dep: T-045
+  - Check: CFP countdown; status chips.
+  - Size: M
+- [ ] **T-050** Teaching hub screen: my classes and timetable, Create card, QR attendance, office hours.
+  - Files: `mobile/src/app/teaching.tsx` (NEW), `_layout.tsx`
+  - Dep: T-040, T-047
+  - Check: no Classroom content; Create is gated by `useLmsCapabilities` (stubbed until P6).
+  - Size: L
+- [ ] **T-051** Timetable for teachers: show sections and student count, and label items "classes".
+  - Files: `mobile/src/app/timetable.tsx`, `class-editor.tsx`, timetable model
+  - Dep: T-050
+  - Check: the teacher can enter a section and a student count; the student UI is unchanged.
+  - Size: M
+- [ ] **T-052** QR attendance entry point (reuses `features/attendance`) for taking attendance as a teacher.
+  - Files: `mobile/src/app/teaching.tsx`, `features/attendance/*`
+  - Dep: T-050
+  - Check: the flow opens; if not supported yet, it shows a clear "coming soon".
+  - Size: M
+- [ ] **T-053** Hisaab reimbursements: tag and claimed/paid status (teacher).
+  - Files: `mobile/src/features/hisaab/model.ts`, `mobile/src/app/hisaab-ledger.tsx`, Hisaab migration (NEW columns if needed)
+  - Dep: T-011
+  - Check: filter "Reimbursements"; totals of pending amounts.
+  - Size: M
+
+## P4: Professional hub
+
+- [ ] **T-054** Migration for the `work_tasks` and `follow_ups` tables with owner RLS.
+  - Files: `backend/supabase/migrations/202612110003_role_work.sql` (NEW)
+  - Dep: T-002
+  - Check: RLS matrix passes.
+  - Size: M
+- [ ] **T-055** Offline domains for tasks and follow-ups.
+  - Files: `mobile/src/lib/offline/*` (NEW), tests
+  - Dep: T-054
+  - Check: offline sync works.
+  - Size: L
+- [ ] **T-056** Work tasks and projects: model, list and editor.
+  - Files: `mobile/src/features/work/model.ts` (NEW), `mobile/src/app/work-tasks.tsx`, `work-task-editor.tsx` (NEW)
+  - Dep: T-055
+  - Check: CRUD; group by project; due-today list.
+  - Size: M
+- [ ] **T-057** Follow-ups: list and editor.
+  - Files: `mobile/src/app/follow-ups.tsx`, `follow-up-editor.tsx` (NEW)
+  - Dep: T-055
+  - Check: mark done; overdue styling; a reminder is scheduled.
+  - Size: M
+- [ ] **T-058** Work hub screen.
+  - Files: `mobile/src/app/work.tsx` (NEW), `_layout.tsx`
+  - Dep: T-056, T-057, T-047
+  - Check: shows tasks, meetings and follow-ups; no LMS entry points.
+  - Size: M
+- [ ] **T-059** Hisaab invoices: client, amount, due date, paid (professional).
+  - Files: `features/hisaab/model.ts`, the Hisaab screens, migration
+  - Dep: T-011
+  - Check: unpaid invoices total; overdue badge.
+  - Size: M
+
+## P5: Role Overviews
+
+- [ ] **T-060** Overview section registry. Move the existing 028 student sections into it with no visual change.
+  - Files: `mobile/src/features/role/overview-sections.tsx` (NEW), `mobile/src/app/overview.tsx`
+  - Dep: T-010
+  - Check: the student Overview is pixel-identical before and after.
+  - Size: M
+- [ ] **T-061** Teacher section: next class to teach (room, section, student count).
+  - Files: overview-sections
+  - Dep: T-051, T-060
+  - Check: uses `usePlannerClock` `now`; empty state.
+  - Size: S
+- [ ] **T-062** Teacher sections: meetings today and office hours.
+  - Files: overview-sections
+  - Dep: T-047, T-048, T-060
+  - Check: correct for the timezone `profile.timezone`.
+  - Size: S
+- [ ] **T-063** Teacher section: next conference deadline.
+  - Files: overview-sections
+  - Dep: T-049, T-060
+  - Check: countdown in days.
+  - Size: S
+- [ ] **T-064** Professional sections: next meeting, today's tasks, follow-ups.
+  - Files: overview-sections
+  - Dep: T-056, T-057, T-060
+  - Check: empty states with a CTA to the hub.
+  - Size: M
+- [ ] **T-065** Overview performance check: sections render lazily and add no extra providers per role. Extend `tests/perf.test.ts` if applicable.
+  - Files: `overview.tsx`, `tests/perf.test.ts`
+  - Dep: T-064
+  - Check: no new jank in the scroll perf marker.
+  - Size: S
+
+## P6: LMS role mapping (needs 031 Phase B)
+
+- [ ] **T-066** Fetch the per-course Moodle roles after token login and cache them per course.
+  - Files: `mobile/src/features/lms/roles.ts` (NEW, or inside the 031 LMS feature folder)
+  - Dep: 031 Phase B
+  - Check: `editingteacher` and `teacher` map to teach, `student` to learn, anything else to none.
+  - Size: M
+- [ ] **T-067** `useLmsCapabilities()` hook.
+  - Files: `features/lms/roles.ts`
+  - Dep: T-066
+  - Check: returns `{teachCourses, learnCourses, canCreate}`; never reads `profile.role`.
+  - Size: S
+- [ ] **T-068** Gate the Create actions on the course page and the Teaching hub by capability.
+  - Files: `teaching.tsx`, the LMS course page
+  - Dep: T-067, T-050
+  - Check: a student-role user with a teacher enrolment sees Create on that course only.
+  - Size: M
+- [ ] **T-069** Mismatch suggestion card (LMS teach-only while the role is student), shown once.
+  - Files: `overview-sections.tsx`
+  - Dep: T-067
+  - Check: dismissible; shown once.
+  - Size: S
+- [ ] **T-070** LMS role mapping tests.
+  - Files: `mobile/tests/lms-roles.test.ts` (NEW)
+  - Dep: T-066
+  - Check: green.
+  - Size: S
+
+## P7: QA and release
+
+- [ ] **T-071** Remove the `as never` route casts after typed routes regenerate.
+  - Files: all new routes
+  - Dep: P1–P5
+  - Check: tsc passes with no casts on the new hrefs.
+  - Size: S
+- [ ] **T-072** Accessibility pass: labels, roles (radio, checkbox, tab), focus order, 44 pt targets, dynamic type, screen-reader announcement of progress.
+  - Files: the new screens
+  - Dep: P1–P5
+  - Check: TalkBack and VoiceOver walkthrough of onboarding.
+  - Size: M
+- [ ] **T-073** Manual QA matrix: 3 roles × 3 providers × online/offline × light/dark × Android/iOS/web.
+  - Files: `specs/mobile/032-role-based-app/qa.md` (NEW, optional checklist)
+  - Dep: all
+  - Check: every cell passes or has a filed bug.
+  - Size: L
+- [ ] **T-074** Existing-user upgrade test: install the previous build, sign in, upgrade, confirm the prompt shows once and the layout is unchanged until a choice is made.
+  - Files: none
+  - Dep: T-034
+  - Check: passes on Android and iOS.
+  - Size: S
+- [ ] **T-075** Regenerate the native projects with `npx expo prebuild` (scheme and intent filters) and smoke-test the OAuth deep links.
+  - Files: `mobile/android/` (generated), `mobile/app.json`
+  - Dep: T-018
+  - Check: Microsoft, Google and email links reopen the app.
+  - Size: S
+- [ ] **T-076** Turn the flags on by default, update the release notes and the spec README index.
+  - Files: `mobile/src/lib/flags.ts`, `specs/mobile/README.md`
+  - Dep: T-073
+  - Check: all gates pass (tsc, lint with 2 accepted errors, at least 266 tests plus the new ones).
+  - Size: S

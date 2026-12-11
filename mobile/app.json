@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "StudyPilot",
+    "name": "Kaivo",
     "slug": "studypilot",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,7 +13,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#103747",
+        "backgroundColor": "#063E2B",
         "foregroundImage": "./assets/branding/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -26,6 +26,13 @@
     },
     "plugins": [
       "expo-router",
+      ["expo-location", {
+        "locationWhenInUsePermission": "Use your location to record an outdoor activity.",
+        "locationAlwaysAndWhenInUsePermission": "Keep recording your activity when the screen is locked.",
+        "isIosBackgroundLocationEnabled": true,
+        "isAndroidBackgroundLocationEnabled": true,
+        "isAndroidForegroundServiceEnabled": true
+      }],
       [
         "expo-image-picker",
         {
@@ -45,14 +52,15 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow StudyPilot to record instructions you choose to send.",
+          "microphonePermission": "Allow Kaivo to record instructions you choose to send.",
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
       ],
       "expo-sqlite",
       "expo-secure-store",
-      "expo-video"
+      "expo-video",
+      "expo-share-intent"
     ],
     "experiments": {
       "typedRoutes": true,

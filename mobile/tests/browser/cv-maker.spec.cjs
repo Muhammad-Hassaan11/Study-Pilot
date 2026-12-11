@@ -93,8 +93,12 @@ test('Resume: choose a look, fill details, preview and print the same document',
   await button(page,'More').click();
   await button(page,'Change look').click();
   await expect(page.getByText('Choose your look',{exact:true})).toBeVisible();
+  await button(page,'Next template').click();
+  await expect(page.getByText('Midnight',{exact:true})).toBeVisible();
   await button(page,'Use this template').click();
   await expect(page.getByText('Ready to download',{exact:true})).toBeVisible();
+  // Coming back shows the newly chosen template, not the one loaded before.
+  await expect(page.locator('iframe[title^="Your resume in the Midnight template"]')).toBeVisible({timeout:15000});
 
   // Save and finish returns to the list, where a new one can be started.
   await button(page,'Save and finish').click();
@@ -102,6 +106,6 @@ test('Resume: choose a look, fill details, preview and print the same document',
   await expect(button(page,'New resume or CV')).toBeVisible();
   // Data survives a reload, and the list shows the kind and template.
   await page.goto('/cv-list');
-  await expect(page.getByText(/^Resume · Banner · \d+% complete$/)).toBeVisible({timeout:30000});
+  await expect(page.getByText(/^Resume · Midnight · \d+% complete$/)).toBeVisible({timeout:30000});
   expect(errors).toEqual([]);
 });

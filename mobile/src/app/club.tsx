@@ -41,7 +41,7 @@ export default function Club() {
     try {
       const { token } = await clubs.request<{ token: string }>('invite', { club: id });
       const link = Linking.createURL('join-club', { queryParams: { token } });
-      await Share.share({ message: `Join "${club!.name}" on StudyPilot: ${link}\n\nOr open Clubs → Have an invite code? and paste: ${token}` });
+      await Share.share({ message: `Join "${club!.name}" on Kaivo: ${link}\n\nOr open Clubs → Have an invite code? and paste: ${token}` });
     } catch (e) { setError((e as Error).message); }
   }
   async function savePin() {

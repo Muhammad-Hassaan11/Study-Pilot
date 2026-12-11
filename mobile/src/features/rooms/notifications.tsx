@@ -9,7 +9,7 @@ import { useCourses } from '../courses/provider';
 import { activePlanner } from '../planner/active-planner';
 import { useRooms } from './provider';
 import { useCollaboration } from './collaboration-provider';
-import { deadlineAlerts, defaultPreferences, notificationKey, parsePreferences, type NotificationPreferences, type NotificationRecord } from './notification-model';
+import { deadlineAlerts, defaultPreferences, resolveFeatures, withFeature, type FeatureKey, type FeatureSwitches, notificationKey, parsePreferences, type NotificationPreferences, type NotificationRecord } from './notification-model';
 import { deviceTransaction, readDeviceAcademics } from '../courses/device-store';
 import * as platform from './notification-platform';
 import * as roomPlatform from './reminder-platform';
@@ -35,8 +35,12 @@ type State = {
     ready: boolean;
     error: string;
     save: (patch: Partial<Preferences>) => Promise<void>;
+    // Resolved per-feature reminder switches (all on by default) and the setter.
+    features: FeatureSwitches;
+    setFeature: (key: FeatureKey, on: boolean) => Promise<void>;
     enableDevice: () => Promise<void>;
     markRead: (item: NotificationRecord) => Promise<void>;
+    dismiss: (items: NotificationRecord[]) => Promise<void>;
 };
 const Context = createContext<State | null>(null);
 export function NotificationsProvider({ children }: {
@@ -66,7 +70,12 @@ function Owned({ children, owner }: {
         queue.current = job;
         return job;
     }, [key, owner, ready, device]);
-    const save = useCallback((patch: Partial<Preferences>) => update(stored => ({ ...stored, ...patch })), [update]);
+    // Turning in-app or device notifications on or off is the student's choice from then on.
+    const save = useCallback((patch: Partial<Preferences>) => update(stored => ({ ...stored, ...patch, ...('inApp' in patch || 'device' in patch ? { chosen: true } : {}) })), [update]);
+    const setFeature = useCallback((k: FeatureKey, on: boolean) => update(stored => withFeature(stored, k, on)), [update]);
+    const features = useMemo(() => resolveFeatures(preferences.features), [preferences.features]);
+    // Notifications are on by default: ask the system once (and create the Android channel) when nobody has decided yet.
+    useEffect(() => { if (!ready || !preferences.device || permission !== 'undetermined') return; let active = true; void platform.enable().then(status => { if (active && alive.current) setPermission(status); }).catch(() => { }); return () => { active = false; }; }, [ready, preferences.device, permission]);
     useEffect(() => { alive.current = true; AsyncStorage.getItem(key).then(raw => { if (!alive.current)
         return; if (raw) {
         const p = parsePreferences(raw, Date.now());
@@ -134,7 +143,7 @@ function Owned({ children, owner }: {
         void (async () => {
             try {
                 let desired: ScheduledReminder[] = [];
-                if (rooms.available && preferences.device && permission === 'granted' && roomList.length) {
+                if (rooms.available && preferences.device && preferences.features?.clubs !== false && permission === 'granted' && roomList.length) {
                     const lists = await Promise.all(roomList.map(r => request<Reminder[]>('reminders', { room: r.id })));
                     if (!current) return;
                     desired = roomReminderSchedule(owner, roomList, lists.flat(), Date.now());
@@ -148,7 +157,7 @@ function Owned({ children, owner }: {
             catch (e) { perf.record('work:room-reminders', 0, `error ${(e as Error).message}`); /* In-app alerts still work; the schedule is rebuilt on the next change. */ }
         })();
         return () => { current = false; };
-    }, [ready, permission, owner, rooms.available, rooms.ready, preferences.device, roomKey, roomTick, request, update]);
+    }, [ready, permission, owner, rooms.available, rooms.ready, preferences.device, preferences.features?.clubs, roomKey, roomTick, request, update]);
     const eligible = useMemo(() => {
         const roomAlerts = alerts.filter(a => rooms.rooms.some(r => r.id === a.room_id)).map(a => ({ id: `room:${a.id}:${a.revision}`, target: a.id, room: a.room_id, title: a.title, due: Date.parse(a.due), timezone: a.timezone, revision: a.revision, read: !!a.read_at || preferences.read.includes(`room:${a.id}:${a.revision}`) }));
         const personal = (since: number) => {
@@ -158,8 +167,8 @@ function Owned({ children, owner }: {
             return [...deadlineAlerts(active.deadlines,now,since,preferences.read),...classes];
         };
         return {
-            inApp: ready && preferences.inApp ? [...personal(preferences.enabledAt), ...roomAlerts].sort((a, b) => b.due - a.due) : [],
-            device: ready && preferences.device ? [...personal(preferences.deviceEnabledAt), ...roomAlerts.filter(a => a.due >= preferences.deviceEnabledAt)] : [],
+            inApp: ready && preferences.inApp ? [...personal(preferences.enabledAt), ...roomAlerts].filter(a => !preferences.dismissed?.includes(a.id)).sort((a, b) => b.due - a.due) : [],
+            device: ready && preferences.device ? [...personal(preferences.deviceEnabledAt).filter(a => !(a.id.startsWith('deadline:') && preferences.features?.deadlines === false) && !(a.id.startsWith('planning:') && preferences.features?.classes === false)), ...(preferences.features?.clubs === false ? [] : roomAlerts.filter(a => a.due >= preferences.deviceEnabledAt))] : [],
         };
     }, [alerts, rooms.rooms, ready, preferences, planner.ready, planner.data, courses.ready, courses.data.courses, now]);
     const latestEligible = useRef(eligible.device);
@@ -202,7 +211,13 @@ function Owned({ children, owner }: {
         return; setPermission(status); await save({ device: status === 'granted', deviceEnabledAt: Date.now() }); }
     async function markRead(item: NotificationRecord) { if (item.room)
         await request('read-alert', { id: item.target, revision: item.revision }); await update(stored => ({ ...stored, read: [...new Set([...stored.read, item.id])] })); }
-    return <Context.Provider value={{ items: eligible.inApp, preferences, permission, ready, error, save, enableDevice, markRead }}>{children}</Context.Provider>;
+    // Deleting also marks the alert read so it is not presented on the device again. Older ids are dropped to keep storage small.
+    async function dismiss(items: NotificationRecord[]) {
+        const ids = items.map(i => i.id);
+        await Promise.all(items.filter(i => i.room && !i.read).map(i => request('read-alert', { id: i.target, revision: i.revision }).catch(() => { })));
+        await update(stored => ({ ...stored, read: [...new Set([...stored.read, ...ids])], dismissed: [...new Set([...(stored.dismissed ?? []), ...ids])].slice(-500) }));
+    }
+    return <Context.Provider value={{ items: eligible.inApp, preferences, permission, ready, error, save, features, setFeature, enableDevice, markRead, dismiss }}>{children}</Context.Provider>;
 }
 export function useNotifications() { const value = useContext(Context); if (!value)
     throw new Error('NotificationsProvider missing'); return value; }

@@ -64,3 +64,16 @@ test('disabling reminders or deleting their source cancels pending jobs',async()
   await worker.reconcile('student',[],()=>true);
   assert.equal(f.scheduled.size,0);
 });
+
+test('items without their own reminders get defaults; their own reminders replace the defaults', () => {
+  const academics = emptyAcademics('student');
+  const base = { courseId: '', type: 'Exam', subtype: '', timezone: 'UTC', fold: '', notes: '' } as const;
+  let data = applyPlannerChange(emptyPlanner('student'), { kind: 'deadline', id: 'timed', operation: 'create-timed', revision: 0, draft: { ...base, title: 'Timed', date: '2026-10-20', time: '12:00', reminders: [] } }, academics, now);
+  data = applyPlannerChange(data, { kind: 'deadline', id: 'mine', operation: 'create-mine', revision: data.revision, draft: { ...base, title: 'Mine', date: '2026-10-21', time: '12:00', reminders: [30] } }, academics, now);
+  const list = plannerReminders(data, now, 'UTC');
+  const at = (target: string) => list.filter(r => r.target === target).map(r => new Date(r.at).toISOString());
+  assert.deepEqual(at('timed'), ['2026-10-19T12:00:00.000Z', '2026-10-20T11:00:00.000Z']);
+  assert.deepEqual(at('mine'), ['2026-10-21T11:30:00.000Z']);
+  const dated = { ...data, deadlines: [{ ...data.deadlines[0], id: 'dated', dueKind: 'date' as const, reminderRules: [] }] };
+  assert.deepEqual(plannerReminders(dated, now, 'UTC').map(r => new Date(r.at).toISOString()), ['2026-10-19T09:00:00.000Z']);
+});

@@ -22,3 +22,13 @@ export const CATEGORY_ALIASES: Record<string, string[]> = {
 
 // Words that carry no meaning for the label ("chai ka 60", "60 for rickshaw").
 export const FILLER = new Set(['ka', 'ki', 'ke', 'ko', 'for', 'on', 'pe', 'par', 'per', 'rs', 'rs.', 'rupay', 'rupees', 'rupee', 'of', 'the', 'a', 'an', 'my', 'mera', 'meri', 'liye', 'lia', 'liya', 'diye', 'diya']);
+
+// Extra starter words used only by category suggestions (the parser keeps its own lists above).
+export const SUGGEST_EXTRA: Record<string, string[]> = {
+  canteen: ['nihari', 'haleem', 'pulao', 'karahi', 'tikka', 'bbq', 'kebab', 'chicken', 'tea', 'chae', 'dinner khana', 'nashta', 'halwa', 'puri', 'kulfi', 'faluda'],
+  transport: ['careem', 'bykea', 'metro bus', 'orange line', 'rickshaw', 'bike', 'rapido', 'toll'],
+  books: ['photocopy', 'xerox', 'printout', 'notebook', 'diary', 'stapler', 'glue'],
+  load: ['top up', 'topup', 'phone card'],
+  outings: ['hangout', 'outing', 'ice skating', 'cinepax', 'movie ticket'],
+  fees: ['exam fee', 'library fine', 'hostel fee'],
+};

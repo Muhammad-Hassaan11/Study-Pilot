@@ -42,7 +42,7 @@ export default function JoinRoom() {
     <Txt variant="muted">An invite lets you preview the room name and subject. You join only when you choose to.</Txt>
     <Field label="Invite link or code" value={input} autoCapitalize="none" editable={!busy} onChangeText={value => {setInput(value);setPreview(null);operation.current=randomUUID();}}/>
     {!foundation.account ? <><Notice>Sign in to preview this invitation. Joining always needs your explicit choice.</Notice><Button title="Continue with Google" secondary busy={busy} onPress={()=>void run(()=>authenticate())}/></> : !rooms.available ? <Notice>Private rooms require a verified Google account.</Notice> : <>
-      {!foundation.profile?.name.trim() && <Button title="Add your name" secondary onPress={() => router.push('/profile')}/>}
+      {!foundation.profile?.name.trim() && <Button title="Add your name" secondary onPress={() => router.push({pathname:'/profile',params:{edit:'1'}})}/>}
       <Button title="Preview invitation" busy={busy} onPress={() => void run(inspect)}/>
       {preview && <Card style={{padding:18,gap:12}}><Txt variant="section">{preview.name}</Txt><Txt>{preview.subject}</Txt><Txt variant="muted">{preview.count} of 10 places filled</Txt><Button title={preview.joined?'Open joined room':'Join room'} busy={busy} disabled={!foundation.profile?.name.trim() || (!preview.joined && preview.count>=10)} onPress={() => void run(join)}/>{preview.count>=10&&!preview.joined&&<Notice>This room is full.</Notice>}</Card>}
     </>}{!!error&&<Notice error>{error}</Notice>}

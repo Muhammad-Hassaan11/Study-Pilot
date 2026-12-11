@@ -16,6 +16,9 @@ import { Mci, type MciName } from '@/features/wellness/icons';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
 import { localParts } from '@/features/planner/time';
+import { useSmartSettings } from '@/features/smart/use-smart-settings';
+import { useMoodInsights } from '@/features/insights/use-mood';
+import { MoodCard } from '@/features/insights/mood-card';
 import { openDownloaded } from '@/features/rooms/file-device';
 
 const KIND_ICON: Record<EntryKind, MciName> = { study: 'school', wellness: 'dumbbell', personal: 'heart' };
@@ -25,6 +28,8 @@ const open = (params: Record<string, string>) => router.push({ pathname: '/journ
 export default function Journal() {
   const journal = useJournal(), { profile } = useFoundation(), { colors } = useStudyTheme(), { data: academics } = useCourses();
   const today = localParts(usePlannerClock(), profile?.timezone || 'UTC').date;
+  const { account } = useFoundation(), smart = useSmartSettings();
+  const moodWeeks = useMoodInsights(account?.id ?? '', smart.value?.mood === true, journal.ready, journal.entries, today);
   const [query, setQuery] = useState(''), [view, setView] = useState<'list' | 'calendar'>('list'), [kind, setKind] = useState<EntryKind | ''>('');
   const [date, setDate] = useState(''), [month, setMonth] = useState(today.slice(0, 7)), [error, setError] = useState('');
   // The entry whose ⋮ menu is open, and the entry waiting for delete confirmation.
@@ -117,6 +122,8 @@ export default function Journal() {
             })}
           </View>
         </View>
+
+        <MoodCard weeks={moodWeeks} today={today} />
 
         {!!(journal.error || error) && <Notice error>{error || journal.error}</Notice>}
         {journal.conflicts.map((c) => <Card key={c.id} style={{ padding: 16, gap: 10 }}><Txt variant="section">Two versions to review</Txt><Txt variant="small">This device · {c.local.date}</Txt><Txt>{c.local.title}</Txt><Txt>{c.local.body}</Txt><Txt variant="small">Other device{c.remote.deleted ? ' · Deleted' : ''}</Txt><Txt>{c.remote.title}</Txt><Txt>{c.remote.body}</Txt><Button title="Keep both versions" onPress={() => void journal.keepBoth(c.id).catch((e) => setError(e.message))} /></Card>)}

@@ -93,7 +93,7 @@ function Body() {
     <Section title="Evening reminder">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Txt style={{ flex: 1, fontSize: 15 }}>Remind me to do my report</Txt><Switch accessibilityLabel="Evening reminder" value={store.settings.reminder.on} onValueChange={on => void run(s => updateSettings(s, { reminder: { ...s.settings.reminder, on } }))} trackColor={{ true: h.gaugeStart, false: colors.border }} thumbColor={colors.surface} /></View>
       {store.settings.reminder.on && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{TIMES.map(t => <Touch key={t} label={clockLabel(t)} selected={store.settings.reminder.time === t} onPress={() => void run(s => updateSettings(s, { reminder: { on: true, time: t } }))} style={{ paddingHorizontal: 12, borderRadius: 999, backgroundColor: store.settings.reminder.time === t ? colors.mint : colors.surface, borderWidth: 1, borderColor: store.settings.reminder.time === t ? colors.accent : colors.border }}><Txt style={{ fontSize: 13 }}>{clockLabel(t)}</Txt></Touch>)}</View>}
-      {store.settings.reminder.on && notifications.ready && notifications.permission !== 'granted' && <Touch label="Turn on notifications" onPress={() => router.push('/notification-settings' as Href)}><Txt variant="small" style={{ color: colors.danger }}>Notifications are off for StudyPilot. Tap to turn them on.</Txt></Touch>}
+      {store.settings.reminder.on && notifications.ready && notifications.permission !== 'granted' && <Touch label="Turn on notifications" onPress={() => router.push('/notification-settings' as Href)}><Txt variant="small" style={{ color: colors.danger }}>Notifications are off for Kaivo. Tap to turn them on.</Txt></Touch>}
     </Section>
 
     <Section title="Boosts">

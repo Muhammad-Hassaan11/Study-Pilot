@@ -3,10 +3,11 @@ import { createContext,useContext,useEffect,useState,type ReactNode } from 'reac
 import { useFoundation } from '@/features/foundation/provider';
 import type { IconName } from '@/components/icon';
 
-export const shortcutIds=['courses','focus','timetable','rooms','clubs','exams','deadlines','notes','journal','career','hisaab'] as const;
+export const shortcutIds=['courses','focus','timetable','rooms','clubs','exams','deadlines','notes','journal','career','hisaab','activities'] as const;
 export type ShortcutId=typeof shortcutIds[number];
 export type Shortcut={id:ShortcutId;name:string;icon:IconName;href:string};
 export const shortcuts:Record<ShortcutId,Shortcut>={
+ activities:{id:'activities',name:'Activities',icon:'pin',href:'/activities'},
  courses:{id:'courses',name:'My Courses',icon:'book',href:'/courses'},focus:{id:'focus',name:'Focus',icon:'clock',href:'/focus'},
  timetable:{id:'timetable',name:'Timetable',icon:'calendar',href:'/timetable'},rooms:{id:'rooms',name:'Project Rooms',icon:'people',href:'/rooms'},clubs:{id:'clubs',name:'Clubs',icon:'smile',href:'/clubs'},
  exams:{id:'exams',name:'Exam Datesheet',icon:'document',href:'/exams'},deadlines:{id:'deadlines',name:'Deadlines',icon:'bell',href:'/deadlines'},

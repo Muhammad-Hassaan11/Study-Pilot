@@ -4,12 +4,12 @@ import { Brand, Card, Screen, Touch, Txt } from '@/components/ui';
 import { Icon, type IconName } from '@/components/icon';
 import { useStudyTheme } from '@/theme/provider';
 const groups: { title:string; rows:[string,string,IconName,string][] }[] = [
- {title:'Study',rows:[['My Courses','View and manage your courses','book','/courses'],['Study Notes','Lecture material by course','book','/notes'],['Daily Journal','Your private daily record','document','/journal'],['Exam Datesheet','View upcoming exams and preparation','calendar','/exams'],['Focus','Focus timer and study sessions','clock','/focus']]},
- {title:'Plan',rows:[['Deadlines','Tasks, assignments, and due dates','bell','/deadlines'],['Timetable','Classes and weekly schedule','calendar','/timetable']]},
- {title:'Wellness',rows:[['Wellness','Log workouts and how you feel','smile','/wellness']]},
+ {title:'Study',rows:[['Classroom','Courses, timetable, deadlines, exams, notes and focus','book','/classroom']]},
+ {title:'Journal',rows:[['Daily Journal','Your private daily record','document','/journal']]},
+ {title:'Wellness',rows:[['Wellness','Log workouts and how you feel','smile','/wellness'],['Activities','Runs, walks, rides and hikes','pin','/activities']]},
  {title:'Money',rows:[['Hisaab','Plan your pocket money','wallet','/hisaab']]},
  {title:'Together',rows:[['Project Rooms','Work together on group projects','people','/rooms'],['Clubs','Your hobbies, together','smile','/clubs']]},
- {title:'Career',rows:[['Career Tracker','Track applications and opportunities','briefcase','/career'],['CV Maker','Create and manage CVs','document','/cv-list']]},
+ {title:'Career',rows:[['Career','Applications, jobs and your CV','briefcase','/career']]},
  {title:'Preferences',rows:[['Customize Navigation','Choose your bottom-navigation shortcuts','more','/customize-navigation'],['Settings','Account, notifications, privacy, and app preferences','settings','/settings']]},
 ];
 export default function Workspace(){

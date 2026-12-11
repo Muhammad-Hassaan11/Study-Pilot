@@ -1,0 +1,17 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'studypilot.textrecognition'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.textrecognition"
+  defaultConfig { versionCode 1; versionName '1.0.0' }
+}
+
+dependencies {
+  // On-device OCR (spec 029). Latin-only bundled model: no Chinese/Devanagari/Japanese/Korean recognizers.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

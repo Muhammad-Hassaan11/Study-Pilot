@@ -1,4 +1,4 @@
-import { validTimezone, type Profile } from '../../features/foundation/model.ts';
+import { readProfileDetails, validTimezone, type Profile } from '../../features/foundation/model.ts';
 import { validateStudy, applyOperation, type Operation, type Study } from '../../features/study/model.ts';
 
 export type ProfileDocument = Profile & { owner: string; receipts: Record<string,string> };
@@ -15,7 +15,7 @@ export function profileDocument(value:unknown,owner:string):ProfileDocument {
   const raw=value as Record<string,unknown>;
   const p:Profile={id:String(raw?.id??''),name:(raw?.name??raw?.display_name) as string,
     university:raw?.university as string,timezone:(raw?.timezone??raw?.study_timezone) as string,
-    appearance:raw?.appearance as Profile['appearance'],revision:raw?.revision as number};
+    appearance:raw?.appearance as Profile['appearance'],revision:raw?.revision as number,...readProfileDetails(raw)};
   if(p.id!==owner||typeof p.name!=='string'||p.name.length>80||typeof p.university!=='string'||p.university.length>160||
     typeof p.timezone!=='string'||!validTimezone(p.timezone)||!['light','dark','system'].includes(p.appearance)||
     !Number.isSafeInteger(p.revision)||p.revision<0)throw new Error('Saved profile is invalid.');

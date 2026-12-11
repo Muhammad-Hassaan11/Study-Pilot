@@ -64,5 +64,6 @@ export function Orbit({ bottom=false }: { bottom?: boolean }) {
   </Svg>;
 }
 export function CapLogo({ size=43 }: { size?:number }) {
-  return <Svg width={size} height={size} viewBox="0 0 48 48" {...decorative}><Rect width="48" height="48" rx="12" fill="#103747"/><Path d="M10 20l14-7 14 7-14 7-14-7zm6 4v8c5 3 11 3 16 0v-8M38 20v10" fill="none" stroke="#E3F5EB" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></Svg>;
+  // Kaivo mark (concept A · Moment K, approved 2026-11-27): the K's upper arm reaches the "right moment" dot.
+  return <Svg width={size} height={size} viewBox="0 0 96 96" {...decorative}><Rect width="96" height="96" rx="26" fill="#063E2B"/><Path d="M32 24v48" stroke="#7BE59A" strokeWidth="10" strokeLinecap="round"/><Path d="M38 50L62 26M44 52L64 72" stroke="#F2EFE6" strokeWidth="10" strokeLinecap="round"/><Circle cx="68" cy="24" r="7" fill="#7BE59A"/></Svg>;
 }

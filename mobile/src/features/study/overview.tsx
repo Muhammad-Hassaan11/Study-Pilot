@@ -151,10 +151,10 @@ export function WeekDeadlines({ items, courseName, today, zone }: { items: Deadl
 
 export function AiBanner() {
   const { colors } = useStudyTheme();
-  return <Touch label="Ask StudyPilot AI to plan tomorrow" onPress={() => router.push('/ai-planner')} style={{ backgroundColor: colors.mint, paddingHorizontal: 14, paddingVertical: 12 }}>
+  return <Touch label="Ask Kaivo AI to plan tomorrow" onPress={() => router.push('/ai-planner')} style={{ backgroundColor: colors.mint, paddingHorizontal: 14, paddingVertical: 12 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="sparkle" size={20} color={gold} filled />
-      <Txt variant="label" numberOfLines={1} style={{ flex: 1, fontSize: 14, color: colors.tileMutedFg }}>Ask StudyPilot AI to plan tomorrow</Txt>
+      <Txt variant="label" numberOfLines={1} style={{ flex: 1, fontSize: 14, color: colors.tileMutedFg }}>Ask Kaivo AI to plan tomorrow</Txt>
       <Icon name="chevron" size={15} color={colors.tileMutedFg} />
     </View>
   </Touch>;

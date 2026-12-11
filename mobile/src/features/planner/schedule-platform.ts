@@ -17,7 +17,7 @@ const scheduler=createReminderReconciler({
  list:getAllScheduledNotificationsAsync,
  cancel:cancelScheduledNotificationAsync,
  async schedule(owner,r){
-  await scheduleNotificationAsync({identifier:r.id,content:{title:'StudyPilot reminder',body:'Open StudyPilot to view your current reminders.',data:{owner,target:r.target}},trigger:{type:SchedulableTriggerInputTypes.DATE,date:new Date(r.at),channelId:'study-reminders'}});
+  await scheduleNotificationAsync({identifier:r.id,content:{title:'Kaivo reminder',body:'Open Kaivo to view your current reminders.',data:{owner,target:r.target}},trigger:{type:SchedulableTriggerInputTypes.DATE,date:new Date(r.at),channelId:'study-reminders'}});
  },
 });
 export function reconcile(owner:string,desired:ScheduledReminder[],current:()=>boolean){
@@ -25,3 +25,13 @@ export function reconcile(owner:string,desired:ScheduledReminder[],current:()=>b
  return scheduler.reconcile(owner,desired,current);
 }
 export const cancelOwner=scheduler.cancelOwner;
+// Workout reminders (spec mobile/024 FR-R1/R2): their own identifier family, so the planner never cancels them.
+const workouts=createReminderReconciler({
+ family:'workout',limit:8,
+ list:getAllScheduledNotificationsAsync,
+ cancel:cancelScheduledNotificationAsync,
+ async schedule(owner,r){
+  await scheduleNotificationAsync({identifier:r.id,content:{title:r.title,body:'Time to move. Open Kaivo to log it.',data:{owner,target:'wellness'}},trigger:{type:SchedulableTriggerInputTypes.DATE,date:new Date(r.at),channelId:'study-reminders'}});
+ },
+});
+export function reconcileWorkouts(owner:string,desired:ScheduledReminder[],current:()=>boolean){return workouts.reconcile(owner,desired,current);}

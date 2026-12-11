@@ -14,6 +14,8 @@ import { FEELINGS, sessionGroups, sessionTitle, type WorkoutSession } from './mo
 import { Emoji, FEELING_LABEL, sessionEmoji } from './emoji';
 import { GroupIcon, Mci } from './icons';
 import { TitleHeader } from '@/components/title-header';
+import { CalorieCard, WorkoutReminderCard } from './plan-cards';
+import { ActivitiesCard } from '@/features/activities/wellness-card';
 
 const WEEK_GOAL = 3;
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -99,6 +101,9 @@ export function WellnessOverviewScreen() {
           </Touch>
         </View>
 
+        <WorkoutReminderCard owner={account?.id ?? ''} />
+        <CalorieCard owner={account?.id ?? ''} />
+
         <Card style={{ padding: 14, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Txt variant="section" numberOfLines={1} style={{ flex: 1, fontSize: 17 }}>How are you feeling?</Txt>
@@ -180,6 +185,9 @@ export function WellnessOverviewScreen() {
               })}
             </Card>}
         </View>
+
+        {/* Activities lives inside Wellness (owner decision 2026-11-26): runs, walks, rides and hikes. */}
+        <ActivitiesCard />
       </View>
     </Screen>
   );

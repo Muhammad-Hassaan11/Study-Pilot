@@ -205,3 +205,48 @@ export function gallery(ctx: Ctx): Parts {
     main: blocksFor(ctx.cv, all, title), side: [],
   };
 }
+
+// Horizon: a dark band across the top with a large round photo and a light, wide-spaced name, a light
+// sidebar (about, contact, skills, languages) and a main column whose entries hang on a dotted timeline.
+const CONTACT_ICON: Record<string, string> = {
+  Email: 'M3 6h18v12H3zM3 7l9 6 9-6', Phone: 'M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z',
+  Location: 'M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  LinkedIn: 'M4 9h4v11H4zM6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 9h4v1.6c.6-1 1.9-1.9 3.6-1.9 3 0 3.4 2 3.4 4.6V20h-4v-5.6c0-1.3 0-3-1.8-3S13 12.9 13 14.3V20h-3z',
+  GitHub: 'M9 19c-4 1.3-4-2-6-2.5M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21',
+  Portfolio: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18c-3-3-3-15 0-18',
+};
+export function horizon(ctx: Ctx): Parts {
+  const title = (t: string) => `<h2 class="t">${icon(t)}<span>${t === 'Summary' ? 'About me' : t}</span></h2>`;
+  const ic = (label: string) => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${CONTACT_ICON[label] ?? 'M4 12h16'}"/></svg>`;
+  const contact = contacts(ctx.cv).length ? `<section class="sec"><h2 class="t">${icon('References')}<span>Contact</span></h2><ul class="cl">${contacts(ctx.cv).map(c => `<li><i>${ic(c.label)}</i><span dir="auto">${contactLink(c)}</span></li>`).join('')}</ul></section>` : '';
+  const sideSection = (s: string) => s === 'summary' || side(s);
+  const photo = photoHtml(ctx, 'photo');
+  return {
+    css: `
+.top { position: relative; height: 70mm; flex-shrink: 0 }
+.band { position: absolute; left: 0; right: 0; top: 14mm; height: 46mm; background: var(--deep) }
+.photo { position: absolute; left: 8mm; top: 4mm; width: 62mm; height: 62mm; border-radius: 50%; object-fit: cover; border: 1.6mm solid #fff; background: #fff }
+.who { position: absolute; top: 14mm; height: 46mm; right: 12mm; display: flex; flex-direction: column; justify-content: center; color: #fff }
+.who.with-photo { left: 80mm } .who.no-photo { left: 14mm }
+.name { font-size: 32pt; font-weight: 300; letter-spacing: .04em; text-transform: uppercase; line-height: 1.04 }
+.headline { font-size: 11.5pt; margin-top: 2mm; opacity: .85; letter-spacing: .04em }
+.row { flex: 1; display: flex; min-height: 0 }
+.side { width: 78mm; background: #E4E4E8; padding: 6mm 8mm 10mm }
+.main { flex: 1; padding: 6mm 13mm 10mm 10mm }
+.page:not(:first-child) .side, .page:not(:first-child) .main { padding-top: 12mm }
+.t { display: flex; align-items: center; gap: 2.4mm; font-size: 13pt; font-weight: 800; color: #1B1F2A; margin: 0 0 2.6mm }
+.t svg { width: 5mm; height: 5mm; color: var(--deep) }
+.side .summary { text-align: justify }
+.cl { list-style: none } .cl li { display: flex; gap: 2.4mm; align-items: flex-start; padding: 0.8mm 0; overflow-wrap: anywhere } .cl i { color: var(--deep); padding-top: 0.6mm; flex-shrink: 0 }
+.side .chips { flex-direction: column; gap: 1mm; padding-left: 4mm; list-style: disc }
+.main .entry { position: relative; padding-left: 7mm }
+.main .entry::before { content: ''; position: absolute; left: 0; top: 1.2mm; width: 3.6mm; height: 3.6mm; border-radius: 50%; background: var(--deep) }
+.main .e-top { flex-direction: column-reverse; align-items: flex-start; gap: 0.4mm }
+.main .e-date { font-size: 11.5pt; font-weight: 800; color: #1B1F2A }
+.main .e-title { font-size: 10pt; text-transform: uppercase; letter-spacing: .02em }`,
+    first: `<div class="page"><div class="top"><div class="band"></div>${photo}<div class="who ${photo ? 'with-photo' : 'no-photo'}"><div class="name" dir="auto">${nameHtml(ctx)}</div><div class="headline" dir="auto">${headlineHtml(ctx)}</div></div></div><div class="row"><aside class="side"></aside><div class="main"></div></div></div>`,
+    next: `<div class="page"><div class="row"><aside class="side"></aside><div class="main"></div></div></div>`,
+    main: blocksFor(ctx.cv, s => !sideSection(s), title),
+    side: [...blocksFor(ctx.cv, s => s === 'summary', title), contact, ...blocksFor(ctx.cv, side, title)].filter(Boolean),
+  };
+}

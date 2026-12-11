@@ -49,7 +49,7 @@ export function Brand({back=false}: {back?:boolean}) {
   const {profile,account}=useFoundation();
   return <View style={styles.brand}>
     {back&&<Touch label="Back to Overview" onPress={()=>router.navigate('/overview')} style={{marginLeft:-12}}><Icon name="back"/></Touch>}
-    <View style={{flexDirection:'row',gap:11,alignItems:'center',flex:1}}><CapLogo/><Txt variant="brand" accessibilityRole="header">StudyPilot</Txt></View>
+    <View style={{flexDirection:'row',gap:11,alignItems:'center',flex:1}}><CapLogo/><Txt variant="brand" accessibilityRole="header">Kaivo</Txt></View>
     <Touch label="Open profile" onPress={()=>router.push('/profile')}><Avatar name={profile?.name??''} userId={account?.id}/></Touch>
   </View>;
 }
@@ -63,7 +63,7 @@ export function BottomTabs({active}: {active:TabName}) {
   const tabs:{name:string;icon:IconName;href:Href}[]=[{name:'Overview',icon:'home',href:'/overview'},{name:custom[0].name,icon:custom[0].icon,href:custom[0].href as Href},{name:'AI',icon:'sparkle',href:'/ai-planner'},{name:custom[1].name,icon:custom[1].icon,href:custom[1].href as Href},{name:'More',icon:'more',href:'/workspace'}];
   const selected=active==='Notes'?'Study Notes':active==='Rooms'?'Project Rooms':active==='Exams'?'Exam Datesheet':active==='Courses'?'My Courses':active;
   return <View style={{backgroundColor:colors.background,borderTopWidth:1,borderTopColor:colors.border,paddingTop:5,paddingHorizontal:10,paddingBottom:Math.max(insets.bottom,8),flexDirection:'row'}}>{tabs.map(tab=>
-    <Touch key={tab.name} label={tab.name==='AI'?'StudyPilot AI':tab.name} selected={selected===tab.name} onPress={()=>router.navigate(tab.href)} style={{flex:1,paddingVertical:7,gap:4,alignItems:'center',backgroundColor:(selected===tab.name||(tab.name==='More'&&!tabs.some(t=>t.name===selected)))?colors.mint:'transparent'}}>{tab.name==='AI'?<View style={{height:54,width:54,borderRadius:27,backgroundColor:'#FFC35C',marginTop:-24,alignItems:'center',justifyContent:'center',borderWidth:4,borderColor:colors.background}}><Icon name="sparkle" size={28} color="#103747" filled/></View>:<Icon name={tab.icon} size={24} filled={selected===tab.name&&tab.name==='Overview'}/>}<Txt variant="small" numberOfLines={1} style={{fontSize:10,color:colors.ink,fontFamily:selected===tab.name?fonts.semibold:fonts.regular}}>{tab.name}</Txt></Touch>
+    <Touch key={tab.name} label={tab.name==='AI'?'Kaivo AI':tab.name} selected={selected===tab.name} onPress={()=>router.navigate(tab.href)} style={{flex:1,paddingVertical:7,gap:4,alignItems:'center',backgroundColor:(selected===tab.name||(tab.name==='More'&&!tabs.some(t=>t.name===selected)))?colors.mint:'transparent'}}>{tab.name==='AI'?<View style={{height:54,width:54,borderRadius:27,backgroundColor:'#FFC35C',marginTop:-24,alignItems:'center',justifyContent:'center',borderWidth:4,borderColor:colors.background}}><Icon name="sparkle" size={28} color="#103747" filled/></View>:<Icon name={tab.icon} size={24} filled={selected===tab.name&&tab.name==='Overview'}/>}<Txt variant="small" numberOfLines={1} style={{fontSize:10,color:colors.ink,fontFamily:selected===tab.name?fonts.semibold:fonts.regular}}>{tab.name}</Txt></Touch>
   )}</View>;
 }
 export function Screen({children,tab,footer,overlay,navigation,decorated=true,scrollPerf}: {children:ReactNode;tab?:TabName;footer?:ReactNode;overlay?:ReactNode;navigation?:ReactNode;decorated?:boolean;scrollPerf?:string}) {
@@ -84,12 +84,12 @@ export function ListScreen<T>({data,renderItem,keyExtractor,header,footer,tab}: 
   const {colors}=useStudyTheme();const insets=useSafeAreaInsets();
   return <View style={{flex:1,backgroundColor:colors.background,overflow:'hidden'}}><View style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center',paddingTop:insets.top}}><Orbit/><FlatList data={data} keyExtractor={keyExtractor} renderItem={({item})=><View style={{marginBottom:16}}>{renderItem(item)}</View>} ListHeaderComponent={<View style={{paddingBottom:16}}>{header}</View>} ListFooterComponent={footer?<View>{footer}</View>:null} contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:Math.max(28,insets.bottom+16)}} keyboardShouldPersistTaps="handled" initialNumToRender={8} maxToRenderPerBatch={10} windowSize={7}/><BottomTabs active={tab}/></View></View>;
 }
-export function Row({icon,title,detail,trailing,onPress,last=false,disabled=false}: {icon?:IconName;title:string;detail?:string;trailing?:ReactNode;onPress?:()=>void;last?:boolean;disabled?:boolean}) {
+export function Row({icon,title,detail,trailing,onPress,last=false,disabled=false,value}: {icon?:IconName;title:string;detail?:string;trailing?:ReactNode;onPress?:()=>void;last?:boolean;disabled?:boolean;value?:string}) {
   const {colors}=useStudyTheme();
   const content=<View style={{flexDirection:'row',alignItems:'center',gap:16,paddingVertical:13,paddingHorizontal:15,minHeight:58}}>
-    {icon&&<Icon name={icon} size={23}/>}<View style={{flex:1,gap:2}}><Txt style={{fontSize:15}}>{title}</Txt>{detail&&<Txt variant="muted" style={{fontSize:13}}>{detail}</Txt>}</View>{trailing??(onPress?<Icon name="chevron" size={18}/>:null)}
+    {icon&&<Icon name={icon} size={23}/>}<View style={{flex:1,gap:2}}><Txt style={{fontSize:15}}>{title}</Txt>{detail&&<Txt variant="muted" style={{fontSize:13}}>{detail}</Txt>}</View>{!!value&&<Txt variant="muted" numberOfLines={1} style={{fontSize:14,textAlign:'right',flexShrink:1,maxWidth:'50%'}}>{value}</Txt>}{trailing??(onPress?<Icon name="chevron" size={18}/>:null)}
   </View>;
-  return <View style={{borderBottomWidth:last?0:1,borderBottomColor:colors.border}}>{onPress?<Touch label={title} onPress={onPress} disabled={disabled}>{content}</Touch>:content}</View>;
+  return <View style={{borderBottomWidth:last?0:1,borderBottomColor:colors.border}}>{onPress?<Touch label={value?`${title}, ${value}`:title} onPress={onPress} disabled={disabled}>{content}</Touch>:content}</View>;
 }
 export const Field=forwardRef<TextInput,TextInputProps & {label:string;error?:string;hint?:string}>(function Field({label,error,hint,style,...props},ref) {
   const {colors,textScale}=useStudyTheme();const [focus,setFocus]=useState(false);

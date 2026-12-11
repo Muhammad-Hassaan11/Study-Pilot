@@ -12,7 +12,7 @@ export type Conversation = {revision:number;messages:Message[];pending:unknown};
 export type Turn = {id:string;text:string;revision:number;source:'typed'|'voice';mediaId?:string;selectedPeriod:string};
 export class AIServiceUnavailable extends Error {}
 export async function aiRequest<T>(body:unknown):Promise<T> {
- if(!supabase)throw new Error('Sign in to use StudyPilot AI.');
+ if(!supabase)throw new Error('Sign in to use Kaivo AI.');
  if((body as {action?:string})?.action==='turn')await requireSyncedPlanner();
  const client=supabase;
  const {data,error}=await perf.time(`api:mobile-ai-planner:${(body as {action?:string})?.action??'unknown'}`,()=>client.functions.invoke('mobile-ai-planner',{body:body as Record<string,unknown>}),r=>r.error?`error ${r.error.context?.status??''}`:'ok');
@@ -32,7 +32,7 @@ export async function aiCapabilities<T>():Promise<T>{
 }
 export async function aiState<T>(action:string,args:unknown={}):Promise<T>{
  if(supabase && action==='undo')await requireSyncedPlanner();
- if(!supabase)throw new Error('Sign in to use StudyPilot AI.');const {data,error}=await supabase.rpc('mobile_ai_client',{action,args});if(error)throw new Error(error.message);return data as T;
+ if(!supabase)throw new Error('Sign in to use Kaivo AI.');const {data,error}=await supabase.rpc('mobile_ai_client',{action,args});if(error)throw new Error(error.message);return data as T;
 }
 export async function mediaBytes(id:string){
  if(!supabase)throw new Error('Sign in again.');const {data}=await supabase.auth.getSession();

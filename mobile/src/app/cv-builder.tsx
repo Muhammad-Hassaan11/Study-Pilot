@@ -64,11 +64,13 @@ export default function CvBuilder(){
   <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center'}}>
    <View style={{paddingHorizontal:layout.inset,paddingTop:18}}><CvHeader title="Your details" onBack={()=>void leave('back')} right="Look" onRight={()=>void leave('/cv-style')}/></View>
    <View style={{flex:1,overflow:'hidden'}} onLayout={e=>setArea({w:e.nativeEvent.layout.width,h:e.nativeEvent.layout.height})}>
-    <Animated.View style={{flex:1,opacity:area.h?top.interpolate({inputRange:[0,mid,max||1],outputRange:[.35,.55,1],extrapolate:'clamp'}):1}}>
+    <View style={{flex:1}}>
      <ScrollView contentContainerStyle={{alignItems:'center',paddingTop:4,paddingBottom:HEADER+24}} showsVerticalScrollIndicator={false}>
       {docWidth>0&&<CvDocument html={renderCv(cv,{photo:draft.photo,placeholders:true}).html} width={docWidth} gap={12} label={`Live preview of your ${word}`}/>}
      </ScrollView>
-    </Animated.View>
+     {/* The document is dimmed with an overlay, never by fading the WebView itself (that blanks it on Android). */}
+     {area.h>0&&<Animated.View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:colors.background,opacity:top.interpolate({inputRange:[0,mid,max||1],outputRange:[.65,.45,0],extrapolate:'clamp'})}}/>}
+    </View>
     {area.h>0&&<Animated.View style={{position:'absolute',left:8,right:8,bottom:0,top,backgroundColor:colors.surface,borderTopLeftRadius:24,borderTopRightRadius:24,borderWidth:1,borderBottomWidth:0,borderColor:colors.border,shadowColor:'#000',shadowOpacity:.14,shadowRadius:14,shadowOffset:{width:0,height:-2},elevation:8,overflow:'hidden'}}>
      <View {...drag.panHandlers}>
       <Touch label="Resize the form" onPress={cycle} style={{alignItems:'center',justifyContent:'center',minHeight:34,borderRadius:0}}><View style={{width:56,height:6,borderRadius:3,backgroundColor:colors.secondary,opacity:.5}}/></Touch>

@@ -22,5 +22,9 @@ export default function NotificationCenter() {
     finally {
         setBusy(false);
     } }
-    return <Screen><PageHeader title="Notifications" back={() => router.back()}/><View style={{ gap: 14 }}>{!!(error || data.error) && <Notice error>{error || data.error}</Notice>}<Button title="Notification preferences" secondary onPress={() => router.push('/notification-settings')}/>{!data.items.length && <Notice>{data.preferences.inApp ? 'No current reminders.' : 'In-app reminders are turned off.'}</Notice>}{data.items.map(item => <Card key={item.id} style={{ padding: 16, gap: 8 }}><Txt variant="label">{item.read ? '' : '● Unread · '}{item.title}</Txt><Txt>{exactDue(item.due, item.timezone)}</Txt><Button title={`Open ${item.title}`} secondary busy={busy} onPress={() => void open(item)}/></Card>)}</View></Screen>;
+    async function remove(items: NotificationRecord[]) { if (busy)
+        return; setBusy(true); try { await data.dismiss(items); setError(''); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); } }
+    return <Screen><PageHeader title="Notifications" back={() => router.back()}/><View style={{ gap: 14 }}>{!!(error || data.error) && <Notice error>{error || data.error}</Notice>}<Button title="Notification preferences" secondary onPress={() => router.push('/notification-settings')}/>{data.items.length > 1 && <Button title="Clear all" secondary busy={busy} onPress={() => void remove(data.items)}/>}{!data.items.length && <Notice>{data.preferences.inApp ? 'No current reminders.' : 'In-app reminders are turned off.'}</Notice>}{data.items.map(item => <Card key={item.id} style={{ padding: 16, gap: 8 }}><Txt variant="label">{item.read ? '' : '● Unread · '}{item.title}</Txt><Txt>{exactDue(item.due, item.timezone)}</Txt><View style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Button title="Open" secondary busy={busy} onPress={() => void open(item)}/></View><View style={{ flex: 1 }}><Button title="Delete" danger busy={busy} onPress={() => void remove([item])}/></View></View></Card>)}</View></Screen>;
 }

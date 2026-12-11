@@ -25,5 +25,5 @@ export function roomReminderSchedule(owner: string, rooms: { id: string; tasks: 
     .sort((a, b) => a.at - b.at || a.reminder.id.localeCompare(b.reminder.id))
     .slice(0, ROOM_ALERT_LIMIT)
     // Identifier carries no room content; the revision makes an edit replace the old schedule.
-    .map(({ reminder, at }) => ({ id: `room:${owner}:${reminder.id}:${reminder.revision}`, target: reminder.id, at, title: 'StudyPilot reminder', timezone: reminder.timezone }));
+    .map(({ reminder, at }) => ({ id: `room:${owner}:${reminder.id}:${reminder.revision}`, target: reminder.id, at, title: 'Kaivo reminder', timezone: reminder.timezone }));
 }

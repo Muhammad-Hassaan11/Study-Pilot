@@ -6,6 +6,10 @@ import { supabase } from '@/lib/supabase';
 import { perf } from '@/lib/perf';
 import { parseExtraction } from './schema';
 import { scanErrorMessage } from './errors';
+import { recognizeText } from '@/features/ocr/recognize';
+import { parseTimetableText, validClasses } from '@/features/ocr/parse-timetable';
+import { scanWithFallback } from '@/features/ocr/flow';
+import { isOnline } from '@/features/ocr/online';
 
 export type ImportImage = { uri: string; base64: string };
 export async function pickTimetable(camera: boolean): Promise<ImportImage|null> {
@@ -32,6 +36,17 @@ export async function scanTimetable(image:ImportImage,signal:AbortSignal) {
     throw new Error(await scanErrorMessage(result.error));
   }
   const parsed=parseExtraction({timetable_found:result.data?.timetable_found,classes:result.data?.classes});
-  if(!parsed.timetable_found||!parsed.classes.length)throw new Error('No classes were found. Choose a photo showing the full timetable.');
+  if(!parsed.timetable_found||!parsed.classes.length)throw new Error('No classes were found. Choose a photo showing the full timetable. For an exam datesheet, use Exam Datesheet → Import from photo.');
   return parsed;
+}
+
+/** Spec 029 REQ-OCR: on-device read first when "Offline photo scan" is on, else (or with forceAi) the server scan. */
+export function scanTimetableSmart(image:ImportImage,signal:AbortSignal,o:{onDevice:boolean;forceAi?:boolean}) {
+  return scanWithFallback<ReturnType<typeof parseExtraction>>({
+    device:async()=>{const ocr=await recognizeText(image.uri);return ocr?parseTimetableText(ocr):null;},
+    server:()=>scanTimetable(image,signal),
+    count:r=>validClasses(r.classes),
+    online:isOnline,
+    skipDevice:!o.onDevice||o.forceAi,
+  });
 }

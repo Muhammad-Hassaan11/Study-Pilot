@@ -16,5 +16,5 @@ export async function enable() {
 export async function present(id: string) {
     setNotificationHandler({ handleNotification: async () => ({ shouldPlaySound: false, shouldSetBadge: false, shouldShowBanner: true, shouldShowList: true }) });
     // Generic copy deliberately contains no private task or room data. Opening the app reauthorizes destinations.
-    await scheduleNotificationAsync({ identifier: id, content: { title: 'StudyPilot reminder', body: 'Open StudyPilot to view your current reminders.' }, trigger: null });
+    await scheduleNotificationAsync({ identifier: id, content: { title: 'Kaivo reminder', body: 'Open Kaivo to view your current reminders.' }, trigger: null });
 }
