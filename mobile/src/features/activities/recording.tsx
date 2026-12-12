@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { View, Text, Pressable, Linking, Modal, Platform, AppState } from 'react-native';
+import { View, Text, Pressable, Linking, Platform, AppState } from 'react-native';
+import { Modal } from '@/components/modal';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { randomUUID } from 'expo-crypto';

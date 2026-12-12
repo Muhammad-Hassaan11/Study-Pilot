@@ -11,6 +11,8 @@ import { moveWeek, weeksBetween, type Seed } from './seed.ts';
 export const SHARED_KEY = 'studypilot.lms.demo.shared.v1';
 export const SHARED_FOLDER = 'shared';
 export const ownKey = (owner: string) => `studypilot.lms.demo.v1.${owner}`;
+/** The demo of the side the account's role does not use now. It ends in the owner, so signing out clears it too. */
+export const hiddenKey = (owner: string, view: LmsView) => `studypilot.lms.demo.hidden.v1.${view}.${owner}`;
 
 export type SharedEntry = { owner: string; item: LmsItem; questions: Question[] };
 /** Why the start time is here: every account on the phone then counts weeks from the same day, so an item

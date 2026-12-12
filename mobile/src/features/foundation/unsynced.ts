@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readPrivate } from '@/features/writing/private-storage';
 import { careerKey } from '@/features/career/model';
 import { notesKey } from '@/features/notes/model';
+import { draftKey, parseDraft } from '@/features/onboarding/model';
 import { roomDraftKey } from '@/features/rooms/local-model';
 import { cvKey } from '@/features/cv/storage';
 import { countUnsynced, findPhoneOnly } from '@/lib/offline/unsynced';
@@ -21,4 +22,4 @@ export const unsyncedWork = async (owner: string) => [...await countUnsynced({
   wellness: () => readPrivate(owner, `studypilot.wellness.v1.${owner}`),
   activities: () => readPrivate(owner, `studypilot.activities.v1.${owner}`),
   roomDraft: () => AsyncStorage.getItem(roomDraftKey(owner)),
-})];
+}), ...(parseDraft(await AsyncStorage.getItem(draftKey(owner)).catch(() => null))?.step === 'done' ? [{ name: 'Profile answers', count: 1, phoneOnly: true as const }] : [])];

@@ -9,7 +9,8 @@ import { supabase } from '@/lib/supabase';
 import { isLoginRefusal, isNetworkError, UNREACHABLE } from '@/lib/network-error';
 import { describeUnsynced } from '@/lib/offline/unsynced';
 import { unsyncedWork } from './unsynced';
-import { DEVICE_KEY, IdentityEpoch, newProfile, mergeProfileDetails, parseDeviceProfile, readProfileDetails, validTimezone, validateProfile, type Account, type Appearance, type Profile, type ProfileDraft } from './model';
+import { DEVICE_KEY, detailsToSend, IdentityEpoch, newProfile, mergeProfileDetails, parseDeviceProfile, readProfileDetails, validTimezone, validateProfile, type Account, type Appearance, type Profile, type ProfileDraft, type RoleDetails } from './model';
+import { isNewAccount, type RoleChange } from '../onboarding/model';
 import { cancelFocusReminders } from '../study/reminder-runtime';
 import { cancelOwner as cancelPlannerReminders } from '../planner/schedule-platform';
 import { cancelOwner as cancelRoomReminders } from '../rooms/reminder-platform';
@@ -29,6 +30,12 @@ type Foundation = Snapshot & {
   retry: () => Promise<void>; legacy: {id:string;kind:"anonymous"|"device"}|null;
   saveProfile: (draft: ProfileDraft, revision: number) => Promise<void>;
   setAppearance: (value: Appearance) => Promise<void>;
+  /** Saves the role and what belongs to it. A value that is left out stays, except the context of another role. */
+  saveRole: (change: RoleChange) => Promise<void>;
+  /** Whether this account must see the first-run steps now. Reads the newest state, so it is right straight after signing in. */
+  needsSteps: () => boolean;
+  /** Whether an account is open right now. Newest state too: after a sign-in whose profile could not be loaded this is false. */
+  signedIn: () => boolean;
   google: (separate?:boolean) => Promise<void>; signOut: (discard?:boolean) => Promise<void>;
   refresh: () => Promise<void>; lastDestination: string; visit: (destination: string) => void;
 };
@@ -68,8 +75,15 @@ async function finishCleanup(raw:string){
   }
   await AsyncStorage.removeItem(cleanupKey);
 }
+// Google sends the person's name with the login. It only fills the name box of the first-run steps.
+const accountName=(meta:Record<string,unknown>|undefined)=>[meta?.full_name,meta?.name].find((v):v is string=>typeof v==='string'&&!!v.trim())?.trim();
 function fromRow(row: Record<string, unknown>): Profile {
   return { id: String(row.id), name: String(row.display_name), university: String(row.university), timezone: String(row.study_timezone), appearance: row.appearance as Appearance, revision: Number(row.revision), ...readProfileDetails(row) };
+}
+async function latestProfile(owner:string):Promise<Profile|null>{
+  if(Platform.OS!=='web'){const raw=await readCachedProfile(owner);return raw?profileDocument(JSON.parse(raw),owner):null;}
+  const result=await supabase?.from('student_profiles').select('*').eq('id',owner).maybeSingle();
+  return result?.data?fromRow(result.data):null;
 }
 export function FoundationProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Snapshot>(initial);
@@ -113,7 +127,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       if (legacy) raw = JSON.stringify((JSON.parse(legacy) as {profile:Profile}).profile);
     }
     if (!raw) return false;
-    const profile = JSON.parse(raw) as Profile;
+    const saved = JSON.parse(raw) as Profile;
+    const profile: Profile = { ...saved, ...readProfileDetails(saved) };
     if (profile.id !== owner || typeof profile.name !== 'string' || profile.name.length > 80 ||
         typeof profile.university !== 'string' || profile.university.length > 160 ||
         !validTimezone(profile.timezone) ||
@@ -185,7 +200,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       await AsyncStorage.setItem(verifiedKey(id!),JSON.stringify({profile,expires:session.expires_at})).catch(()=>{});
       if (!epoch.current.isCurrent(ticket)) return;
       rememberLegacy(null);
-      publish({ account: { id: id!, kind: 'google', email: verified.user.email }, profile, loading: false, error: cacheError?'Profile loaded, but the offline copy could not be updated.':null, cached:false });
+      publish({ account: { id: id!, kind: 'google', email: verified.user.email, name: accountName(verified.user.user_metadata) }, profile, loading: false, error: cacheError?'Profile loaded, but the offline copy could not be updated.':null, cached:false });
     } catch (error) {
       if (!epoch.current.isCurrent(ticket))return;
       if (!serverDenied && await loadOfflineOwner(id!,session.user.email,ticket).catch(()=>false)) return;
@@ -265,7 +280,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     }).catch(()=>{});
   }),[publish]);
 
-  const persist = async (next: Profile, expectedRevision: number) => {
+  // `role` holds only the role values this change is about; a plain profile edit passes none, so it cannot overwrite them.
+  const persist = async (next: Profile, expectedRevision: number, role: Partial<RoleDetails> = {}) => {
     const owner = stateRef.current.account;
     if (!owner || owner.id !== next.id) throw new Error('Your account changed. Reopen your profile.');
     if (busy.current) throw new Error('Another change is saving. Please try again.');
@@ -275,13 +291,13 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       let saved: Profile;
       if(Platform.OS!=='web'){
         const change:ProfileChange={operation:randomUUID(),id:owner.id,kind:'profile',revision:expectedRevision,
-          draft:{name:next.name,university:next.university,timezone:next.timezone,appearance:next.appearance,degree:next.degree,semester:next.semester,bio:next.bio}};
+          draft:{name:next.name,university:next.university,timezone:next.timezone,appearance:next.appearance,degree:next.degree,semester:next.semester,bio:next.bio,...role}};
         saved=profileDocument(await saveOfflineChange(owner.id,'profile',change),owner.id);
       }else{
         if (!supabase) throw new Error('Sign-in is not configured.');
         const { data, error } = await supabase.rpc('save_student_profile', {
           expected_revision: expectedRevision, profile_name: next.name, profile_university: next.university, profile_timezone: next.timezone, profile_appearance: next.appearance,
-          profile_details: { degree: next.degree, semester: next.semester, bio: next.bio },
+          profile_details: detailsToSend({ degree: next.degree, semester: next.semester, bio: next.bio, ...role }),
         });
         if (isNetworkError(error)) throw new Error("Couldn't reach the server. Your draft is still here.");
         if (error) throw new Error(error.code === '40001' ? 'Your profile changed on another device. Reload it, review your draft, and try again.' : 'Your profile could not be saved. Your draft is still here.');
@@ -305,6 +321,23 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     if (!current) return;
     await persist({ ...current, appearance }, current.revision);
   };
+  const saveRole = async (change: RoleChange) => {
+    const save = (current: Profile) => persist({ ...current, name: change.name?.trim().slice(0, 80) || current.name }, current.revision, {
+      role: change.role, interests: change.interests, onboarded: change.onboarded,
+      roleContext: change.roleContext !== undefined ? change.roleContext : change.role === current.role ? undefined : null,
+    });
+    const current = stateRef.current.profile;
+    if (!current) throw new Error('Open your workspace first.');
+    try { await save(current); }
+    catch (error) {
+      // The profile changed meanwhile (another device, or a change that was just saved): use the newest one, once.
+      const latest = await latestProfile(current.id).catch(() => null);
+      if (!latest || latest.revision === current.revision || stateRef.current.account?.id !== current.id) throw error;
+      await save(latest);
+    }
+  };
+  const needsSteps = () => stateRef.current.cached === false && isNewAccount(stateRef.current.profile);
+  const signedIn = () => !!stateRef.current.account;
   const google = async (separate=false) => {
     if(await AsyncStorage.getItem(cleanupKey))throw new Error('Retry sign-out cleanup before changing accounts.');
     if (!supabase) throw new Error('Google sign-in is not configured. Contact the app operator.');
@@ -373,7 +406,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     }
     else await retry();
   };
-  return <Context.Provider value={{ ...state, retry, legacy, saveProfile, setAppearance, google, signOut, refresh, lastDestination, visit }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ...state, retry, legacy, saveProfile, setAppearance, saveRole, needsSteps, signedIn, google, signOut, refresh, lastDestination, visit }}>{children}</Context.Provider>;
 }
 export function useFoundation() {
   const value = useContext(Context);

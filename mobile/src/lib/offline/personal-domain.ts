@@ -1,9 +1,9 @@
-import { readProfileDetails, validTimezone, type Profile } from '../../features/foundation/model.ts';
+import { readProfileDetails, validTimezone, type Profile, type RoleDetails } from '../../features/foundation/model.ts';
 import { validateStudy, applyOperation, type Operation, type Study } from '../../features/study/model.ts';
 
 export type ProfileDocument = Profile & { owner: string; receipts: Record<string,string> };
 export type StudyDocument = Study & { revision: number; syncRevision:number; receipts: Record<string,string> };
-export type ProfileChange = { operation:string; id:string; kind:'profile'; revision:number; draft:Omit<Profile,'id'|'revision'> };
+export type ProfileChange = { operation:string; id:string; kind:'profile'; revision:number; draft:Omit<Profile,'id'|'revision'|keyof RoleDetails>&Partial<RoleDetails> };
 export type StudyChange = { operation:string; id:string; kind:Operation['kind']; revision:number; study:Operation };
 function receipts(value:unknown):Record<string,string>{
   if(value===undefined)return {};

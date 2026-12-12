@@ -27,6 +27,8 @@ import { FoundationProvider, useFoundation } from '@/features/foundation/provide
 import { StudyTheme, useStudyTheme } from '@/theme/provider';
 import { Button, Screen, Txt, Notice } from '@/components/ui';
 import { OfflineStrip } from '@/components/offline-strip';
+import { SwipeBack } from '@/components/swipe-back';
+import { RefreshHost } from '@/components/refresh-host';
 import { PlannerProvider } from '@/features/planner/provider';
 import { CoursesProvider } from '@/features/courses/provider';
 import { openOfflineDatabase } from '../lib/offline/database';
@@ -34,7 +36,6 @@ import { OfflineSyncLifecycle } from '../lib/offline/sync-lifecycle';
 import { NotesProvider } from '@/features/notes/provider';
 import { NavigationPreferencesProvider } from '@/features/navigation/preferences';
 import { CareerProvider } from '@/features/career/provider';
-import { WardrobeProvider } from '@/features/wardrobe/store';
 
 void SplashScreen.preventAutoHideAsync();
 // Open SQLite while fonts load instead of after the first render. openOfflineDatabase() shares this
@@ -61,7 +62,7 @@ export default function RootLayout() {
   if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   if(databaseError)return <SafeAreaProvider><Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Local storage is unavailable</Txt><Notice error>{databaseError} Your existing data has not been reset.</Notice><Button title="Try again" onPress={()=>{setDatabaseError('');setDatabaseAttempt(value=>value+1);}}/></View></Screen></SafeAreaProvider>;
   if(!databaseReady)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
-  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><WellnessProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><ClubsProvider><HisaabProvider><StudyProvider><WardrobeProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><OfflineStrip><AppRoutes/></OfflineStrip></WardrobeProvider></StudyProvider></HisaabProvider></ClubsProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></WellnessProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><WellnessProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><ClubsProvider><HisaabProvider><StudyProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><RefreshHost/><OfflineStrip><SwipeBack><AppRoutes/></SwipeBack></OfflineStrip></StudyProvider></HisaabProvider></ClubsProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></WellnessProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
 }
 function AppRoutes(){
   const {loading,error,retry,account,cached}=useFoundation();
@@ -72,14 +73,15 @@ function AppRoutes(){
   if(loading&&!account)return <View style={{flex:1,backgroundColor:colors.background,justifyContent:'center',alignItems:'center',gap:16}}><ActivityIndicator color={colors.accent}/><Txt variant="muted">Opening your workspace…</Txt></View>;
   if(error)return <Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Let’s try that again.</Txt><Notice error>{error}</Notice><Button title="Try again" onPress={()=>void retry()}/></View></Screen>;
   return <ThemeProvider value={{...base,colors:{...base.colors,background:colors.background,card:colors.surface,text:colors.ink,border:colors.border,primary:colors.accent}}}><StatusBar style={isDark?'light':'dark'}/><View style={{flex:1}}><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background},animation:'none'}}>
-    <Stack.Screen name="index"/>
+    <Stack.Screen name="index"/><Stack.Screen name="sign-in"/>
     <Stack.Screen name="auth/callback"/><Stack.Screen name="migration"/>
     <Stack.Screen name="join-room"/>
     <Stack.Protected guard={account?.kind==='google'}>
+      <Stack.Screen name="onboarding" options={{gestureEnabled:false}}/>
       <Stack.Screen name="sync-status"/>
       <Stack.Screen name="activities"/>
       <Stack.Screen name="lms"/>
-      <Stack.Screen name="ai-planner"/><Stack.Screen name="wardrobe"/><Stack.Screen name="wardrobe-items"/><Stack.Screen name="wardrobe-add"/><Stack.Screen name="wardrobe-review"/><Stack.Screen name="wardrobe-item"/><Stack.Screen name="wardrobe-outfit"/><Stack.Screen name="wardrobe-outfits"/><Stack.Screen name="wardrobe-stylist"/><Stack.Screen name="wardrobe-colors"/><Stack.Screen name="wardrobe-insights"/><Stack.Screen name="ai-items"/><Stack.Screen name="focus"/><Stack.Screen name="overview"/><Stack.Screen name="workspace"/><Stack.Screen name="settings"/>
+      <Stack.Screen name="ai-planner"/><Stack.Screen name="ai-items"/><Stack.Screen name="focus"/><Stack.Screen name="overview"/><Stack.Screen name="workspace"/><Stack.Screen name="settings"/>
       <Stack.Screen name="rooms"/><Stack.Screen name="room"/><Stack.Screen name="room-activity"/>
       <Stack.Screen name="room-chat"/><Stack.Screen name="room-library"/><Stack.Screen name="room-reminders"/>
       <Stack.Screen name="room-report"/>

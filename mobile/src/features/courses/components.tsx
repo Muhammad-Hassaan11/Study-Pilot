@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Platform, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
+import { Modal } from '@/components/modal';
 import { router, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Button, Card, Dialog, LoadError, Notice, PageHeader, Screen, Touch, Txt } from '@/components/ui';

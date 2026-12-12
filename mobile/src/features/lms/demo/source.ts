@@ -13,7 +13,7 @@ import { currentWeek, GROUPS, seed, WEEKS, type Seed, type SeedCourse } from './
 import { outboxKey, joinedKey, waits, withClass, withoutWork } from './class-sync.ts';
 import { Classroom, readClass, type ClassDeps, type SavedClass } from './classroom.ts';
 import {
-  addPublished, alignOwn, mergeDemo, moveShared, newOwn, ownKey, parseOwn, parseShared, SHARED_FOLDER, SHARED_KEY, startShared,
+  addPublished, alignOwn, hiddenKey, mergeDemo, moveShared, newOwn, ownKey, parseOwn, parseShared, SHARED_FOLDER, SHARED_KEY, startShared,
   toOwn, withoutOwner, withoutSide, withSide, type SharedDoc,
 } from './split.ts';
 
@@ -71,10 +71,13 @@ async function clearPublished(deps: DemoDeps, owner: string, zone: string, keep:
   else for (const e of removed) if (e.item.attachment && deps.files.owns(e.item.attachment.uri, SHARED_FOLDER)) await quiet(deps.files.remove(e.item.attachment.uri));
   return after;
 }
+/** The hidden side shares the account's folder, so whatever empties the folder forgets that side too. */
+const clearHidden = async (deps: DemoDeps, owner: string) => { for (const view of ['learn', 'teach'] as const) await deps.storage.remove(hiddenKey(owner, view)); };
 // The folder goes first: if it fails, the document is still there and Remove can be tried again.
 async function clearOwn(deps: DemoDeps, owner: string): Promise<void> {
   await clearTemporary(deps.files);
   await deps.files.clear(owner);
+  await clearHidden(deps, owner);
   await deps.storage.remove(joinedKey(owner)); // a student leaves the class
   await deps.storage.remove(ownKey(owner));
 }
@@ -92,6 +95,7 @@ export function forgetDemo(deps: DemoDeps, owner: string, published: boolean): P
 async function begin(deps: DemoDeps, owner: string, zone: string, view: LmsView, before: SharedDoc | null): Promise<DemoSource> {
   // Files left behind by a document that was lost or corrupt.
   await quiet(deps.files.clear(owner));
+  await quiet(clearHidden(deps, owner));
   if (!before) await quiet(deps.files.clear(SHARED_FOLDER));
   const shared = withSide(startShared(before, deps.now(), zone), owner, view);
   const own = newOwn(owner, view, shared.startedAt);
@@ -124,6 +128,26 @@ export async function startDemo(deps: DemoDeps, owner: string, zone: string, vie
     const before = await readShared(deps);
     const own = parseOwn(await deps.storage.get(ownKey(owner)), owner);
     return own ? new DemoSource(deps, own, before, zone, await readClass(deps.storage, owner, own.view)) : begin(deps, owner, zone, before?.sides[owner] ?? view, before);
+  });
+}
+
+/** The role asks for the other side: this side's work is put away, not deleted, and comes back when the role changes back.
+ *  Null when there is no demo any more, for example after a sign-out. */
+export async function switchDemo(deps: DemoDeps, owner: string, zone: string, side: LmsView): Promise<DemoSource | null> {
+  return deps.queue(async () => {
+    const own = parseOwn(await deps.storage.get(ownKey(owner)), owner);
+    if (!own) return null;
+    const before = await readShared(deps);
+    if (own.view === side) return new DemoSource(deps, own, before, zone, await readClass(deps.storage, owner, side));
+    const kept = parseOwn(await deps.storage.get(hiddenKey(owner, side)), owner);
+    const shared = withSide(startShared(before, deps.now(), zone), owner, side);
+    const next = kept?.view === side ? kept : newOwn(owner, side, shared.startedAt);
+    // Put away first. If a later step fails, the side in use is still complete.
+    await deps.storage.set(hiddenKey(owner, own.view), JSON.stringify(own));
+    await deps.storage.set(ownKey(owner), JSON.stringify(next));
+    if (shared !== before) await quiet(deps.storage.set(SHARED_KEY, JSON.stringify(shared)));
+    await quiet(deps.storage.remove(hiddenKey(owner, side)));
+    return new DemoSource(deps, next, shared, zone, await readClass(deps.storage, owner, side));
   });
 }
 
@@ -411,6 +435,7 @@ export class DemoSource implements LmsSource {
         await this.deps.storage.set(ownKey(this.owner), JSON.stringify(own));
       } catch (e) { this.show(this.own, shared); throw e; } // what is saved so far: the published items are gone
       await quiet(this.deps.files.clear(this.owner));
+      await quiet(clearHidden(this.deps, this.owner));
       this.copies.clear();
       this.show(own, shared);
     });

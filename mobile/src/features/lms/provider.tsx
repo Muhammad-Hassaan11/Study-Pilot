@@ -3,12 +3,15 @@ import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useFoundation } from '@/features/foundation/provider';
 import { validTimezone } from '@/features/foundation/model';
+import { demoViewFor } from './access';
 import { closeOnPhone, openOnPhone, startOnPhone } from './demo/device';
 import type { DemoSource } from './demo/source';
 import type { LmsSource, LmsView } from './types';
 
 type Lms = {
   source: LmsSource | null; ready: boolean; view: LmsView | null; zone: string;
+  /** The side the account's role decides, or null when it may choose. */
+  side: LmsView | null;
   startDemo: (view: LmsView) => Promise<void>; reset: () => Promise<void>; remove: () => Promise<void>;
 };
 const Context = createContext<Lms | null>(null);
@@ -17,10 +20,10 @@ const Context = createContext<Lms | null>(null);
 export function LmsProvider({ children }: { children: ReactNode }) {
   const { account, profile } = useFoundation();
   const owner = account?.id ?? '', zone = profile?.timezone && validTimezone(profile.timezone) ? profile.timezone : 'UTC';
-  return <OwnerLms key={owner} owner={owner} zone={zone}>{children}</OwnerLms>;
+  return <OwnerLms key={owner} owner={owner} zone={zone} side={demoViewFor(profile?.role)}>{children}</OwnerLms>;
 }
 
-function OwnerLms({ owner, zone, children }: { owner: string; zone: string; children: ReactNode }) {
+function OwnerLms({ owner, zone, side, children }: { owner: string; zone: string; side: LmsView | null; children: ReactNode }) {
   const [source, setSource] = useState<DemoSource | null>(null);
   const [ready, setReady] = useState(!owner);
   const [firstZone] = useState(zone);
@@ -39,13 +42,13 @@ function OwnerLms({ owner, zone, children }: { owner: string; zone: string; chil
   useEffect(() => {
     const ticket = {};
     run.current = ticket;
-    if (owner) void openOnPhone(owner, firstZone).catch(() => null).then((next) => take(next, ticket));
+    if (owner) void openOnPhone(owner, firstZone, side).catch(() => null).then((next) => take(next, ticket));
     return () => {
       run.current = null;
       if (held.current) closeOnPhone(held.current);
       held.current = null;
     };
-  }, [owner, firstZone, take]);
+  }, [owner, firstZone, side, take]);
   useEffect(() => { source?.setZone(zone); }, [source, zone]);
   // The class is asked for news only while the LMS is on screen: not in the background, and not under another screen.
   useFocusEffect(useCallback(() => {
@@ -57,7 +60,7 @@ function OwnerLms({ owner, zone, children }: { owner: string; zone: string; chil
   }, [source]));
 
   const value: Lms = {
-    source, ready, view: source?.views[0] ?? null, zone,
+    source, ready, view: source?.views[0] ?? null, zone, side,
     async startDemo(view) {
       if (!owner) return;
       const ticket = run.current;

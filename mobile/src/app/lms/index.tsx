@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { Card, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { Icon, type IconName } from '@/components/icon';
-import { demoViewFor, homeFor } from '@/features/lms/access';
+import { homeFor } from '@/features/lms/access';
 import { useLms } from '@/features/lms/provider';
 import type { LmsView } from '@/features/lms/types';
 import { useStudyTheme } from '@/theme/provider';
@@ -15,14 +15,13 @@ const choices: { view: LmsView; icon: IconName; title: string; detail: string }[
 ];
 
 export default function ConnectLms() {
-  const { source, view, startDemo } = useLms();
+  const { source, view, side, startDemo } = useLms();
   const { colors } = useStudyTheme();
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   if (source && view) return <Redirect href={homeFor(view) as never} />;
 
-  // Spec 032 passes the profile's role here. Without a role the account chooses once.
-  const decided = demoViewFor(null);
-  const shown = choices.filter((c) => decided === null || c.view === decided);
+  // The profile's role decides the side (spec 032). Without one the account chooses once.
+  const shown = choices.filter((c) => side === null || c.view === side);
   async function start(next: LmsView) {
     if (busy) return;
     setBusy(true); setError('');

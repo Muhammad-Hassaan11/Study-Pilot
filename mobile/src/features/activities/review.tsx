@@ -227,7 +227,7 @@ export function Detail() {
 }
 export function Records() {
   const { book } = useActivities(),
-    w = week(book.saved);
+    w = week(book.saved, new Date(), 1);
   return (
     <Page>
       <Label big>Personal records</Label>

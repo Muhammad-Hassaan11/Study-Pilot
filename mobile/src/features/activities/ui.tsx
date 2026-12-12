@@ -1,5 +1,6 @@
 import { Text, Pressable, View, ScrollView, StyleSheet } from 'react-native';
 import { StripSafeArea as SafeAreaView } from '@/components/offline-strip';
+import { usePull } from '@/components/ui';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -110,6 +111,7 @@ export function Page({
   scroll?: boolean;
   footer?: ReactNode;
 }) {
+  const pull = usePull();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: cream }}>
       {bar !== null && (
@@ -121,6 +123,7 @@ export function Page({
       )}
       {scroll ? (
         <ScrollView
+          refreshControl={pull}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }}
         >
@@ -170,7 +173,8 @@ export function Chart({ data }: { data: ReturnType<typeof week> }) {
         paddingVertical: 6,
       }}
     >
-      {data.days.map((m, i) => (
+      {/* Monday first; days is indexed by weekday, Sunday first. */}
+      {[1, 2, 3, 4, 5, 6, 0].map((i) => [data.days[i], i] as const).map(([m, i]) => (
         <View
           key={i}
           accessible

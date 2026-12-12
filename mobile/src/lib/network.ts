@@ -5,6 +5,7 @@ import { addNetworkStateListener, getNetworkStateAsync, type NetworkState } from
 import { isNetworkError, NOT_LOADED } from './network-error';
 import { SyncError } from './offline/sync-model';
 import { perf } from './perf';
+import { onPull } from './refresh';
 
 // Offline only when the phone says so. Unknown counts as online, so nothing flashes at startup.
 const isOff = (state: NetworkState) => state.isConnected === false || state.isInternetReachable === false;
@@ -29,10 +30,11 @@ function subscribe(listener: () => void) {
 export const useOffline = () => useSyncExternalStore(subscribe, () => offline, () => false);
 export const useOnline = () => !useOffline();
 
-/** Runs when the phone goes from offline to online. Returns the unsubscribe function. */
+/** Runs when the phone goes from offline to online, and when the student pulls a page down. Returns the unsubscribe function. */
 export function onReconnect(run: () => void) {
   let was = offline;
-  return subscribe(() => { const back = was && !offline; was = offline; if (back) run(); });
+  const pull = onPull(run), network = subscribe(() => { const back = was && !offline; was = offline; if (back) run(); });
+  return () => { pull(); network(); };
 }
 
 /** Asks the phone now. False only when it reports no connection or no internet; unknown counts as online. */

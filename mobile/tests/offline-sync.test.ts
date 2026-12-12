@@ -365,3 +365,46 @@ test('Sync now sends a change that is still waiting for its next try',async()=>{
     await syncNow(owner,(_owner,retryNow)=>worker.run(retryNow),[]);assert.equal((await h.store.list()).length,0);
   }finally{h.close();}
 });
+test('role changes made offline: replay, an old queue and cache, and changes from another device',async()=>{
+  const plain={name:'Student A',university:'',timezone:'UTC',appearance:'system' as const},details={degree:null,semester:null,bio:null};
+  const answers={role:'teacher' as const,roleContext:'university',interests:['money'],onboarded:true};
+  const change=(operation:string,revision:number,draft:object)=>({operation,id:owner,kind:'profile',revision,draft});
+  const start=async(remote:object)=>{
+    const h=await setup(),s=server(h);h.remote.profile=profileDocument({...newProfile(owner),...remote},owner);await h.store.merge('profile',h.remote.profile);
+    return {h,s,worker:createSyncWorker({owner,store:h.store,transport:s.transport,validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>now})};
+  };
+  const elsewhere=(h:Awaited<ReturnType<typeof setup>>,next:object)=>{h.remote.profile=profileDocument({...h.remote.profile,...next,revision:h.remote.profile.revision+1},owner);};
+  // The answers are on the phone at once and reach the server later, once.
+  {const {h,worker}=await start({onboarded:false});try{
+    assert.equal((await h.doc('profile')).onboarded,false);
+    await h.store.enqueue('profile',change('steps',0,{...plain,...details,...answers}));
+    const local=await h.doc('profile');assert.deepEqual([local.role,local.roleContext,local.interests,local.onboarded],['teacher','university',['money'],true]);
+    await worker.run();const p=h.remote.profile as ReturnType<typeof profileDocument>;
+    assert.deepEqual([p.role,p.onboarded,p.revision],['teacher',true,1]);assert.equal((await h.store.list()).length,0);
+  }finally{h.close();}}
+  // A change queued before this version, on a profile saved before it, keeps the role.
+  {const {h,worker}=await start({});try{
+    const old=await h.doc('profile');for(const key of ['role','roleContext','interests','onboarded'])delete old[key];
+    await h.read.runAsync("UPDATE domain_documents SET base_json=?,projected_json=? WHERE owner=? AND domain='profile'",JSON.stringify(old),JSON.stringify(old),owner);
+    await h.store.enqueue('profile',change('old',0,plain));
+    elsewhere(h,{role:'teacher',bio:'From the tablet'});
+    await worker.run();const p=h.remote.profile as ReturnType<typeof profileDocument>;
+    assert.deepEqual([p.name,p.role,p.bio,p.onboarded],['Student A','teacher','From the tablet',true]);
+  }finally{h.close();}}
+  // Something this change would overwrite was changed on another device: it waits for a review.
+  for(const other of [{role:'professional'},{roleContext:'school'},{interests:['topic-ai']},{bio:'From the tablet'},{degree:'BS CS'},{semester:3}]){
+    const {h,worker}=await start({role:'student'});try{
+      await h.store.enqueue('profile',change('mine',0,{...plain,...details,role:'teacher',roleContext:'university',interests:[]}));
+      elsewhere(h,other);await worker.run();
+      assert.equal((await h.store.list())[0].state,'conflict',JSON.stringify(other));
+      assert.equal((h.remote.profile as ReturnType<typeof profileDocument>).name,'');
+    }finally{h.close();}
+  }
+  // An edit of the name does not touch the role, so a role changed elsewhere is kept without a review.
+  {const {h,worker}=await start({role:'student'});try{
+    await h.store.enqueue('profile',change('name',0,{...plain,...details}));
+    elsewhere(h,{role:'teacher'});await worker.run();
+    const p=h.remote.profile as ReturnType<typeof profileDocument>;assert.deepEqual([p.name,p.role],['Student A','teacher']);
+    assert.equal((await h.store.list()).length,0);
+  }finally{h.close();}}
+});

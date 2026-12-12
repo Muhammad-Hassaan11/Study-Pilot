@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { escapeHtml, pagesHtml, pdfName, safeName } from '../src/features/lms/demo/pdf-html.ts';
-import { createQueue, forgetDemo, openDemo, startDemo, type DemoDeps } from '../src/features/lms/demo/source.ts';
-import { ownKey, parseShared, SHARED_KEY } from '../src/features/lms/demo/split.ts';
+import { createQueue, forgetDemo, openDemo, startDemo, switchDemo, type DemoDeps } from '../src/features/lms/demo/source.ts';
+import { hiddenKey, ownKey, parseShared, SHARED_KEY } from '../src/features/lms/demo/split.ts';
 import { isDue } from '../src/features/lms/rules.ts';
 import type { LmsDraft, Question } from '../src/features/lms/types.ts';
 import { finalDraft, newDraft } from '../src/features/lms/teach.ts';
@@ -904,4 +904,30 @@ test('class code: the teacher can ask for one item whether it reached the class'
   assert.equal(await state('d2'), 'This could not be sent to students.');
   await teacher.publish(draft({ id: 'd3' }), 'op3'); await settle(); // the refused one says nothing about this one
   assert.equal(await state('d3'), 'sent');
+});
+
+test('a new role hides the work of the other side, and changing back brings it back', async () => {
+  const { deps, data } = phone();
+  const teacher = await startDemo(deps, 'a', Z, 'teach');
+  await teacher.saveDraft(draft({ id: 'mine' })); teacher.close();
+  const student = (await switchDemo(deps, 'a', Z, 'learn'))!;
+  assert.deepEqual([...student.views], ['learn']);
+  assert.ok(data.has(hiddenKey('a', 'teach'))); student.close();
+  assert.deepEqual([...(await openDemo(deps, 'a', Z))!.views], ['learn'], 'the next start opens the new side');
+  const again = (await switchDemo(deps, 'a', Z, 'teach'))!;
+  assert.deepEqual((await again.drafts()).map((d) => d.id), ['mine']);
+  assert.equal(data.has(hiddenKey('a', 'teach')), false);
+  await again.remove();
+  assert.equal(data.has(ownKey('a')) || data.has(hiddenKey('a', 'learn')) || data.has(hiddenKey('a', 'teach')), false, 'Remove demo takes the hidden side too');
+});
+test('switching sides starts nothing after a sign-out, and a full phone keeps the side in use', async () => {
+  const { deps, data, p } = phone();
+  assert.equal(await switchDemo(deps, 'a', Z, 'learn'), null);
+  const teacher = await startDemo(deps, 'a', Z, 'teach');
+  await teacher.saveDraft(draft({ id: 'mine' })); teacher.close();
+  p.failSet = () => true;
+  await assert.rejects(switchDemo(deps, 'a', Z, 'learn'));
+  p.failSet = null;
+  assert.deepEqual((await (await openDemo(deps, 'a', Z))!.drafts()).map((d) => d.id), ['mine']);
+  assert.equal(data.size > 0, true);
 });

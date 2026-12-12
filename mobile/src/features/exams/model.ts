@@ -19,7 +19,9 @@ export function examSchedule(data: PlannerData, courses: Course[], now: number, 
   };
 }
 
+/** Whole days from today to a date, both YYYY-MM-DD. */
+export const daysUntil = (date: string, today: string) => Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86400000);
 export function examCountdown(date: string, today: string) {
-  const days = Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 86400000);
+  const days = daysUntil(date, today);
   return days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
 }

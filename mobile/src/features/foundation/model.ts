@@ -1,10 +1,18 @@
 export type Appearance = 'light' | 'dark' | 'system';
-export type Profile = {
+// What the person said they are. It shapes the layout only; it never decides what an account may read or change.
+export const ROLES = ['student', 'teacher', 'professional'] as const;
+export type Role = (typeof ROLES)[number];
+export type RoleDetails = {
+  role: Role | null; roleContext: string | null; interests: string[];
+  /** False only when the server said this account has not finished the first-run steps. Unknown counts as true. */
+  onboarded: boolean;
+};
+export type Profile = RoleDetails & {
   id: string; name: string; university: string; timezone: string;
   appearance: Appearance; revision: number;
   degree: string | null; semester: number | null; bio: string | null;
 };
-export type Account = { id: string; kind: 'device' | 'anonymous' | 'google'; email?: string };
+export type Account = { id: string; kind: 'device' | 'anonymous' | 'google'; email?: string; name?: string };
 // Optional details are editable text (semester as a whole number or null); empty means "not set".
 export type ProfileDraft = Pick<Profile, 'name' | 'university' | 'timezone'> & {
   degree?: string | null; semester?: number | null; bio?: string | null;
@@ -28,7 +36,7 @@ export function defaultTimezone() {
   return validTimezone(value) ? value : 'UTC';
 }
 export function newProfile(id: string, timezone = defaultTimezone()): Profile {
-  return { id, name: '', university: '', timezone, appearance: 'system', revision: 0, degree: null, semester: null, bio: null };
+  return { id, name: '', university: '', timezone, appearance: 'system', revision: 0, degree: null, semester: null, bio: null, ...readRoleDetails(null) };
 }
 export function validateProfile(draft: ProfileDraft): ProfileErrors {
   const errors: ProfileErrors = {};
@@ -43,6 +51,29 @@ export function validateProfile(draft: ProfileDraft): ProfileErrors {
   return errors;
 }
 export const DETAIL_MAX = 80;
+export const CONTEXT_MAX = 40, INTERESTS_MAX = 30;
+const shortText = (v: unknown): v is string => typeof v === 'string' && !!v.trim() && Array.from(v.trim()).length <= CONTEXT_MAX;
+/** Reads a server row (onboarded_at, role_context) or a saved profile (onboarded, roleContext). Older ones have none of these. */
+export function readRoleDetails(raw: Record<string, unknown> | null | undefined): RoleDetails {
+  const context = raw?.roleContext ?? raw?.role_context;
+  return {
+    role: ROLES.find(r => r === raw?.role) ?? null,
+    roleContext: shortText(context) ? context.trim() : null,
+    interests: Array.isArray(raw?.interests) ? raw.interests.filter(shortText).map(v => v.trim()).slice(0, INTERESTS_MAX) : [],
+    onboarded: typeof raw?.onboarded === 'boolean' ? raw.onboarded : !raw || !('onboarded_at' in raw) || raw.onboarded_at !== null,
+  };
+}
+/** The parts of a profile change that go into the server's profile_details. Only what the change contains is sent, so a
+ *  change queued by an older app, or an edit of the name, never clears a saved value. */
+export function detailsToSend(draft: Partial<Profile>): Record<string, unknown> | undefined {
+  const out: Record<string, unknown> = {};
+  if ('degree' in draft || 'semester' in draft || 'bio' in draft) Object.assign(out, { degree: draft.degree ?? null, semester: draft.semester ?? null, bio: draft.bio ?? null });
+  if (draft.role) out.role = draft.role;
+  if (draft.roleContext !== undefined) out.role_context = draft.roleContext;
+  if (draft.interests) out.interests = draft.interests;
+  if (draft.onboarded) out.onboarded = true;
+  return Object.keys(out).length ? out : undefined;
+}
 function trimmedOrNull(value: string | null | undefined) {
   const text = (value ?? '').trim();
   return text ? text : null;
@@ -61,10 +92,11 @@ export function mergeProfileDetails(current: Pick<Profile, 'degree' | 'semester'
   };
 }
 // Reads stored values defensively: older saved profiles have none of these fields.
-export function readProfileDetails(raw: { degree?: unknown; semester?: unknown; bio?: unknown } | null | undefined) {
+export function readProfileDetails(raw: object | null | undefined) {
+  const stored = raw as Record<string, unknown> | null | undefined;
   const text = (v: unknown) => typeof v === 'string' && v.trim() && Array.from(v.trim()).length <= DETAIL_MAX ? v.trim() : null;
-  const n = typeof raw?.semester === 'number' ? raw.semester : null;
-  return { degree: text(raw?.degree), semester: n !== null && Number.isInteger(n) && n >= 1 && n <= 12 ? n : null, bio: text(raw?.bio) };
+  const n = typeof stored?.semester === 'number' ? stored.semester : null;
+  return { degree: text(stored?.degree), semester: n !== null && Number.isInteger(n) && n >= 1 && n <= 12 ? n : null, bio: text(stored?.bio), ...readRoleDetails(stored) };
 }
 export function initials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);

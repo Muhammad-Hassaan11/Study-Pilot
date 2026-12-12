@@ -6,11 +6,11 @@ import { useStudyTheme } from '@/theme/provider';
 const groups: { title:string; rows:[string,string,IconName,string][] }[] = [
  {title:'Study',rows:[['Classroom','Courses, timetable, deadlines, exams, notes and focus','book','/classroom']]},
  {title:'Journal',rows:[['Daily Journal','Your private daily record','document','/journal']]},
- {title:'Wellness',rows:[['Wellness','Log workouts and how you feel','smile','/wellness'],['Activities','Runs, walks, rides and hikes','pin','/activities']]},
+ {title:'Wellness',rows:[['Wellness','Workouts, activities and how you feel','smile','/wellness']]},
  {title:'Money',rows:[['Hisaab','Plan your pocket money','wallet','/hisaab']]},
  {title:'Together',rows:[['Project Rooms','Work together on group projects','people','/rooms'],['Clubs','Your hobbies, together','smile','/clubs']]},
  {title:'Career',rows:[['Career','Applications, jobs and your CV','briefcase','/career']]},
- {title:'Preferences',rows:[['Customize Navigation','Choose your bottom-navigation shortcuts','more','/customize-navigation'],['Settings','Account, notifications, privacy, and app preferences','settings','/settings']]},
+ {title:'You',rows:[['Profile','Your photo, name, studies and achievements','user','/profile'],['Settings','Theme, notifications, privacy and sign out','settings','/settings'],['Customize Navigation','Choose your bottom-navigation shortcuts','more','/customize-navigation']]},
 ];
 export default function Workspace(){
  const {colors}=useStudyTheme();

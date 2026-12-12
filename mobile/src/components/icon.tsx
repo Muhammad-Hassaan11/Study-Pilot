@@ -2,8 +2,13 @@ import { Platform } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useStudyTheme } from '@/theme/provider';
 const decorative = Platform.OS === 'web' ? { 'aria-hidden': true as const } : { accessible: false };
-export type IconName = 'plus'|'eye'|'external'|'lock'|'smile'|'info'|'video'|'user-plus'|'sort'|'down'|'more-vertical'|'pdf'|'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'folder'|'upload'|'download'|'search'|'edit'|'chat'|'pin'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'link'|'globe'|'logout'|'close'|'wallet'|'target'|'swap'|'file'|'task'|'help';
+export type IconName = 'camera'|'heart'|'flask'|'code'|'sigma'|'plus'|'eye'|'external'|'lock'|'smile'|'info'|'video'|'user-plus'|'sort'|'down'|'more-vertical'|'pdf'|'cloud-off'|'refresh'|'sparkle'|'mic'|'play'|'pause'|'send'|'cap'|'home'|'calendar'|'document'|'folder'|'upload'|'download'|'search'|'edit'|'chat'|'pin'|'book'|'briefcase'|'chart'|'people'|'settings'|'more'|'back'|'chevron'|'arrow'|'user'|'sun'|'moon'|'monitor'|'bell'|'clock'|'trash'|'shield'|'check'|'link'|'globe'|'logout'|'close'|'wallet'|'target'|'swap'|'file'|'task'|'help';
 const paths: Record<IconName, string> = {
+  heart: 'M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z',
+  camera: 'M4 8h3l2-3h6l2 3h3v11H4V8zM12 9.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7z',
+  flask: 'M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8',
+  code: 'M8 8l-4 4 4 4M16 8l4 4-4 4M13.500 6l-3 12',
+  sigma: 'M18 5H7l6 7-6 7h11',
   plus:'M12 4v16M4 12h16', eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   external:'M14 3h7v7M21 3l-11 11M10 5H3v16h16v-7',lock:'M7 10V6a5 5 0 0 1 10 0v4M5 10h14v12H5V10zm7 5v3',
   smile:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M8 14c2 3 6 3 8 0M8 8h.01M16 8h.01',

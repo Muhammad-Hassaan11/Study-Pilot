@@ -1,28 +1,47 @@
-import { useState } from 'react';
-import { View } from 'react-native';
-import { Redirect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useFoundation } from '@/features/foundation/provider';
-import { authConfigured } from '@/lib/supabase';
-import { Button, Card, Notice, Screen, Txt } from '@/components/ui';
-import { CapLogo, GoogleMark, Icon, Orbit } from '@/components/icon';
-import { useStudyTheme } from '@/theme/provider';
+import { entryFor, type Draft } from '@/features/onboarding/model';
+import { Waiting } from '@/features/onboarding/provider';
+import { loadDraft, sendDraft } from '@/features/onboarding/storage';
+import { takePendingInvite } from '@/features/rooms/invitation';
+import { useOffline } from '@/lib/network';
 
-export default function Welcome(){
-  const {account,legacy,google}=useFoundation(); const {colors}=useStudyTheme();
-  const [busy,setBusy]=useState(false);const [error,setError]=useState('');
-  if(account)return <Redirect href="/overview"/>;
-  if(legacy)return <Redirect href="/migration"/>;
-  async function start(){setError('');setBusy(true);try{await google();}catch(e){setError(e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}}
-  return <Screen><View style={{flex:1,justifyContent:'center',paddingVertical:25,gap:28}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:12}}><CapLogo size={49}/><Txt variant="brand">Kaivo</Txt></View>
-    <View style={{gap:16}}><Txt variant="small" style={{letterSpacing:2,color:colors.success}}>A LITTLE CLARITY. EVERY DAY.</Txt><Txt variant="hero" accessibilityRole="header">Make room{'\n'}for your best work.</Txt><Txt variant="muted" style={{fontSize:18,lineHeight:27}}>Your classes, your goals, your people.{'\n'}One calmer place to begin.</Txt></View>
-    <Card style={{padding:20,backgroundColor:colors.mint,gap:15}}><Orbit/><Icon name="book" size={32}/><Txt variant="section">A space that’s yours.</Txt><Txt style={{fontSize:15}}>Start with a name. Set your own rhythm.{'\n'}Build your study day, one step at a time.</Txt></Card>
-    <View style={{gap:12}}>
-      {!!error&&<Notice error>{error}</Notice>}
-      {!authConfigured&&<Notice error>Google sign-in is not configured. Contact the app operator, then retry.</Notice>}
-      <Button needsInternet title="Continue with Google" disabled={!authConfigured||busy} busy={busy} onPress={()=>void start()} icon={<GoogleMark/>}/>
-      <Txt variant="small" style={{textAlign:'center',lineHeight:19}}>Sign in with Google to securely access your study workspace.</Txt>
-    </View>
-    <View style={{flexDirection:'row',justifyContent:'center',gap:7,alignItems:'center'}}><Icon name="shield" size={15} color={colors.secondary}/><Txt variant="small">Your workspace starts empty. Your data stays yours.</Txt></View>
-  </View></Screen>;
+/** Only decides where the app opens. */
+export default function Entry() {
+  const { account, profile, legacy } = useFoundation();
+  if (account) return profile && !profile.onboarded ? <Unfinished key={account.id} owner={account.id} /> : <Open />;
+  return <Redirect href={legacy ? '/migration' : '/sign-in' as never} />;
+}
+
+/** The Overview, or the room invite that was waiting for this sign-in. */
+function Open() {
+  useFocusEffect(useCallback(() => {
+    void takePendingInvite().catch(() => '').then(token => router.replace(token ? { pathname: '/join-room', params: { token } } : '/overview'));
+  }, []));
+  return <Waiting />;
+}
+
+// How long the server may take to confirm that this account is new, before the app opens as usual.
+const PATIENCE = 5000;
+/** An account whose last known profile has not finished the first-run steps. */
+function Unfinished({ owner }: { owner: string }) {
+  const { profile, cached, account, saveRole } = useFoundation(), offline = useOffline();
+  const [draft, setDraft] = useState<Draft | null | undefined>(undefined), [waited, setWaited] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void loadDraft(owner).then(saved => { if (live) setDraft(saved); });
+    const timer = setTimeout(() => setWaited(true), PATIENCE);
+    return () => { live = false; clearTimeout(timer); };
+  }, [owner]);
+  const to = draft === undefined ? 'wait' : entryFor({ profile, draft, checked: cached === false, offline, waited });
+  if (to === 'wait' || !account) return <Waiting />;
+  if (to === 'send' && draft) return <SendLater send={() => sendDraft(owner, { ...draft, name: profile?.name.trim() || draft.name }, account.name, saveRole)} />;
+  return to === 'steps' ? <Redirect href={`/onboarding/${draft?.step ?? 'name'}` as never} /> : <Open />;
+}
+/** Opens the Overview, and quietly saves the answers that could not be saved last time. A name set since then stays. */
+function SendLater({ send }: { send: () => Promise<void> }) {
+  const [once] = useState(() => send);
+  useEffect(() => { void once().catch(() => {}); }, [once]);
+  return <Open />;
 }

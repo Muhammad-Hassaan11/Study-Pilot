@@ -127,10 +127,11 @@ export function splits(s: Session) {
   if (rest > 0.01) rows.push({ meters: rest, seconds: s.seconds - last });
   return rows;
 }
-export function week(saved: Session[], now = new Date()) {
+/** days is always indexed by weekday, Sunday first. firstDay is the day the week starts on: 0 Sunday, 1 Monday. */
+export function week(saved: Session[], now = new Date(), firstDay: 0 | 1 = 0) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - start.getDay());
+  start.setDate(start.getDate() - ((start.getDay() - firstDay + 7) % 7));
   const end = new Date(start);
   end.setDate(end.getDate() + 7);
   const days = Array<number>(7).fill(0);

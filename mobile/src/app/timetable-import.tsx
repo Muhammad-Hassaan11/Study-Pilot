@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Modal, Platform, ScrollView, Switch, View } from 'react-native';
+import { Image, Platform, ScrollView, Switch, View } from 'react-native';
+import { Modal } from '@/components/modal';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

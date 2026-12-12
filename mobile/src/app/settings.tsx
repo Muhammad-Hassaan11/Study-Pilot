@@ -6,10 +6,11 @@ import { isAvailable as activityAvailable } from '../../modules/activity-recogni
 import { clearAutoDetect } from '@/features/activities/use-auto-detect';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
-import { Avatar, Card, Notice, PageHeader, Row, Screen, Touch, Txt, styles } from '@/components/ui';
+import { Card, Notice, PageHeader, Row, Screen, Touch, Txt, styles } from '@/components/ui';
 import { Icon, type IconName } from '@/components/icon';
 import { useFoundation } from '@/features/foundation/provider';
 import { SignOutButton } from '@/features/foundation/sign-out';
+import { AiUsageSection } from '@/features/profile/sections';
 import { useSpokenReplies } from '@/features/ai/spoken';
 import { useSmartSettings } from '@/features/smart/use-smart-settings';
 import { clearMood } from '@/features/insights/use-mood';
@@ -34,8 +35,8 @@ const smartRows:{key:SmartKey;label:string;icon:IconName;androidOnly?:boolean}[]
  {key:'mood',label:'Mood insights',icon:'sparkle'},{key:'photoScan',label:'Offline photo scan',icon:'document'},{key:'activity',label:'Activity auto-detect',icon:'target',androidOnly:true},
 ];
 
-function Section({title,children}:{title:string;children:ReactNode}){
- return <View style={styles.section}><Txt variant="section" accessibilityRole="header">{title}</Txt><Card>{children}</Card></View>;
+function Section({title,children,plain=false}:{title:string;children:ReactNode;plain?:boolean}){
+ return <View style={styles.section}><Txt variant="section" accessibilityRole="header">{title}</Txt>{plain?children:<Card>{children}</Card>}</View>;
 }
 function Segmented<T extends string>({items,value,onChange,label,disabled}:{items:{value:T;label:string}[];value:T|undefined;onChange:(v:T)=>void;label:string;disabled?:boolean}){
  const {colors}=useStudyTheme();
@@ -75,17 +76,7 @@ export default function Settings(){
  const tabNames=['Overview',shortcuts[nav.value[0]].name,'AI',shortcuts[nav.value[1]].name,'More'].join(', ');
  const version=Constants.expoConfig?.version;
 
- return <Screen tab="More"><PageHeader title="Settings" back={()=>router.canGoBack()?router.back():router.replace('/workspace')}/>
-  <Card><View style={{flexDirection:'row',gap:14,alignItems:'center',padding:14,flexWrap:'wrap'}}>
-   <Avatar name={profile?.name??''} size={64} userId={account?.id}/>
-   <View style={{flex:1,minWidth:150,gap:2}}>
-    <Txt variant="label">{profile?.name||'Add your name'}</Txt>
-    {!!account?.email&&<Txt variant="muted" style={{fontSize:13}}>{account.email}</Txt>}
-    {Platform.OS!=='web'?<Touch label={syncLine?`${syncLine}. Open sync status`:'Open sync status'} onPress={()=>router.push('/sync-status')} style={{alignSelf:'flex-start'}}><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Icon name={syncLine?'check':'refresh'} size={15} color={syncLine?colors.success:colors.muted}/><Txt style={{fontSize:13}}>{syncLine||'Sync status'}</Txt></View></Touch>:null}
-   </View>
-   <Touch label="Edit profile" onPress={()=>router.push({pathname:'/profile',params:{edit:'1'}})} style={{paddingHorizontal:6}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Txt style={{fontSize:14}}>Edit profile</Txt><Icon name="chevron" size={16}/></View></Touch>
-  </View></Card>
-
+ return <Screen tab="Settings"><PageHeader title="Settings" back={()=>router.canGoBack()?router.back():router.replace('/workspace')}/>
   <Section title="Appearance">
    <Block icon="sun" title="Theme"><Segmented items={themes} value={profile?.appearance} label="theme" disabled={saving} onChange={v=>void theme(v)}/>{saving&&<Txt variant="small" accessibilityLiveRegion="polite">Saving…</Txt>}</Block>
    <Block icon="edit" title="Accent color"><View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>{accents.map(item=><Touch key={item.value} label={`${item.label} accent color`} selected={accent===item.value} onPress={()=>void setAccent(item.value)} style={{alignItems:'center',justifyContent:'center',borderRadius:22}}><View style={{width:34,height:34,borderRadius:17,backgroundColor:item.swatch,alignItems:'center',justifyContent:'center',borderWidth:3,borderColor:accent===item.value?colors.ink:'transparent'}}>{accent===item.value&&<Icon name="check" size={16} color="#FFFFFF"/>}</View></Touch>)}</View></Block>
@@ -101,15 +92,14 @@ export default function Settings(){
   </Section>
 
   <Section title="Study">
-   <Row icon="globe" title="Study timezone" value={profile?.timezone.replaceAll('_',' ')} onPress={()=>router.push({pathname:'/profile',params:{edit:'1'}})}/>
    <Row icon="more" title="Bottom tabs" value={tabNames} onPress={()=>router.push('/customize-navigation' as never)}/>
    <Row icon="cap" title="University LMS" onPress={()=>router.push('/lms' as never)} last/>
   </Section>
 
   <Section title="Kaivo AI">
-   <Row icon="mic" title="Spoken replies" trailing={<Switch accessibilityLabel="Spoken replies" value={spoken} disabled={!account} onValueChange={setSpoken}/>}/>
-   <Row icon="sparkle" title="What Kaivo AI can use" onPress={()=>router.push({pathname:'/profile',params:{section:'ai'}})} last/>
+   <Row icon="mic" title="Spoken replies" trailing={<Switch accessibilityLabel="Spoken replies" value={spoken} disabled={!account} onValueChange={setSpoken}/>} last/>
   </Section>
+  <Section title="Kaivo AI can use" plain><AiUsageSection/></Section>
 
   <Section title="Smart suggestions">
    {smartRows.filter(r=>!r.androidOnly||Platform.OS==='android').map((r,i,list)=><Row key={r.key} icon={r.icon} title={r.label} last={i===list.length-1} trailing={<Switch accessibilityLabel={r.label} value={smart.value?.[r.key]??false} disabled={!smart.ready} onValueChange={on=>{if(r.key==='activity'){setSmartNote('');if(on){void enableActivity();return;}void clearAutoDetect(owner);}void smart.set(r.key,on);if(r.key==='mood'&&!on)void clearMood(owner);}}/>}/>)}

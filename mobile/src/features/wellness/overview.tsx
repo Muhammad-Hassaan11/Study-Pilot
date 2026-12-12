@@ -40,7 +40,7 @@ export function WellnessOverviewScreen() {
   }
 
   return (
-    <Screen tab="More">
+    <Screen tab="Wellness">
       <View style={{ gap: 16 }}>
         <TitleHeader
           title="Wellness"
@@ -101,8 +101,9 @@ export function WellnessOverviewScreen() {
           </Touch>
         </View>
 
+        {/* Activities lives inside Wellness (owner decision 2026-11-26), above the workout reminder (2026-12-12). */}
+        <ActivitiesCard />
         <WorkoutReminderCard owner={account?.id ?? ''} />
-        <CalorieCard owner={account?.id ?? ''} />
 
         <Card style={{ padding: 14, gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -186,8 +187,7 @@ export function WellnessOverviewScreen() {
             </Card>}
         </View>
 
-        {/* Activities lives inside Wellness (owner decision 2026-11-26): runs, walks, rides and hikes. */}
-        <ActivitiesCard />
+        <CalorieCard owner={account?.id ?? ''} />
       </View>
     </Screen>
   );

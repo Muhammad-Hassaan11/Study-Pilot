@@ -132,7 +132,7 @@ export function LogWorkoutScreen() {
   );
 
   return (
-    <Screen tab="More" footer={footer}>
+    <Screen tab="Wellness" footer={footer}>
       <View style={{ gap: 16 }}>
         <TitleHeader
           title="Log workout"

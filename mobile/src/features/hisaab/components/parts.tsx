@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Modal } from '@/components/modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, router, type Href } from 'expo-router';
 import { Button, Notice, Touch, Txt } from '@/components/ui';

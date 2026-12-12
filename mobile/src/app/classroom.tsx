@@ -41,7 +41,7 @@ export default function Classroom() {
     ['target', 'Focus', focusMinutes ? `${focusMinutes} min today` : 'Start a session', '/focus'],
   ];
 
-  return <Screen tab="More" decorated={false}>
+  return <Screen tab="Classroom" decorated={false}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}>
       <Touch label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/workspace'))} style={{ width: 44, alignItems: 'flex-start' }}><Icon name="back" size={22} /></Touch>
       <View style={{ flex: 1 }} />

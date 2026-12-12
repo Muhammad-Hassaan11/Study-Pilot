@@ -1,16 +1,18 @@
 import { type ReactNode, forwardRef, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type TextInputProps, type ViewStyle } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle, type TextInputProps, type ViewStyle } from 'react-native';
+import { Modal } from '@/components/modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router, type Href } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts, layout } from '@/theme/tokens';
 import { useFoundation } from '@/features/foundation/provider';
 import { initials } from '@/features/foundation/model';
 import { CapLogo, Icon, Orbit, type IconName } from './icon';
-import { shortcuts,useNavigationPreferences } from '@/features/navigation/preferences';
+import { BottomTabs, useBarHide, useBarSpace, type TabName } from './bottom-bar';
 import { useScrollFrames } from '@/lib/perf';
 import { useOffline } from '@/lib/network';
+import { canPull, refreshAll } from '@/lib/refresh';
 import { isNetworkMessage, NOT_LOADED, quietText } from '@/lib/network-error';
 import { useUserPhoto } from '@/features/profile/photos';
 
@@ -34,14 +36,15 @@ const byKeyboard = (target: unknown) => {
   // Older Safari does not know :focus-visible and throws; then always show the ring.
   try { return !!(target as { matches?: (s: string) => boolean } | null)?.matches?.(':focus-visible'); } catch { return true; }
 };
-export function Touch({ children, onPress, label, hint, style, disabled, selected, expanded, testID }: {children:ReactNode; onPress?:()=>void; label:string; hint?:string; style?:StyleProp<ViewStyle>; disabled?:boolean; selected?:boolean; expanded?:boolean; testID?:string}) {
+// role 'radio' and 'checkbox' are read with `checked`.
+export function Touch({ children, onPress, onLongPress, label, hint, style, disabled, selected, expanded, testID, role='button', checked }: {children:ReactNode; onPress?:()=>void; onLongPress?:()=>void; label:string; hint?:string; style?:StyleProp<ViewStyle>; disabled?:boolean; selected?:boolean; expanded?:boolean; testID?:string; role?:'button'|'radio'|'checkbox'; checked?:boolean}) {
   const { colors }=useStudyTheme(); const [focus,setFocus]=useState(false);
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{disabled:!!disabled, selected, expanded}} aria-selected={selected} aria-expanded={expanded} aria-disabled={!!disabled} disabled={disabled} onPress={onPress} onFocus={e=>setFocus(byKeyboard(e.target))} onBlur={()=>setFocus(false)} style={({pressed})=>[{minHeight:44,minWidth:44,borderRadius:12,justifyContent:'center',borderWidth:2,borderColor:focus?colors.focus:'transparent',opacity:pressed?.72:1},style]}>{children}</Pressable>;
+  return <Pressable testID={testID} accessibilityRole={role} accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{disabled:!!disabled, selected, expanded, checked}} aria-checked={checked} aria-selected={selected} aria-expanded={expanded} aria-disabled={!!disabled} disabled={disabled} onPress={onPress} onLongPress={onLongPress} onFocus={e=>setFocus(byKeyboard(e.target))} onBlur={()=>setFocus(false)} style={({pressed})=>[{minHeight:44,minWidth:44,borderRadius:12,justifyContent:'center',borderWidth:2,borderColor:focus?colors.focus:'transparent',opacity:pressed?.72:1},style]}>{children}</Pressable>;
 }
 // needsInternet: off while the phone is offline, with a small grey line under it (spec 030). Pass text to replace the default line.
-export function Button({title,onPress,secondary=false,danger=false,busy=false,disabled:off=false,icon,needsInternet}: {title:string;onPress:()=>void;secondary?:boolean;danger?:boolean;busy?:boolean;disabled?:boolean;icon?:ReactNode;needsInternet?:boolean|string}) {
+export function Button({title,onPress,secondary=false,danger=false,busy=false,disabled:off=false,icon,needsInternet,style}: {title:string;onPress:()=>void;secondary?:boolean;danger?:boolean;busy?:boolean;disabled?:boolean;icon?:ReactNode;needsInternet?:boolean|string;style?:StyleProp<ViewStyle>}) {
   const { colors }=useStudyTheme(),offline=useOffline(),blocked=!!needsInternet&&offline,disabled=off||blocked;
-  const button=<Touch label={title} onPress={onPress} disabled={disabled||busy} style={{minHeight:50,backgroundColor:danger?colors.danger:secondary?colors.surface:colors.accent,borderColor:secondary?colors.border:'transparent',borderWidth:1,opacity:disabled?.55:1,paddingHorizontal:16,paddingVertical:12}}>
+  const button=<Touch label={title} onPress={onPress} disabled={disabled||busy} style={[{minHeight:50,backgroundColor:danger?colors.danger:secondary?colors.surface:colors.accent,borderColor:secondary?colors.border:'transparent',borderWidth:1,opacity:disabled?.55:1,paddingHorizontal:16,paddingVertical:12},style]}>
     <View style={styles.buttonContent}>{busy?<ActivityIndicator color={secondary?colors.ink:colors.onAccent}/>:icon}<Txt variant="label" style={{color:danger?'#FFFFFF':secondary?colors.ink:colors.onAccent,textAlign:'center'}}>{title}</Txt></View>
   </Touch>;
   return needsInternet?<View style={{gap:6}}>{button}{blocked&&<NeedsInternet text={typeof needsInternet==='string'?needsInternet:undefined}/>}</View>:button;
@@ -67,35 +70,43 @@ export function Brand({back=false}: {back?:boolean}) {
 export function PageHeader({title,back,onCancel}: {title:string;back:()=>void;onCancel?:()=>void}) {
   return <View style={[styles.brand,{marginBottom:25}]}><Touch label="Back" onPress={back} style={{marginLeft:-12}}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{flex:1}}>{title}</Txt>{onCancel&&<Touch label="Cancel" onPress={onCancel}><Txt>Cancel</Txt></Touch>}</View>;
 }
-type TabName='Overview'|'Timetable'|'AI'|'Exams'|'Deadlines'|'Rooms'|'Clubs'|'Courses'|'Focus'|'Notes'|'Daily Journal'|'Careers'|'Hisaab'|'More';
-export function BottomTabs({active}: {active:TabName}) {
-  const {colors}=useStudyTheme();const insets=useSafeAreaInsets(),preferences=useNavigationPreferences();
-  const custom=preferences.value.map(id=>shortcuts[id]);
-  const tabs:{name:string;icon:IconName;href:Href}[]=[{name:'Overview',icon:'home',href:'/overview'},{name:custom[0].name,icon:custom[0].icon,href:custom[0].href as Href},{name:'AI',icon:'sparkle',href:'/ai-planner'},{name:custom[1].name,icon:custom[1].icon,href:custom[1].href as Href},{name:'More',icon:'more',href:'/workspace'}];
-  const selected=active==='Notes'?'Study Notes':active==='Rooms'?'Project Rooms':active==='Exams'?'Exam Datesheet':active==='Courses'?'My Courses':active;
-  return <View style={{backgroundColor:colors.background,borderTopWidth:1,borderTopColor:colors.border,paddingTop:5,paddingHorizontal:10,paddingBottom:Math.max(insets.bottom,8),flexDirection:'row'}}>{tabs.map(tab=>
-    <Touch key={tab.name} label={tab.name==='AI'?'Kaivo AI':tab.name} selected={selected===tab.name} onPress={()=>router.navigate(tab.href)} style={{flex:1,paddingVertical:7,gap:4,alignItems:'center',backgroundColor:(selected===tab.name||(tab.name==='More'&&!tabs.some(t=>t.name===selected)))?colors.mint:'transparent'}}>{tab.name==='AI'?<View style={{height:54,width:54,borderRadius:27,backgroundColor:'#FFC35C',marginTop:-24,alignItems:'center',justifyContent:'center',borderWidth:4,borderColor:colors.background}}><Icon name="sparkle" size={28} color="#103747" filled/></View>:<Icon name={tab.icon} size={24} filled={selected===tab.name&&tab.name==='Overview'}/>}<Txt variant="small" numberOfLines={1} style={{fontSize:10,color:colors.ink,fontFamily:selected===tab.name?fonts.semibold:fonts.regular}}>{tab.name}</Txt></Touch>
-  )}</View>;
+export { BottomTabs } from './bottom-bar';
+/** The star in its dark circle: the sign of Kaivo AI on the tab bar and on its own pages. */
+export function AIStar({ size, off = false }: { size: number; off?: boolean }) {
+  const { colors, isDark } = useStudyTheme();
+  return <View style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: off ? colors.muted : colors.accent }}>
+    <Icon name="sparkle" size={Math.round(size / 2)} color={off ? colors.secondary : isDark ? colors.onAccent : colors.mintStrong} filled />
+  </View>;
+}
+
+/** Pull down to refresh. Every page has it, except where the student is writing (see canPull). Offline it ends at once. */
+export function usePull(own?:()=>Promise<void>){
+  const {colors}=useStudyTheme(),path=usePathname(),offline=useOffline(),[pulling,setPulling]=useState(false);
+  // On Android the control is switched off, never taken away: ScrollView would rebuild the page and lose its place.
+  const can=!!own||canPull(path);
+  if(Platform.OS==='web'||(!can&&Platform.OS!=='android'))return undefined;
+  const run=async()=>{setPulling(true);try{if(own)await own();else if(!offline)await refreshAll();}finally{setPulling(false);}};
+  return <RefreshControl enabled={can} refreshing={pulling} tintColor={colors.ink} colors={[colors.accent]} progressBackgroundColor={colors.surface} onRefresh={()=>void run()}/>;
 }
 export function Screen({children,tab,footer,overlay,navigation,decorated=true,scrollPerf,onRefresh}: {children:ReactNode;onRefresh?:()=>Promise<void>;tab?:TabName;footer?:ReactNode;overlay?:ReactNode;navigation?:ReactNode;decorated?:boolean;scrollPerf?:string}) {
   const {colors}=useStudyTheme();const insets=useSafeAreaInsets();const frames=useScrollFrames(scrollPerf);
-  const [pulling,setPulling]=useState(false);
-  const pull=onRefresh&&<RefreshControl refreshing={pulling} tintColor={colors.ink} colors={[colors.accent]} progressBackgroundColor={colors.surface} onRefresh={()=>{setPulling(true);void onRefresh().finally(()=>setPulling(false));}}/>;
+  // Buttons fixed at the bottom need the bar in its own place under them; everywhere else the page scrolls behind it.
+  const pull=usePull(onRefresh),bar=useBarHide(),space=useBarSpace(),floats=!!tab&&!footer&&!navigation;
   return <View style={{flex:1,backgroundColor:colors.background,overflow:'hidden'}}>
     <View style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center',paddingTop:insets.top}}>
       {decorated&&<Orbit/>}
       <KeyboardAvoidingView style={{flex:1}} behavior="padding">
-        <ScrollView {...frames} refreshControl={pull} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:Math.max(28,insets.bottom+16),flexGrow:1}} showsVerticalScrollIndicator={false}>{children}</ScrollView>
+        <ScrollView {...frames} onScroll={floats?bar.onScroll:undefined} onContentSizeChange={bar.onSize} scrollEventThrottle={16} refreshControl={pull} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:floats?space+16:Math.max(28,insets.bottom+16),flexGrow:1}} showsVerticalScrollIndicator={false}>{children}</ScrollView>
         {footer&&<View style={{paddingHorizontal:layout.inset,paddingTop:10,paddingBottom:Math.max(insets.bottom,16),backgroundColor:colors.background}}>{footer}</View>}
-        {overlay}
+        {overlay&&<View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,bottom:floats?space:0}}>{overlay}</View>}
       </KeyboardAvoidingView>
-      {navigation??(tab&&<BottomTabs active={tab}/>)}
+      {navigation??(tab&&<BottomTabs active={tab} shift={floats?bar.shift:undefined}/>)}
     </View>
   </View>;
 }
 export function ListScreen<T>({data,renderItem,keyExtractor,header,footer,tab}: {data:readonly T[];renderItem:(item:T)=>ReactNode;keyExtractor:(item:T)=>string;header:ReactNode;footer?:ReactNode;tab:TabName}) {
-  const {colors}=useStudyTheme();const insets=useSafeAreaInsets();
-  return <View style={{flex:1,backgroundColor:colors.background,overflow:'hidden'}}><View style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center',paddingTop:insets.top}}><Orbit/><FlatList data={data} keyExtractor={keyExtractor} renderItem={({item})=><View style={{marginBottom:16}}>{renderItem(item)}</View>} ListHeaderComponent={<View style={{paddingBottom:16}}>{header}</View>} ListFooterComponent={footer?<View>{footer}</View>:null} contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:Math.max(28,insets.bottom+16)}} keyboardShouldPersistTaps="handled" initialNumToRender={8} maxToRenderPerBatch={10} windowSize={7}/><BottomTabs active={tab}/></View></View>;
+  const {colors}=useStudyTheme();const insets=useSafeAreaInsets(),pull=usePull(),bar=useBarHide(),space=useBarSpace();
+  return <View style={{flex:1,backgroundColor:colors.background,overflow:'hidden'}}><View style={{flex:1,width:'100%',maxWidth:layout.maxWidth,alignSelf:'center',paddingTop:insets.top}}><Orbit/><FlatList onScroll={bar.onScroll} onContentSizeChange={bar.onSize} scrollEventThrottle={16} refreshControl={pull} data={data} keyExtractor={keyExtractor} renderItem={({item})=><View style={{marginBottom:16}}>{renderItem(item)}</View>} ListHeaderComponent={<View style={{paddingBottom:16}}>{header}</View>} ListFooterComponent={footer?<View>{footer}</View>:null} contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:18,paddingBottom:space+16}} keyboardShouldPersistTaps="handled" initialNumToRender={8} maxToRenderPerBatch={10} windowSize={7}/><BottomTabs active={tab} shift={bar.shift}/></View></View>;
 }
 export function Row({icon,title,detail,trailing,onPress,last=false,disabled=false,value}: {icon?:IconName;title:string;detail?:string;trailing?:ReactNode;onPress?:()=>void;last?:boolean;disabled?:boolean;value?:string}) {
   const {colors}=useStudyTheme();

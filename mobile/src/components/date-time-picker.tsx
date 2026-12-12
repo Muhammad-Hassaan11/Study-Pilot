@@ -1,7 +1,8 @@
 // Dates and times are chosen from dropdowns, never typed (owner rule 2026-12-12, spec mobile/031 rule 11).
 // A field opens a small dialog with three dropdowns; nothing changes until Done.
 import { useRef, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Modal } from '@/components/modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFoundation } from '@/features/foundation/provider';
 import { usePlannerClock } from '@/features/planner/clock';

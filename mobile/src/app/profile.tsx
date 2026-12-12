@@ -1,8 +1,9 @@
 // Profile (spec 027, previews/profile.png): header with photo, name, "Degree · Semester N" and bio → Edit profile
-// sheet → This week (2×2) → Achievements → My spaces → Kaivo AI can use. Gear opens Settings.
-// Route params: edit=1 opens the edit sheet; section=ai scrolls to "Kaivo AI can use".
+// sheet → This week (2×2) → Achievements → My spaces. Settings is a separate page, opened from More (owner, 2026-12-12).
+// Route param: edit=1 opens the edit sheet.
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
+import { Modal } from '@/components/modal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
@@ -14,7 +15,7 @@ import { normalizeProfileDetails, validateProfile, type Profile, type ProfileDra
 import { useStudyTheme } from '@/theme/provider';
 import { layout } from '@/theme/tokens';
 import { changeProfilePhoto, myPhoto, removeProfilePhoto, setGooglePhoto, type MyPhoto } from '@/features/profile/photos';
-import { Achievements, AiUsageSection, MySpaces, SectionTitle, WeekStats } from '@/features/profile/sections';
+import { Achievements, MySpaces, SectionTitle, WeekStats } from '@/features/profile/sections';
 import { profileLine } from '@/features/profile/week-stats';
 
 const commonZones=['UTC','America/Los_Angeles','America/New_York','America/Chicago','America/Toronto','America/Sao_Paulo','Europe/London','Europe/Paris','Europe/Berlin','Africa/Cairo','Africa/Lagos','Asia/Karachi','Asia/Kolkata','Asia/Dhaka','Asia/Dubai','Asia/Singapore','Asia/Tokyo','Australia/Sydney','Pacific/Auckland'];
@@ -25,7 +26,7 @@ const fromProfile=(profile:Profile|null|undefined):ProfileDraft=>({name:profile?
 
 export default function ProfileScreen(){
   const {profile,account,saveProfile,refresh}=useFoundation();const {colors}=useStudyTheme();const navigation=useNavigation();const insets=useSafeAreaInsets();
-  const params=useLocalSearchParams<{edit?:string;section?:string}>();
+  const params=useLocalSearchParams<{edit?:string}>();
   const [draft,setDraft]=useState<ProfileDraft>(()=>fromProfile(profile));
   const [baseline,setBaseline]=useState(draft);const [revision,setRevision]=useState(profile?.revision??0);
   const [errors,setErrors]=useState<ProfileErrors>({});const [error,setError]=useState('');const [saving,setSaving]=useState(false);const [saved,setSaved]=useState(false);
@@ -40,7 +41,7 @@ export default function ProfileScreen(){
     finally{setPhotoBusy(false);}
   }
   const nameRef=useRef<TextInput>(null);const universityRef=useRef<TextInput>(null);const degreeRef=useRef<TextInput>(null);const bioRef=useRef<TextInput>(null);
-  const scrollRef=useRef<ScrollView>(null);const scrolled=useRef(false);const opened=useRef(false);
+  const opened=useRef(false);
   const dirty=JSON.stringify(draft)!==JSON.stringify(baseline);
   usePreventRemove(dirty&&!saving,({data})=>setLeave(()=>()=>navigation.dispatch(data.action)));
   useEffect(()=>{
@@ -49,7 +50,7 @@ export default function ProfileScreen(){
     window.addEventListener('beforeunload',handler);return()=>window.removeEventListener('beforeunload',handler);
   },[dirty]);
   function openSheet(){const fresh=fromProfile(profile);setDraft(fresh);setBaseline(fresh);setRevision(r=>Math.max(r,profile?.revision??0));setErrors({});setError('');setSaved(false);setSheet(true);}
-  // Settings opens the sheet with /profile?edit=1 (REQ-SET-001); deferred so state is not set synchronously in the effect.
+  // Other pages open the sheet with /profile?edit=1; deferred so state is not set synchronously in the effect.
   const wantsEdit=params.edit==='1'&&!!profile;
   useEffect(()=>{
     if(!wantsEdit||opened.current)return;opened.current=true;let active=true;
@@ -58,7 +59,7 @@ export default function ProfileScreen(){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[wantsEdit]);
   function closeSheet(){if(saving)return;if(dirty)setLeave(()=>()=>setSheet(false));else setSheet(false);}
-  function back(){if(router.canGoBack())router.back();else router.replace('/settings');}
+  function back(){if(router.canGoBack())router.back();else router.replace('/workspace');}
   async function save(){
     const next=validateProfile(draft);setErrors(next);setError('');setSaved(false);
     if(Object.keys(next).length){if(next.name)nameRef.current?.focus();else if(next.university)universityRef.current?.focus();else if(next.degree)degreeRef.current?.focus();else if(next.bio)bioRef.current?.focus();return;}
@@ -80,9 +81,9 @@ export default function ProfileScreen(){
       <View style={{flexDirection:'row',alignItems:'center',minHeight:48,paddingHorizontal:layout.inset,paddingTop:8}}>
         <Touch label="Back" onPress={back} style={{marginLeft:-12}}><Icon name="back"/></Touch>
         <Txt variant="section" accessibilityRole="header" style={{flex:1,textAlign:'center'}}>Profile</Txt>
-        <Touch label="Open settings" onPress={()=>router.push('/settings')} style={{marginRight:-12,alignItems:'center'}}><Icon name="settings"/></Touch>
+        <View style={{width:36}}/>
       </View>
-      <ScrollView ref={scrollRef} onScrollBeginDrag={()=>{scrolled.current=true;}} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:4,paddingBottom:Math.max(28,insets.bottom+16)}}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{paddingHorizontal:layout.inset,paddingTop:4,paddingBottom:Math.max(28,insets.bottom+16)}}>
 
         <View style={{alignItems:'center',gap:6,marginTop:8}}>
           <Touch label="Change profile photo" disabled={account?.kind!=='google'} onPress={()=>{setPhotoError('');setPhotoMenu(true);}} style={{borderRadius:52}}><Avatar name={name} size={96} userId={account?.id}/>{account?.kind==='google'&&<View style={{position:'absolute',right:-2,bottom:-2,width:30,height:30,borderRadius:15,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:colors.background}}><Icon name="edit" size={14} color={colors.onAccent}/></View>}</Touch>
@@ -100,11 +101,6 @@ export default function ProfileScreen(){
         <SectionTitle>Achievements</SectionTitle>
         <Achievements/>
         <MySpaces/>
-        {/* section=ai: re-scroll whenever content above settles (its y moves), until the student scrolls by hand. */}
-        <View onLayout={e=>{if(params.section!=='ai'||scrolled.current)return;const y=e.nativeEvent.layout.y;setTimeout(()=>scrollRef.current?.scrollTo({y:Math.max(0,y-8),animated:true}),0);}}>
-          <SectionTitle>Kaivo AI can use</SectionTitle>
-          <AiUsageSection/>
-        </View>
       </ScrollView>
     </View>
 

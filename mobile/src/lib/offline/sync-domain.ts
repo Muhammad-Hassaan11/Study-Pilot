@@ -15,7 +15,10 @@ export function targetUnchanged(op: SyncOperation, remote: SyncDocument): boolea
   const base=parseSyncDocument(op.owner,op.domain,JSON.parse(op.base_document_json));
   const select=(doc: SyncDocument): unknown=>{
     if(op.domain==='profile'){
-      const p=doc as ProfileDocument;return {name:p.name,university:p.university,timezone:p.timezone,appearance:p.appearance};
+      // Everything this change would overwrite. Values it does not contain are kept by the server, so they cannot conflict.
+      const p=doc as ProfileDocument,draft=(JSON.parse(op.payload_json) as ProfileChange).draft;
+      const carried=(['degree','semester','bio','role','roleContext','interests','onboarded'] as const).filter(key=>draft[key]!==undefined);
+      return [p.name,p.university,p.timezone,p.appearance,...carried.map(key=>p[key])];
     }
     if(op.domain==='study'){
       const d=doc as StudyDocument;

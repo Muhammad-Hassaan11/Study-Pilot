@@ -2,18 +2,20 @@ import { AIUnavailable } from '@/features/ai/unavailable';
 import { isOnline, useOffline } from '@/lib/network';
 import { UNREACHABLE } from '@/lib/network-error';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, ScrollView, Switch, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { randomUUID } from 'expo-crypto';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BottomTabs, Button, Card, Dialog, Notice, Touch, Txt } from '@/components/ui';
+import { AIStar, BottomTabs, Button, Card, Dialog, Notice, Touch, Txt, usePull } from '@/components/ui';
 import { Icon, type IconName } from '@/components/icon';
+import { MicButton, TypeSheet, Waves } from '@/features/ai/voice-ui';
 import { useFoundation } from '@/features/foundation/provider';
 import { useCourses } from '@/features/courses/provider';
 import { usePlanner } from '@/features/planner/provider';
+import { usePlannerClock } from '@/features/planner/clock';
 import { useNotifications } from '@/features/rooms/notifications';
 import { AIServiceUnavailable, aiCapabilities, aiRequest, aiState, mediaBytes, type Conversation, type Message, type Turn } from '@/features/ai/client';
 import { subscribeSpokenReplies, writeSpokenReplies } from '@/features/ai/spoken';
@@ -21,21 +23,17 @@ import { cleanupAudio, discardRecording, playbackFile, recordingBase64 } from '@
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
 
-const categories:{name:string;icon:IconName;prompt:string}[]=[
- {name:'Classes',icon:'book',prompt:'Add Physics every Monday from 10 to 11 AM in room 204, starting next week.'},
- {name:'Tasks',icon:'check',prompt:'Add a task to revise chapter 3 tomorrow.'},
- {name:'Exams',icon:'cap',prompt:'Add an exam for '},
- {name:'Reminders',icon:'bell',prompt:'Remind me tomorrow at 7 PM to revise chapter 3.'},
-];
+const recordingOptions={...RecordingPresets.HIGH_QUALITY,isMeteringEnabled:true};
+const itemIcons:Record<string,IconName>={class:'calendar',item:'document'};
 export default function AIPlanner(){const {account}=useFoundation();return <Chat key={account?.id??'none'} owner={account?.id??''}/>;}
 function Chat({owner}:{owner:string}){
- const {colors}=useStudyTheme(),insets=useSafeAreaInsets(),courses=useCourses(),planner=usePlanner(),notifications=useNotifications();
+ const {profile}=useFoundation(),now=usePlannerClock(),{colors}=useStudyTheme(),insets=useSafeAreaInsets(),courses=useCourses(),planner=usePlanner(),notifications=useNotifications();
  const [conversation,setConversation]=useState<Conversation>({revision:0,messages:[],pending:null}),[draft,setDraft]=useState(''),[stage,setStage]=useState(''),[error,setError]=useState(''),[ready,setReady]=useState(false);
- const [caps,setCaps]=useState({enabled:false,voice:false,writes:false}),[keyboard,setKeyboard]=useState(false),[category,setCategory]=useState(''),[spoken,setSpoken]=useState(false),[clear,setClear]=useState(false),[micDisclosure,setMicDisclosure]=useState(false),[capped,setCapped]=useState(false),[slow,setSlow]=useState(false);
+ const [caps,setCaps]=useState({enabled:false,voice:false,writes:false}),[sheet,setSheet]=useState(false),[menu,setMenu]=useState(false),[privacy,setPrivacy]=useState(false),[spoken,setSpoken]=useState(false),[clear,setClear]=useState(false),[micDisclosure,setMicDisclosure]=useState(false),[capped,setCapped]=useState(false),[slow,setSlow]=useState(false);
  const [pending,setPending]=useState<Turn|null>(null),[playing,setPlaying]=useState(''),[voicePending,setVoicePending]=useState('');
  const alive=useRef(true),busy=useRef(false),scroll=useRef<ScrollView>(null),nearBottom=useRef(true),[newReply,setNewReply]=useState(false);
  const playback=useRef<{dispose:()=>void}|null>(null),recording=useRef(false),recordUri=useRef(''),revision=useRef(0),spokenRef=useRef(false);
- const recorder=useAudioRecorder(RecordingPresets.HIGH_QUALITY),recorderState=useAudioRecorderState(recorder,200),player=useAudioPlayer(null),playerState=useAudioPlayerStatus(player);
+ const recorder=useAudioRecorder(recordingOptions),recorderState=useAudioRecorderState(recorder,200),player=useAudioPlayer(null),playerState=useAudioPlayerStatus(player);
  const offline=useOffline();
  const [serviceFailed,setServiceFailed]=useState(false),[checking,setChecking]=useState(false);
  const retrying=useRef(false);
@@ -52,8 +50,7 @@ function Chat({owner}:{owner:string}){
    if(!alive.current)return;setVoicePending(stored[3][1]??'');setDraft(stored[0][1]??'');if(stored[1][1])setPending(JSON.parse(stored[1][1]));setSpoken(stored[2][1]==='true');spokenRef.current=stored[2][1]==='true';setReady(true);
   }).catch(()=>{if(alive.current)setError('Your saved draft could not be loaded. Reopen AI to try again.');});
   void Promise.all([reload(),aiCapabilities<typeof caps>()]).then(([,cap])=>{if(alive.current){setCaps(cap);setServiceFailed(false);}}).catch(()=>{if(alive.current)setServiceFailed(true);});
-  const show=Keyboard.addListener('keyboardDidShow',()=>setKeyboard(true)),hide=Keyboard.addListener('keyboardDidHide',()=>setKeyboard(false));
-  return()=>{alive.current=false;show.remove();hide.remove();playback.current?.dispose();};
+  return()=>{alive.current=false;playback.current?.dispose();};
  },[base,reload]);
  useEffect(()=>{if(ready)void AsyncStorage.setItem(base+'.draft',draft).catch(()=>{if(alive.current)setError('Your draft could not be saved on this device.');});},[base,draft,ready]);
  useEffect(()=>{const timer=setTimeout(()=>setSlow(Boolean(stage)),stage?20000:0);return()=>clearTimeout(timer);},[stage]);
@@ -101,7 +98,7 @@ function Chat({owner}:{owner:string}){
  }
  async function startRecording(){
   if(unavailable)return;
-  if(draft.trim()){setError('Send or clear your typed draft before recording.');return;}if(busy.current||pending||voicePending)return;
+  if(draft.trim()){setError('Save or clear what you typed before you record.');return;}if(busy.current||pending||voicePending)return;
   try{stopAudio();const permission=await AudioModule.requestRecordingPermissionsAsync();if(!permission.granted)throw new Error('Microphone permission is needed. You can still type, or enable access in device settings.');await setAudioModeAsync({allowsRecording:true,playsInSilentMode:true,shouldPlayInBackground:false});await recorder.prepareToRecordAsync();if(recorder.uri)await AsyncStorage.setItem(base+'.audioTemp',recorder.uri);recording.current=true;recorder.record();setError('');setCapped(false);}
   catch(e){setError((e as Error).message);}
  }
@@ -128,44 +125,78 @@ function Chat({owner}:{owner:string}){
  }
  async function play(id:string){try{if(playing===id&&playerState.playing){player.pause();return;}stopAudio();playback.current?.dispose();const data=await mediaBytes(id),file=await playbackFile(data.bytes,data.type);if(!alive.current){file.dispose();return;}playback.current=file;await setAudioModeAsync({allowsRecording:false,playsInSilentMode:true,shouldPlayInBackground:false});player.replace(file.uri);player.play();setPlaying(id);}catch(e){setError((e as Error).message);}}
  async function undo(id:string){if(busy.current)return;busy.current=true;setStage('Undoing');try{await aiState('undo',{id});await reload();await refreshRecords();}catch(e){setError((e as Error).message);}finally{busy.current=false;setStage('');}}
+ const pull=usePull(async()=>{await retryService();});
  const back=()=>router.canGoBack()?router.back():router.replace('/overview');
+ const level=useCallback(()=>{try{return recorder.getStatus().metering;}catch{return undefined;}},[recorder]);
+ const listening=recorderState.isRecording||capped,waiting=!!stage||!!pending||!!voicePending;
+ const canWrite=ready&&!waiting,canMic=canWrite&&!unavailable&&caps.voice&&!draft.trim();
+ const started=conversation.messages.length>0,lastUser=conversation.messages.reduce((last,m,i)=>m.role==='user'?i:last,-1);
+ const name=(profile?.name??'').trim().split(/\s+/)[0]??'';
+ const typeTitle=draft.trim()?'Continue writing':'Type instead';
+ const save=()=>{setSheet(false);void sendTurn({id:randomUUID(),text:draft.trim(),revision:revision.current,source:'typed',selectedPeriod:courses.selectedPeriod});};
+ const seconds=Math.floor(recorderState.durationMillis/1000);
  return <View style={{flex:1,backgroundColor:colors.background,paddingTop:insets.top}}><View style={{flex:1,width:'100%',maxWidth:540,alignSelf:'center'}}>
-  <View style={{paddingHorizontal:16,paddingTop:12,paddingBottom:10,flexDirection:'row',alignItems:'center',gap:8}}><Touch label="Back" onPress={back}><Icon name="back"/></Touch><View style={{flex:1}}><Txt variant="label" accessibilityRole="header" style={{fontFamily:fonts.bold,fontSize:22}}>Kaivo AI</Txt><Txt style={{fontSize:13,color:colors.success}}>Your study assistant</Txt></View><Touch label="Clear conversation" onPress={()=>setClear(true)} disabled={unavailable||!!stage}><Icon name="more"/></Touch></View>
-  <KeyboardAvoidingView style={{flex:1}} behavior="padding">
-   <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:20,gap:14}} onScroll={e=>{const {layoutMeasurement,contentOffset,contentSize}=e.nativeEvent;nearBottom.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-80;}} scrollEventThrottle={100} onContentSizeChange={()=>{if(unavailable)scroll.current?.scrollTo({y:0,animated:false});else if(nearBottom.current)scroll.current?.scrollToEnd({animated:false});else setNewReply(true);}}>
-    {!unavailable&&<Txt variant="label" style={{fontSize:14}}>Tell me what to plan.</Txt>}
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{categories.map(c=><Touch key={c.name} label={c.name} selected={category===c.name} disabled={unavailable} onPress={()=>{setCategory(c.name);if(!draft.trim())setDraft(c.prompt);}} style={{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:unavailable||category===c.name?colors.mint:colors.surface,borderColor:colors.border,borderWidth:1,paddingHorizontal:8,borderRadius:24}}><Icon name={c.icon} size={16}/><Txt style={{fontSize:12}}>{c.name}</Txt></Touch>)}</View>
-    {offline?<Txt variant="muted">Connect to the internet to use Kaivo AI.</Txt>:unavailable?<AIUnavailable busy={checking} retry={()=>void retryService()} timetable={()=>router.push('/timetable')}/>:<>
-    {!conversation.messages.length&&<Card style={{padding:18,gap:12}}><Txt variant="section">Make a little plan.</Txt><Txt variant="muted">Add classes, tasks, exams and reminders in your own words. Clear instructions save automatically.</Txt><Txt variant="small">Your instructions and relevant planning details are sent to our AI service. Voice recordings are kept privately with this conversation for up to 30 days. Clear the conversation to remove them.</Txt></Card>}
-    {!caps.enabled&&ready&&<Notice>AI planner is not available yet. You can use your timetable and deadlines while the service is configured.</Notice>}
-    {!ready&&<ActivityIndicator color={colors.accent}/>}
-    {conversation.messages.map((m,i)=>m.role==='user'?<View key={'user-'+(m.id??i)} style={{alignSelf:'flex-end',maxWidth:'94%',backgroundColor:m.source==='voice'?colors.mint:colors.accent,borderRadius:17,padding:14,gap:8}}>
-     {m.source==='voice'&&<><View style={{flexDirection:'row',alignItems:'center',gap:10}}><Touch label={playing===m.mediaId&&playerState.playing?'Pause voice message':'Play voice message'} onPress={()=>void play(m.mediaId!)} disabled={!m.mediaId||!!stage||recorderState.isRecording}><Icon name={playing===m.mediaId&&playerState.playing?'pause':'play'} color={colors.ink}/></Touch><View style={{flex:1,gap:3}}><Txt variant="small">Voice message</Txt><View style={{height:4,backgroundColor:colors.border,borderRadius:4}}><View style={{height:4,width:playing===m.mediaId&&playerState.duration?`${Math.min(100,100*playerState.currentTime/playerState.duration)}%`:'0%',backgroundColor:colors.success}}/></View></View><Txt variant="small">{playing===m.mediaId?`${Math.floor(playerState.currentTime)} / `:''}{Math.ceil(m.duration??playerState.duration??0)}s</Txt></View></>}
-     <Txt style={{color:m.source==='voice'?colors.ink:colors.onAccent,fontSize:15}}>{m.text}</Txt><Txt style={{color:m.source==='voice'?colors.secondary:colors.onAccent,fontSize:10,textAlign:'right'}}>{new Date(m.createdAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · Received</Txt>
-    </View>:<Card key={'assistant-'+(m.operation??'message')+'-'+i} style={{padding:15,gap:12,alignSelf:'flex-start',width:'100%'}}><View style={{flexDirection:'row',gap:9,alignItems:'center'}}><Icon name={m.kind==='saved'?'check':'sparkle'} color={colors.success} size={21}/><Txt variant="label" accessibilityLiveRegion="polite" style={{flex:1}}>{m.text}</Txt></View>
-     {m.items?.map(item=><View key={item.kind+item.id} style={{gap:3}}><Txt style={{fontSize:14}}>{item.title}</Txt><Txt variant="small">{item.detail}</Txt></View>)}
-     {m.kind==='saved'&&<><View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}><Button title={m.items?.some(it=>it.kind==='class')?'View timetable':'View items'} onPress={()=>{const item=m.items?.find(it=>it.kind==='class');if(item)router.push({pathname:'/timetable',params:{date:item.date}});else router.push({pathname:'/ai-items',params:{operation:m.operation}});}}/></View><Button title="Undo" secondary disabled={!!stage||!m.undoUntil||Date.parse(m.undoUntil)<Date.now()||m.undone} onPress={()=>void undo(m.operation!)}/></View>{(m.items?.filter(it=>it.kind==='item').length??0)>0&&m.items?.some(it=>it.kind==='class')&&<Button title="View all saved items" secondary onPress={()=>router.push({pathname:'/ai-items',params:{operation:m.operation}})}/>}</>}
-    </Card>)}
-    {!!stage&&<View style={{flexDirection:'row',gap:10}}><ActivityIndicator color={colors.accent}/><Txt accessibilityLiveRegion="polite">{stage}…</Txt></View>}
+  <View style={{paddingHorizontal:10,paddingTop:8,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Touch label="Back" onPress={back} style={{alignItems:'center'}}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{fontSize:18}}>Kaivo AI</Txt><Touch label="Kaivo AI options" onPress={()=>setMenu(true)} disabled={listening} style={{alignItems:'center'}}><Icon name="more"/></Touch></View>
+  {listening?<>
+   <View style={{flex:1,alignItems:'center',justifyContent:'center',gap:14,paddingHorizontal:22}}>
+    <AIStar size={52}/><Txt variant="title" accessibilityLiveRegion="polite" style={{fontSize:27}}>{capped?'One minute is up':'Listening…'}</Txt>
+    {!capped&&<Waves level={level}/>}
+    <Txt variant="label" style={{fontSize:17}}>{capped?'1:00':`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`}</Txt>
+    <Txt variant="muted" style={{textAlign:'center',fontSize:14}}>{capped?'Send what you said, or discard it.':`Say it in your own words.\nYou can stop any time.`}</Txt>
+   </View>
+   <View style={{paddingHorizontal:20,paddingBottom:Math.max(24,insets.bottom+12),gap:10}}><Button needsInternet title="Stop and send" disabled={unavailable||!!stage} onPress={()=>void stopRecording(true)}/><Button title="Discard" secondary disabled={!!stage} onPress={()=>void stopRecording(false)}/></View>
+  </>:<>
+   <ScrollView ref={scroll} refreshControl={pull} contentContainerStyle={{flexGrow:1,paddingHorizontal:20,paddingTop:14,paddingBottom:16,gap:14}} onScroll={e=>{const {layoutMeasurement,contentOffset,contentSize}=e.nativeEvent;nearBottom.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-80;}} scrollEventThrottle={100} onContentSizeChange={()=>{if(unavailable||!started)scroll.current?.scrollTo({y:0,animated:false});else if(nearBottom.current)scroll.current?.scrollToEnd({animated:false});else setNewReply(true);}}>
+    {offline?<View style={{flex:1,alignItems:'center',justifyContent:'center',gap:12}}><AIStar size={52} off/><Txt variant="title" style={{fontSize:23,textAlign:'center'}}>Kaivo AI needs internet</Txt><Txt variant="muted" style={{textAlign:'center',fontSize:14}}>You can write now. Your text stays here until you are back online.</Txt></View>
+    :unavailable?<AIUnavailable busy={checking} retry={()=>void retryService()} timetable={()=>router.push('/timetable')}/>:<>
+    {!started&&<View style={{flex:1,alignItems:'center',justifyContent:'center',gap:8}}>
+     <Txt variant="title" style={{fontSize:26,textAlign:'center'}}>{name?`Just say it, ${name}`:'Just say it'}</Txt><Txt variant="muted" style={{fontSize:14,textAlign:'center'}}>Classes, tasks, exams and reminders</Txt>
+     <View style={{marginTop:22,marginBottom:6}}><MicButton size={140} disabled={!canMic} onPress={()=>void microphone()}/></View>
+     <Txt variant="label" style={{fontSize:16}}>{!ready?'Opening…':caps.voice?'Tap to speak':'Voice is not available now'}</Txt>
+     <Txt variant="muted" style={{marginTop:12,textAlign:'center',fontSize:15,lineHeight:24}}>{'Try “Lab report due Sunday,\nremind me one day before”'}</Txt>
+    </View>}
+    {conversation.messages.map((m,i)=>m.role==='user'?<View key={'user-'+(m.id??i)} style={{gap:4,marginTop:i?14:0}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Txt variant="muted" style={{fontSize:13.5}}>{m.source==='voice'?'You said':'You wrote'} · {new Date(m.createdAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</Txt>
+      {m.source==='voice'&&!!m.mediaId&&<Touch label={playing===m.mediaId&&playerState.playing?'Pause voice message':'Play voice message'} onPress={()=>void play(m.mediaId!)} disabled={!!stage} style={{paddingHorizontal:8}}><View style={{flexDirection:'row',alignItems:'center',gap:5}}><Icon name={playing===m.mediaId&&playerState.playing?'pause':'play'} size={17} color={colors.success}/><Txt style={{fontSize:13,color:colors.success}}>{playing===m.mediaId?`${Math.floor(playerState.currentTime)} / `:''}{Math.ceil(m.duration??(playing===m.mediaId?playerState.duration:0)??0)}s</Txt></View></Touch>}</View>
+     <Txt style={i===lastUser?{fontFamily:fonts.display,fontSize:20,lineHeight:28}:{fontSize:15.5,lineHeight:23}}>{`“${m.text}”`}</Txt>
+    </View>:m.kind==='saved'?<View key={'assistant-'+(m.operation??'message')+'-'+i} style={{backgroundColor:colors.mint,borderRadius:22,padding:13,gap:11}}>
+     <View style={{flexDirection:'row',gap:9,alignItems:'center',paddingHorizontal:3}}><Icon name="check" color={colors.success} size={22}/><Txt variant="label" accessibilityLiveRegion="polite" style={{flex:1,fontSize:16}}>{m.text}</Txt></View>
+     <Card style={{padding:0}}>
+      {m.items?.map(item=><View key={item.kind+item.id} style={{flexDirection:'row',alignItems:'center',gap:13,paddingHorizontal:14,paddingVertical:11,minHeight:60,borderBottomWidth:1,borderBottomColor:colors.border}}><Icon name={itemIcons[item.kind]??'document'} size={22}/><View style={{flex:1,gap:2}}><Txt variant="label" style={{fontSize:15}}>{item.title}</Txt><Txt variant="small">{item.detail}</Txt></View></View>)}
+      <View style={{flexDirection:'row'}}>
+       <View style={{flex:1}}><Touch label={m.items?.some(it=>it.kind==='class')?'View timetable':'View items'} onPress={()=>{const item=m.items?.find(it=>it.kind==='class');if(item)router.push({pathname:'/timetable',params:{date:item.date}});else router.push({pathname:'/ai-items',params:{operation:m.operation}});}} style={{alignItems:'center',minHeight:50}}><Txt variant="label" style={{fontSize:14.5}}>View</Txt></Touch></View>
+       <View style={{width:1,backgroundColor:colors.border}}/>
+       <View style={{flex:1}}><Touch label="Undo" disabled={!!stage||!m.undoUntil||Date.parse(m.undoUntil)<now||m.undone} onPress={()=>void undo(m.operation!)} style={{alignItems:'center',minHeight:50,opacity:!!stage||!m.undoUntil||Date.parse(m.undoUntil)<now||m.undone?0.45:1}}><Txt variant="label" style={{fontSize:14.5,color:colors.success}}>Undo</Txt></Touch></View>
+      </View>
+     </Card>
+     {(m.items?.filter(it=>it.kind==='item').length??0)>0&&m.items?.some(it=>it.kind==='class')&&<Button title="View all saved items" secondary onPress={()=>router.push({pathname:'/ai-items',params:{operation:m.operation}})}/>}
+    </View>:<View key={'assistant-'+(m.operation??'message')+'-'+i} style={{flexDirection:'row',gap:10}}><AIStar size={30}/><View style={{flex:1,gap:8,paddingTop:4}}><Txt accessibilityLiveRegion="polite" style={{fontSize:15.5,lineHeight:23}}>{m.text}</Txt>{m.items?.map(item=><View key={item.kind+item.id} style={{gap:2}}><Txt style={{fontSize:14}}>{item.title}</Txt><Txt variant="small">{item.detail}</Txt></View>)}</View></View>)}
+    {!!stage&&<View style={{flexDirection:'row',gap:10,alignItems:'center',justifyContent:started?'flex-start':'center'}}><ActivityIndicator color={colors.accent}/><Txt accessibilityLiveRegion="polite">{stage}…</Txt></View>}
     {slow&&<Txt variant="small">This is taking longer than usual. Your request can be recovered by checking its save status.</Txt>}
-    {!!error&&<Notice error>{error}</Notice>}
     {!!voicePending&&!stage&&<Button title="Check transcript" secondary onPress={()=>void recoverVoice()}/>}
     {pending&&!stage&&<Button title="Check save status" secondary onPress={()=>void checkStatus()}/>}
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Txt variant="small">Spoken replies</Txt><Switch accessibilityLabel="Spoken replies" value={spoken} onValueChange={value=>{setSpoken(value);spokenRef.current=value;void writeSpokenReplies(owner,value);if(!value)void Speech.stop();}}/></View>
-    <Touch label="Notification settings" onPress={()=>router.push('/notification-settings')}><Txt variant="small">Reminders: {notifications.preferences.device&&notifications.permission==='granted'?'device alerts enabled':'enable alerts in notification settings'} ↗</Txt></Touch>
     </>}
+    {!!error&&!unavailable&&<Notice error>{error}</Notice>}
    </ScrollView>
-   {newReply&&<Button title="New reply" secondary onPress={()=>{scroll.current?.scrollToEnd({animated:false});nearBottom.current=true;setNewReply(false);}}/>}
-   <View style={{paddingHorizontal:16,paddingTop:10,paddingBottom:keyboard?10:12,borderTopWidth:1,borderColor:colors.border,gap:6}}>
-    {recorderState.isRecording||capped?<><Txt accessibilityLiveRegion="polite">{capped?'Recording limit reached. Send the captured instruction or discard it.':`Recording · ${Math.floor(recorderState.durationMillis/1000)}s`}</Txt><View style={{flexDirection:'row',gap:8}}><Button needsInternet title="Stop and send" disabled={unavailable||!!stage} onPress={()=>void stopRecording(true)}/><Button title="Discard" secondary disabled={!!stage} onPress={()=>void stopRecording(false)}/></View></>:<View style={{flexDirection:'row',alignItems:'center',gap:7}}>
-     <TextInput accessibilityLabel="Your instruction" placeholder={unavailable&&!offline?"AI will be back shortly":"Tell me what to plan..."} placeholderTextColor={colors.secondary} multiline maxLength={4000} value={draft} editable={!unavailable&&ready&&!stage&&!pending&&!voicePending} onChangeText={setDraft} style={{flex:1,minHeight:48,maxHeight:130,borderRadius:24,borderWidth:1,borderColor:colors.border,paddingHorizontal:14,paddingVertical:12,color:colors.ink,fontFamily:fonts.regular,backgroundColor:colors.surface}}/>
-     <Touch label="Record instruction" disabled={unavailable||!ready||!caps.voice||!!stage||!!pending||!!voicePending} onPress={()=>void microphone()} style={{height:48,width:48,borderRadius:24,alignItems:'center',backgroundColor:'#FFC35C',opacity:!unavailable&&caps.voice?1:0.35}}><Icon name="mic" color="#103747"/></Touch>
-     <Touch label="Send instruction" disabled={unavailable||!draft.trim()||!!stage||!!pending||!!voicePending||!caps.enabled||!ready} onPress={()=>void sendTurn({id:randomUUID(),text:draft.trim(),revision:revision.current,source:'typed',selectedPeriod:courses.selectedPeriod})} style={{height:48,width:48,borderRadius:24,alignItems:'center',backgroundColor:colors.accent,opacity:!unavailable&&draft.trim()&&caps.enabled?1:0.35}}><Icon name="send" color={colors.onAccent}/></Touch>
-    </View>}
-    <Txt variant="small" style={{fontSize:10}}>{offline?'Needs internet. Your text is kept.':unavailable?'Voice and chat will return together.':'Type or speak naturally'}{!unavailable&&draft.length?` · ${draft.length}/4,000`:''}</Txt>
-   </View>
-  </KeyboardAvoidingView>
-  {!keyboard&&<BottomTabs active="AI"/>}
- </View><Dialog visible={clear} title="Clear this conversation?" onClose={()=>setClear(false)} actions={<><Button needsInternet title="Clear conversation" danger onPress={()=>{setClear(false);stopAudio();void aiState<Conversation>('clear').then(c=>{revision.current=c.revision;setConversation(c);setDraft('');setPending(null);setVoicePending('');return AsyncStorage.multiRemove([base+'.draft',base+'.pending',base+'.voicePending']);}).catch(e=>setError(e.message));}}/><Button title="Keep conversation" secondary onPress={()=>setClear(false)}/></>}>Messages and voice recordings will be removed. Saved classes, tasks, exams and reminders stay in your planner.</Dialog>
- <Dialog visible={micDisclosure} title="Speak your instruction" onClose={()=>setMicDisclosure(false)} actions={<><Button title="Continue to microphone" onPress={()=>{setMicDisclosure(false);void AsyncStorage.setItem(base+'.mic-disclosed','true').then(startRecording);}}/><Button title="Use text instead" secondary onPress={()=>setMicDisclosure(false)}/></>}>Stop and send sends your recording for transcription, then saves clear instructions automatically. You can discard before sending. Recordings remain private with this conversation for up to 30 days.</Dialog></View>;
+   {newReply&&<View style={{paddingHorizontal:20,paddingBottom:8}}><Button title="New reply" secondary onPress={()=>{scroll.current?.scrollToEnd({animated:false});nearBottom.current=true;setNewReply(false);}}/></View>}
+   {started&&!unavailable?<View style={{alignItems:'center',paddingTop:6,paddingBottom:8,gap:2}}><MicButton size={64} disabled={!canMic} onPress={()=>void microphone()}/><View style={{flexDirection:'row',alignItems:'center'}}><Txt variant="small">Tap to add more · </Txt><Touch label={typeTitle} disabled={!canWrite} onPress={()=>setSheet(true)}><Txt style={{fontSize:13.5,fontFamily:fonts.semibold,color:colors.success}}>{typeTitle}</Txt></Touch></View></View>
+   :<View style={{paddingHorizontal:20,paddingBottom:12,gap:4}}>
+    {!unavailable&&<View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'center'}}><Txt variant="small">Your words are sent to our AI service. </Txt><Touch label="Learn more about your data" onPress={()=>setPrivacy(true)}><Txt style={{fontSize:13,fontFamily:fonts.semibold,color:colors.success}}>Learn more</Txt></Touch></View>}
+    <Button title={offline&&!draft.trim()?'Write now':typeTitle} secondary disabled={!canWrite} onPress={()=>setSheet(true)}/>
+   </View>}
+   <BottomTabs active="AI"/>
+  </>}
+ </View>
+ <TypeSheet visible={sheet&&canWrite} draft={draft} onDraft={setDraft} onClose={()=>setSheet(false)} onSave={save} canSave={!unavailable&&caps.enabled&&!!draft.trim()} canMic={canMic}
+  onMic={()=>{setSheet(false);setTimeout(()=>void microphone(),350);}} line={unavailable?<Txt variant="small">{offline?'Needs internet. Your text is kept.':'Kaivo AI is not available now. Your text is kept.'}</Txt>:draft.length>3500?<Txt variant="small">{draft.length}/4,000</Txt>:null}/>
+ <Dialog visible={menu} title="Kaivo AI" onClose={()=>setMenu(false)} actions={<View style={{gap:10}}>
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',minHeight:48}}><Txt>Spoken replies</Txt><Switch accessibilityLabel="Spoken replies" value={spoken} onValueChange={value=>{setSpoken(value);spokenRef.current=value;void writeSpokenReplies(owner,value);if(!value)void Speech.stop();}}/></View>
+  <Button title="Reminder settings" secondary onPress={()=>{setMenu(false);router.push('/notification-settings');}}/>
+  <Button title="How your data is used" secondary onPress={()=>{setMenu(false);setTimeout(()=>setPrivacy(true),50);}}/>
+  <Button title="Clear conversation" secondary disabled={unavailable||!!stage||!started} onPress={()=>{setMenu(false);setTimeout(()=>setClear(true),50);}}/>
+  <Button title="Close" onPress={()=>setMenu(false)}/>
+ </View>}>{notifications.preferences.device&&notifications.permission==='granted'?'Device alerts are on.':'Device alerts are off. Turn them on in Reminder settings.'}</Dialog>
+ <Dialog visible={privacy} title="How your data is used" onClose={()=>setPrivacy(false)} actions={<Button title="Close" onPress={()=>setPrivacy(false)}/>}>Your instructions and relevant planning details are sent to our AI service. Clear instructions are saved automatically. Voice recordings are kept privately with this conversation for up to 30 days. Clear the conversation to remove them.</Dialog>
+<Dialog visible={clear} title="Clear this conversation?" onClose={()=>setClear(false)} actions={<><Button needsInternet title="Clear conversation" danger onPress={()=>{setClear(false);stopAudio();void aiState<Conversation>('clear').then(c=>{revision.current=c.revision;setConversation(c);setDraft('');setPending(null);setVoicePending('');return AsyncStorage.multiRemove([base+'.draft',base+'.pending',base+'.voicePending']);}).catch(e=>setError(e.message));}}/><Button title="Keep conversation" secondary onPress={()=>setClear(false)}/></>}>Messages and voice recordings will be removed. Saved classes, tasks, exams and reminders stay in your planner.</Dialog>
+ <Dialog visible={micDisclosure} title="Speak your instruction" onClose={()=>setMicDisclosure(false)} actions={<><Button title="Continue to microphone" onPress={()=>{setMicDisclosure(false);void AsyncStorage.setItem(base+'.mic-disclosed','true').then(startRecording);}}/><Button title="Use text instead" secondary onPress={()=>{setMicDisclosure(false);setTimeout(()=>setSheet(true),50);}}/></>}>Stop and send sends your recording for transcription, then saves clear instructions automatically. You can discard before sending. Recordings remain private with this conversation for up to 30 days.</Dialog></View>;
 }

@@ -2,9 +2,8 @@
 import type { LmsView } from './types.ts';
 
 /** The single place that decides the side from the Kaivo role. null means "ask once on the connect page".
- *  Roles arrive with spec 032; until then every caller passes null.
- *  Ruling for 032: once a role exists, the role decides the side. A different side stored with the demo is ignored and
- *  replaced. Not built yet: today the stored side wins until Remove demo. */
+ *  Once a role is set, the role decides the side: a demo of the other side is hidden when the LMS opens (openOnPhone).
+ *  Without a role, or for a professional, the stored side stays until Remove demo. */
 export function demoViewFor(role: string | null | undefined): LmsView | null {
   if (role === 'student') return 'learn';
   if (role === 'teacher') return 'teach';

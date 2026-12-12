@@ -35,6 +35,10 @@ export default function JoinRoom() {
   async function authenticate(){
     if(token)await rememberInvite(token);
     await foundation.google();
+    // Nobody is signed in: closed, or the profile did not load. The invite stays stored, and the app's start opens it.
+    if(!foundation.signedIn())return;
+    // A new account answers the first-run steps first. The invite waits for their end.
+    if(foundation.needsSteps()){router.replace('/');return;}
     const pending=await takePendingInvite();
     if(pending)router.replace({pathname:'/join-room',params:{token:pending}});
   }

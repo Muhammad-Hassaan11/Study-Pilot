@@ -29,7 +29,7 @@ export function WorkoutDetailScreen() {
 
   if (!session) {
     return (
-      <Screen tab="More">
+      <Screen tab="Wellness">
         <Brand back />
         <View style={{ gap: 16 }}>
           <Txt variant="title">Workout not found</Txt>
@@ -71,7 +71,7 @@ export function WorkoutDetailScreen() {
   const faceLabel = session.effort ? EFFORT_LABEL[session.effort] : session.feeling ? 'Felt ' + FEELING_LABEL[session.feeling].toLowerCase() : '';
 
   return (
-    <Screen tab="More">
+    <Screen tab="Wellness">
       <Brand back />
       <View style={{ gap: 20 }}>
         <View style={{ gap: 10 }}>

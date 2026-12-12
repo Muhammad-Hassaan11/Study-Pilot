@@ -5,7 +5,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Platform } from 'react-native';
 import { classOnline, linkFor } from './class-link.ts';
-import { createQueue, forgetDemo, openDemo, startDemo, type DemoDeps, type DemoSource, type Temporary } from './source.ts';
+import { createQueue, forgetDemo, openDemo, startDemo, switchDemo, type DemoDeps, type DemoSource, type Temporary } from './source.ts';
 import type { LmsView } from '../types.ts';
 
 const web = Platform.OS === 'web';
@@ -55,7 +55,14 @@ const deps: DemoDeps = {
 
 const open = new Set<DemoSource>();
 const track = <T extends DemoSource | null>(source: T): T => { if (source) open.add(source); return source; };
-export const openOnPhone = (owner: string, zone: string) => openDemo(deps, owner, zone).then(track);
+/** Opens this account's demo. `side` is the one its role decides, or null when the role decides nothing. The work of the
+ *  other side is hidden, not deleted (owner, 2026-12-12). */
+export async function openOnPhone(owner: string, zone: string, side: LmsView | null = null): Promise<DemoSource | null> {
+  const source = track(await openDemo(deps, owner, zone));
+  if (!source || !side || source.views[0] === side) return source;
+  closeOnPhone(source);
+  return switchDemo(deps, owner, zone, side).then(track);
+}
 export const startOnPhone = (owner: string, zone: string, view: LmsView) => startDemo(deps, owner, zone, view).then(track);
 export function closeOnPhone(source: DemoSource) { source.close(); open.delete(source); }
 

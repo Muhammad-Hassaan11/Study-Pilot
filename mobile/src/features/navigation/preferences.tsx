@@ -3,7 +3,9 @@ import { createContext,useContext,useEffect,useState,type ReactNode } from 'reac
 import { useFoundation } from '@/features/foundation/provider';
 import type { IconName } from '@/components/icon';
 
-export const shortcutIds=['courses','focus','timetable','rooms','clubs','exams','deadlines','notes','journal','career','hisaab','activities'] as const;
+export const shortcutIds=['courses','focus','timetable','rooms','clubs','exams','deadlines','notes','journal','career','hisaab','activities','classroom','wellness','settings'] as const;
+/** What the Customize page offers (owner, 2026-12-12). The other ids still work, so a choice saved earlier stays. */
+export const offeredShortcuts:ShortcutId[]=['journal','classroom','clubs','wellness','career','rooms','hisaab','settings'];
 export type ShortcutId=typeof shortcutIds[number];
 export type Shortcut={id:ShortcutId;name:string;icon:IconName;href:string};
 export const shortcuts:Record<ShortcutId,Shortcut>={
@@ -15,6 +17,9 @@ export const shortcuts:Record<ShortcutId,Shortcut>={
  journal:{id:'journal',name:'Daily Journal',icon:'document',href:'/journal'},
  career:{id:'career',name:'Careers',icon:'briefcase',href:'/career'},
  hisaab:{id:'hisaab',name:'Hisaab',icon:'wallet',href:'/hisaab'},
+ classroom:{id:'classroom',name:'Classroom',icon:'cap',href:'/classroom'},
+ wellness:{id:'wellness',name:'Wellness',icon:'target',href:'/wellness'},
+ settings:{id:'settings',name:'Settings',icon:'settings',href:'/settings'},
 };
 export const defaultShortcuts:[ShortcutId,ShortcutId]=['courses','focus'];
 type Value={value:[ShortcutId,ShortcutId];ready:boolean;save:(next:[ShortcutId,ShortcutId])=>Promise<void>};

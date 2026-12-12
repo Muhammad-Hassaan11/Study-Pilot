@@ -9,15 +9,18 @@ export function RouteMap({
   tiles = true,
   color = '#126337',
   muted = false,
+  inset = { top: 0, bottom: 0 },
 }: {
   points: MapPoint[];
   tiles?: boolean;
   color?: string;
   muted?: boolean;
+  /** Parts of the map that are covered: the whole route is kept between them. */
+  inset?: { top: number; bottom: number };
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 }),
     [unavailable, setUnavailable] = useState(false);
-  const { width: w, height: h } = size;
+  const { width: w, height: h } = size, free = Math.max(60, h - inset.top - inset.bottom);
   const origin = points[0]?.lon ?? 0;
   const world = points.map((p) => {
     const lat = (Math.min(85, Math.max(-85, p.lat)) * Math.PI) / 180;
@@ -47,7 +50,7 @@ export function RouteMap({
             1,
             Math.min(
               (w * 0.78) / Math.max(1e-9, right - left),
-              (h * 0.78) / Math.max(1e-9, bottom - top),
+              (free * 0.78) / Math.max(1e-9, bottom - top),
             ),
           ) / 256,
         ),
@@ -57,7 +60,7 @@ export function RouteMap({
   const n = 2 ** z,
     scale = 256 * n,
     ox = ((left + right) * scale) / 2 - w / 2,
-    oy = ((top + bottom) * scale) / 2 - h / 2;
+    oy = ((top + bottom) * scale) / 2 - (inset.top + free / 2);
   const pos = world.map((p) => ({
     x: p.x * scale - ox,
     y: p.y * scale - oy,
@@ -115,7 +118,7 @@ export function RouteMap({
           <Path
             d={route}
             stroke={color}
-            strokeWidth={4}
+            strokeWidth={inset.top ? 6 : 4}
             strokeLinejoin="round"
             strokeLinecap="round"
             fill="none"

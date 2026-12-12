@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Modal, ScrollView, View } from "react-native";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { Modal } from "@/components/modal";
 import { router } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import {

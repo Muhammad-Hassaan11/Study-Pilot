@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Dialog, Notice } from '@/components/ui';
@@ -12,7 +12,8 @@ import { unsyncedWork } from './unsynced';
 
 // Sign-out entry point (moved unchanged from the Account and data screen) so Settings and Account share
 // the exact same flow, including the unsynced-changes warning.
-export function SignOutButton(){
+// `trigger` draws another control in place of the button (the first-run steps use their Back).
+export function SignOutButton({trigger}:{trigger?:(open:()=>void)=>ReactNode}={}){
  const {account,signOut}=useFoundation();const [confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [work,setWork]=useState<Unsynced[]>([]),[discard,setDiscard]=useState(false);
  const notes=useNotesPassive(),journal=useJournalPassive(),careers=useCareerPassive();
@@ -21,7 +22,7 @@ export function SignOutButton(){
  async function sync(){if(!account)return;setBusy(true);setError('');try{await syncNow(account.id,requestSync,[notes?.refresh,journal?.retry,careers?.refresh]);setWork(await unsyncedWork(account.id));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
  const waiting=work.some(w=>!w.phoneOnly),phoneOnly=work.some(w=>w.phoneOnly);
  return <>
-  <Button title="Sign out" secondary busy={busy} onPress={()=>void open()}/>{!confirm&&!!error&&<Notice error>{error}</Notice>}
+  {trigger?trigger(()=>{if(!busy)void open();}):<Button title="Sign out" secondary busy={busy} onPress={()=>void open()}/>}{!confirm&&!!error&&<Notice error>{error}</Notice>}
   <Dialog visible={confirm} title={discard?(phoneOnly?'Delete this work for good?':'Discard unsynced work?'):'Sign out of Kaivo?'} onClose={()=>{if(!busy)setConfirm(false);}} actions={<View style={{gap:10}}>
     {work.length>0&&<Notice>{describeUnsynced(work)}</Notice>}
     {work.length>0&&!discard?<>{waiting&&<><Button title="Sync now" busy={busy} onPress={()=>void sync()}/><Button title="Review sync status" secondary disabled={busy} onPress={()=>{setConfirm(false);router.push('/sync-status');}}/></>}<Button title="Discard and sign out…" danger disabled={busy} onPress={()=>setDiscard(true)}/></>:<Button title={discard?'Discard local changes and sign out':'Sign out'} danger={discard} busy={busy} onPress={()=>void act()}/>}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { IdentityEpoch, initials, newProfile, normalizeProfileDetails, mergeProfileDetails, parseDeviceProfile, readProfileDetails, validateProfile, validTimezone } from '../src/features/foundation/model.ts';
+import { detailsToSend, IdentityEpoch, initials, newProfile, normalizeProfileDetails, mergeProfileDetails, parseDeviceProfile, readProfileDetails, validateProfile, validTimezone } from '../src/features/foundation/model.ts';
 
 test('an empty device workspace has no invented student values', () => {
   const profile=newProfile('device-test','Asia/Karachi');
@@ -54,9 +54,10 @@ test('profile detail normalisation trims and nulls empty values',()=>{
   assert.deepEqual(normalizeProfileDetails({}),{degree:null,semester:null,bio:null});
 });
 test('stored profile details are read defensively and default to null',()=>{
-  assert.deepEqual(readProfileDetails({}),{degree:null,semester:null,bio:null});
-  assert.deepEqual(readProfileDetails({degree:'BSc',semester:4,bio:'x'}),{degree:'BSc',semester:4,bio:'x'});
-  assert.deepEqual(readProfileDetails({degree:5,semester:13,bio:''}),{degree:null,semester:null,bio:null});
+  const unset={role:null,roleContext:null,interests:[],onboarded:true};
+  assert.deepEqual(readProfileDetails({}),{degree:null,semester:null,bio:null,...unset});
+  assert.deepEqual(readProfileDetails({degree:'BSc',semester:4,bio:'x'}),{degree:'BSc',semester:4,bio:'x',...unset});
+  assert.deepEqual(readProfileDetails({degree:5,semester:13,bio:''}),{degree:null,semester:null,bio:null,...unset});
   const legacy=newProfile('device-old','UTC');
   const {degree,semester,bio,...old}=legacy;void degree;void semester;void bio;
   assert.deepEqual(parseDeviceProfile(JSON.stringify(old)),legacy);
@@ -67,4 +68,19 @@ test('mergeProfileDetails: undefined keeps, null or empty clears',()=>{
   assert.deepEqual(mergeProfileDetails(cur,{}),cur);
   assert.deepEqual(mergeProfileDetails(cur,{degree:null,semester:null,bio:''}),{degree:null,semester:null,bio:null});
   assert.deepEqual(mergeProfileDetails(cur,{degree:' MSc ',semester:5}),{degree:'MSc',semester:5,bio:'hi'});
+});
+test('a role is read from a server row and from a saved profile, and unknown means onboarded without a role',()=>{
+  const role=(raw:object)=>{const {role,roleContext,interests,onboarded}=readProfileDetails(raw);return [role,roleContext,interests,onboarded];};
+  assert.deepEqual(role({role:'teacher',role_context:'university',interests:['money'],onboarded_at:'2026-12-12T00:00:00Z'}),['teacher','university',['money'],true]);
+  assert.deepEqual(role({role:null,role_context:null,interests:[],onboarded_at:null}),[null,null,[],false]);
+  assert.deepEqual(role({role:'teacher',roleContext:'school',interests:['money'],onboarded:false}),['teacher','school',['money'],false]);
+  assert.deepEqual(role({role:'admin',roleContext:'x'.repeat(41),interests:['money',4,'',' '],onboarded:'no'}),[null,null,['money'],true]);
+  assert.deepEqual(role({display_name:'A',revision:2}),[null,null,[],true]); // the columns are not on the server yet
+  assert.equal(readProfileDetails(null).onboarded,true);
+});
+test('only the details a change contains are sent, and onboarded only as true',()=>{
+  assert.equal(detailsToSend({name:'A',university:''}),undefined);
+  assert.deepEqual(detailsToSend({degree:null,semester:null,bio:'Hi'}),{degree:null,semester:null,bio:'Hi'});
+  assert.deepEqual(detailsToSend({role:'teacher',roleContext:null,interests:[],onboarded:true}),{role:'teacher',role_context:null,interests:[],onboarded:true});
+  assert.deepEqual(detailsToSend({role:null,onboarded:false,bio:'Hi'}),{degree:null,semester:null,bio:'Hi'});
 });

@@ -1,3 +1,5 @@
+**Removed from the app on 2026-12-12 at the owner's request. Git history keeps the code.**
+
 # Wardrobe — Implementation Checklist
 
 **Status (2026-11-26):**

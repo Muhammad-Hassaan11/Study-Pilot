@@ -11,15 +11,17 @@ test('AI outage preserves a draft, disables input and recovers without sending',
   });
   await page.goto('/ai-planner');
   await expect(page.getByRole('heading',{name:'AI is taking a short break'})).toBeVisible();
+  await page.getByRole('button',{name:'Continue writing'}).click();
   await expect(page.getByRole('textbox',{name:'Your instruction'})).toHaveValue('Revise calculus tomorrow');
-  await expect(page.getByRole('textbox',{name:'Your instruction'})).not.toBeEditable();
-  await expect(page.getByRole('button',{name:'Send instruction'})).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Record instruction'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Save',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Speak instead'})).toBeDisabled();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
   await page.screenshot({path:'test-results/offline-ai.png',fullPage:true});
   down=false;
   await page.getByRole('button',{name:'Try again',exact:true}).click();
-  await expect(page.getByRole('textbox',{name:'Your instruction'})).toBeEditable();
+  await page.getByRole('button',{name:'Continue writing'}).click();
   await expect(page.getByRole('textbox',{name:'Your instruction'})).toHaveValue('Revise calculus tomorrow');
+  await expect(page.getByRole('button',{name:'Save',exact:true})).toBeEnabled();
   expect(turns).toBe(0);
 });
 
@@ -92,7 +94,7 @@ test('the strip shows on every screen while offline, moves content down, and goe
     if(shot)await page.screenshot({path:`test-results/offline-${shot}.png`});
   };
   for(const [path,shot] of [['/hisaab','hisaab'],['/clubs','clubs'],['/rooms','rooms-strip'],['/ai-planner','ai-strip'],['/timetable','timetable'],['/deadlines',''],['/exams',''],['/courses',''],['/notes','notes'],
-    ['/journal',''],['/career','career'],['/focus',''],['/wardrobe','wardrobe'],['/activities','activities'],['/wellness',''],['/settings','settings'],['/profile','profile'],['/notifications',''],['/join-club','join-club'],['/career-search',''],['/lms','lms']])
+    ['/journal',''],['/career','career'],['/focus',''],['/activities','activities'],['/wellness',''],['/settings','settings'],['/profile','profile'],['/notifications',''],['/join-club','join-club'],['/career-search',''],['/lms','lms']])
     await visit(path,shot);
   await connection(page,true);
   await expect(strip(page)).toHaveCount(0);
@@ -165,7 +167,7 @@ test('sign-in keeps its button off while offline and still shows real problems i
   await expect(button).toBeEnabled();
   await connection(page,false);
   await expect(strip(page)).toBeVisible();await expect(button).toBeDisabled();
-  await expect(page.getByText('Needs internet.',{exact:true})).toBeVisible();
+  await expect(page.getByText("You're offline. Connect to sign in.",{exact:true})).toBeVisible();
   await page.screenshot({path:'test-results/offline-sign-in.png'});
   await connection(page,true);await expect(button).toBeEnabled();
   await page.goto('/auth/callback?error=access_denied');

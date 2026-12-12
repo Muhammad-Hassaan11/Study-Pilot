@@ -3,7 +3,7 @@ import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { Button, Dialog, LoadError, NeedsInternet, Notice, PageHeader, Screen, Touch, Txt } from '@/components/ui';
+import {BottomTabs, Button, Dialog, LoadError, NeedsInternet, Notice, PageHeader, Screen, Touch, Txt } from '@/components/ui';
 import {Icon} from '@/components/icon';
 import {loadError,useOffline} from '@/lib/network';
 import {NOT_LOADED} from '@/lib/network-error';
@@ -12,7 +12,7 @@ import * as Linking from 'expo-linking';
 import {copyInviteText} from '@/features/rooms/clipboard';
 import {ChatMessage} from '@/features/rooms/chat-message';
 import {VoiceDraft} from '@/features/rooms/voice-draft';
-import {ProjectNavigation,RoomButton,RoomIconButton,useRoomColors} from '@/features/rooms/presentation';
+import {RoomButton,RoomIconButton,useRoomColors} from '@/features/rooms/presentation';
 import { useRooms } from '@/features/rooms/provider';
 import { useFoundation } from '@/features/foundation/provider';
 import { useCollaboration, useRoomCollection } from '@/features/rooms/collaboration-provider';
@@ -205,7 +205,7 @@ function ChatContent({ id }: {
        <View style={{flexDirection:'row',gap:7,alignItems:'flex-end'}}><RoomIconButton label="Attach task or resource" icon="plus" disabled={busy} onPress={()=>setChooser(!chooser)} style={{width:42,minWidth:42,height:48,borderRadius:24,backgroundColor:colors.soft}}/><View style={{flex:1,flexDirection:'row',alignItems:'flex-end',borderWidth:1,borderColor:colors.border,borderRadius:25,backgroundColor:colors.surface,paddingLeft:12,paddingRight:2}}><TextInput accessibilityLabel="Message your group" placeholder="Message your group..." placeholderTextColor={colors.secondary} value={draft.body} onChangeText={body=>update({body})} multiline editable={!busy} maxLength={4000} style={{flex:1,minWidth:0,minHeight:48,maxHeight:110,paddingVertical:13,fontSize:14,fontFamily:fonts.regular,color:colors.ink}}/><RoomIconButton label="Insert emoji" icon="smile" disabled={busy} onPress={()=>setEmojis(!emojis)} style={{width:31,minWidth:31}}/><VoiceDraft disabled={busy} onText={text=>update({body:[draft.body,text].filter(Boolean).join(' ')})}/></View><RoomIconButton label={failed?'Retry send':'Send'} icon="send" busy={busy} disabled={!draft.body.trim()||offline} onPress={()=>void send()} color="#103747" style={{height:48,width:48,borderRadius:24,backgroundColor:colors.gold}}/></View>
        {offline?<NeedsInternet text="Needs internet. Your text is kept."/>:failed&&<Txt variant="small">Not sent. Your text is kept. Tap Send to try again.</Txt>}
       </View>
-     </KeyboardAvoidingView><ProjectNavigation/></View>
+     </KeyboardAvoidingView><BottomTabs active="Rooms"/></View>
      <Dialog visible={!!reactionTarget} title="React to message" onClose={()=>!reactionBusy&&setReactionTarget(null)} actions={<View style={{gap:10}}><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{reactionEmojis.map(emoji=><Touch key={emoji} label={`React ${emoji}`} disabled={reactionBusy} onPress={()=>reactionTarget&&void react(reactionTarget,emoji,reactions.some(r=>r.message===reactionTarget.id&&r.emoji===emoji&&r.mine))} style={{width:56,height:50,alignItems:'center',backgroundColor:colors.soft}}><Txt style={{fontSize:27}}>{emoji}</Txt></Touch>)}</View>{reactionBusy&&<ActivityIndicator/>}{!!error&&<Notice error>{error}</Notice>}<Button title="Close reactions" secondary disabled={reactionBusy} onPress={()=>setReactionTarget(null)}/></View>}>Tap an emoji to add it. Tap your selected reaction again to remove it.</Dialog>
      <Dialog visible={!!menu} title="Message actions" onClose={()=>setMenu(null)} actions={<View style={{gap:10}}><Button title="Pin to Library" busy={!!pinning} onPress={()=>{if(menu)void pin(menu).then(()=>setMenu(null));}}/><Button title="Copy message" secondary onPress={()=>{if(menu)void copyInviteText(menu.body).then(()=>{setNotice('Message copied.');setMenu(null);}).catch(()=>setError('Could not copy the message.'));}}/><Button title="Report message" secondary onPress={()=>{if(menu){router.push({pathname:'/room-report',params:{id,target:menu.id,kind:'message'}});setMenu(null);}}}/><Button title="Close" secondary onPress={()=>setMenu(null)}/></View>}>{menu?.body??''}</Dialog>
      <Dialog visible={meeting} title="Project meeting" onClose={()=>setMeeting(false)} actions={<View style={{gap:10}}>{meetings.map(r=><RoomButton key={r.id} title={`Join ${r.title}`} icon="video" onPress={()=>void Linking.openURL(r.url).catch(()=>setError('Could not open the meeting link.'))}/>)}<Button title="Create or edit a meeting" secondary onPress={()=>{setMeeting(false);router.push({pathname:'/room-reminders',params:{id}});}}/><Button title="Close" secondary onPress={()=>setMeeting(false)}/></View>}>{meetings.length?'Choose a saved meeting link.':'Add your video meeting link to a room reminder to share it with everyone.'}</Dialog>

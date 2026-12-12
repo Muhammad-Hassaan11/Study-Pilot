@@ -22,9 +22,13 @@ test('central AI tab saves a real atomic class batch and Undo reverses it',async
  });
  await page.goto('/overview');await page.getByRole('button',{name:'Kaivo AI',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Kaivo AI',exact:true})).toBeVisible();
- await expect(page.getByRole('button',{name:'Projects',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:/^Just say it/}).or(page.getByText(/^Just say it/))).toBeVisible();await expect(page.getByRole('button',{name:'Record instruction'})).toBeEnabled();
+ await page.screenshot({path:'test-results/ai-start.png'});
+ await page.getByRole('button',{name:'Type instead'}).click();await expect(page.getByRole('button',{name:'Save',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Task example'}).click();await expect(page.getByRole('textbox',{name:'Your instruction'})).toHaveValue(/revise chapter 3/);
  await page.getByRole('textbox',{name:'Your instruction'}).fill('Add Physics tomorrow from 10 to 11 AM in room 204.');
- await page.getByRole('button',{name:'Send instruction'}).click();
+ await page.screenshot({path:'test-results/ai-sheet.png'});await expect(page.getByRole('button',{name:'Task example'})).toBeDisabled();
+ await page.getByRole('button',{name:'Save',exact:true}).click();await expect(page.getByRole('textbox',{name:'Your instruction'})).toHaveCount(0);
  await expect(page.getByText('Timetable updated',{exact:true})).toBeVisible({timeout:30000});
  expect(turns).toBe(1);
  const data=(await backend.db.query('select document from public.mobile_planner where owner=$1',[backend.owner])).rows[0].document;
@@ -38,6 +42,6 @@ test('central AI tab saves a real atomic class batch and Undo reverses it',async
 test('unconfigured AI remains reachable and More keeps Deadlines',async({page,backend})=>{
  expect(backend.owner).toBeTruthy();await page.route('**/functions/v1/mobile-ai-planner',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({enabled:false,voice:false,writes:false})}));
  await page.goto('/ai-planner');await expect(page.getByRole('heading',{name:'AI is taking a short break'})).toBeVisible();
- await expect(page.getByRole('button',{name:'Send instruction'})).toBeDisabled();
- await page.getByRole('button',{name:'More',exact:true}).click();await page.getByRole('button',{name:'Deadlines',exact:true}).click();await expect(page.getByRole('heading',{name:'Deadlines',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Type instead'}).click();await page.getByRole('textbox',{name:'Your instruction'}).fill('Keep this');await expect(page.getByRole('button',{name:'Save',exact:true})).toBeDisabled();await page.getByRole('button',{name:'Close',exact:true}).click();
+ await page.getByRole('button',{name:'More',exact:true}).click();await page.getByRole('button',{name:'Classroom',exact:true}).click();await page.getByRole('button',{name:/^Deadlines/}).first().click();await expect(page.getByRole('heading',{name:'Deadlines',exact:true})).toBeVisible();
 });
