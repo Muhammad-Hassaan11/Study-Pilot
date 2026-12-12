@@ -41,7 +41,7 @@ export default function CareerMatch(){
    {!!cvs?.length&&<View style={{gap:8}}><Txt variant="label">Which CV?</Txt>
     {cvs.map(c=>{const on=c.id===cvId;return <Touch key={c.id} label={`Use ${c.title}`} selected={on} onPress={()=>{setCvId(c.id);setResult(null);}} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderWidth:1,borderRadius:12,borderColor:on?colors.success:colors.border,backgroundColor:on?colors.mint:colors.surface}}>
      <Txt style={{flex:1,fontFamily:on?fonts.semibold:fonts.regular}}>{c.name.trim()||c.title} · {c.kind==='cv'?'CV':'Resume'}</Txt>{on&&<Icon name="check" size={18}/>}</Touch>;})}</View>}
-   <Button title={shown?'Check again':'Check my CV'} busy={busy} disabled={!cv||tooShort} onPress={()=>void check()}/>
+   <Button needsInternet title={shown?'Check again':'Check my CV'} busy={busy} disabled={!cv||tooShort} onPress={()=>void check()}/>
    {!!error&&<Notice error>{error}</Notice>}
    {shown&&<>
     <Card style={{padding:16,gap:6,backgroundColor:colors.mint}}><Txt style={{fontFamily:fonts.display,fontSize:20}}>Your CV shows {shown.have.length} of {shown.have.length+shown.missing.length} key skills</Txt><Txt variant="small">Only skills that really appear in your CV are counted.</Txt></Card>

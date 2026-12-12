@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Modal, Platform, ScrollView, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand, Button, Card, Field, Notice, PageHeader, Screen, Txt } from '@/components/ui';
+import { StripBar } from '@/components/offline-strip';
+import { quietText } from '@/lib/network-error';
 import { DatePickerField, TimePickerField } from '@/components/date-time-picker';
 import { useFoundation } from '@/features/foundation/provider';
 import { useCourses } from '@/features/courses/provider';
@@ -32,6 +35,7 @@ function ImportScreen() {
   const [until,setUntil]=useState(()=>period?.end||addDays(from,112));
   const [step,setStep]=useState<1|2|3>(1),[image,setImage]=useState<ImportImage|null>(null),[rows,setRows]=useState<Proposal[]>([]);
   const [edit,setEdit]=useState<Proposal|null>(null),[photo,setPhoto]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[acknowledged,setAcknowledged]=useState(''),[done,setDone]=useState(false);
+  const insets=useSafeAreaInsets();
   const [offline,setOffline]=useState(''),[scanSource,setScanSource]=useState<'device'|'ai'|null>(null);
   const smart=useSmartSettings(), onDevice=!!smart.value?.photoScan;
   const [accepted,setAccepted]=useState(0),[started,setStarted]=useState(false),[total,setTotal]=useState(0),[reloaded,setReloaded]=useState(false),[courseCount,setCourseCount]=useState(0);
@@ -98,7 +102,7 @@ function ImportScreen() {
         return save(change);
       },count=>{cursor.current=count;if(alive.current)setAccepted(count);});
       if(alive.current){setDone(true);discardImage(source.current);source.current=null;setImage(null);}
-    }catch(e){if(alive.current)setError(`${(e as Error).message} ${cursor.current} classes accepted so far. Retry resumes this import.`);}
+    }catch(e){if(alive.current)setError(`${quietText((e as Error).message)} ${cursor.current} classes accepted so far. Retry resumes this import.`);}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
   function viewTimetable() {
@@ -108,7 +112,7 @@ function ImportScreen() {
     router.replace({pathname:'/timetable',params:{date,course:''}});
   }
   const back=()=>{if(busy)return;if(edit){setEdit(null);setError('');}else if(step>1&&!started){setStep(step===3?2:1);setError('');}else router.back();};
-  if(done)return <Screen tab="Timetable"><Brand/><Txt variant="title">Timetable added</Txt><Notice>{accepted} classes{courseCount?` and ${courseCount} new ${courseCount===1?'course':'courses'}`:''} {Platform.OS==='web'?'saved to your account.':'saved on this device. Account sync follows your normal connection status.'}</Notice><Button title="View timetable" onPress={viewTimetable}/></Screen>;
+  if(done)return <Screen tab="Timetable"><Brand/><Txt variant="title">Timetable added</Txt><Notice>{accepted} classes{courseCount?` and ${courseCount} new ${courseCount===1?'course':'courses'}`:''} {Platform.OS==='web'?'saved to your account.':'saved on this device.'}</Notice><Button title="View timetable" onPress={viewTimetable}/></Screen>;
   const footer=edit?<Button title="Save correction" onPress={()=>{
     const next=linkCourses(rows.map(r=>r.id===edit.id?{...edit,reviewed:true}:r),academics,selectedPeriod,randomUUID);
     const problems=proposalErrors(next.find(r=>r.id===edit.id)!,withNewCourses(next,academics,selectedPeriod),timezone,from,until);
@@ -120,7 +124,7 @@ function ImportScreen() {
       <Txt variant="small">{step} of 3 · {timezone}</Txt>
       <Txt variant="title">{edit?'Check the details':step===1?'Import your timetable':step===2?'Review your classes':'Ready to add'}</Txt>
       {!!error&&<Notice error>{error}</Notice>}
-      {!!offline&&!edit&&step===1&&<Notice>{offline}</Notice>}
+      {!!offline&&!edit&&step===1&&<Txt variant="small">{offline}</Txt>}
       {image&&<Card style={{padding:10,gap:8}}><Image source={{uri:image.uri}} accessibilityLabel="Selected timetable photo" resizeMode="contain" style={{width:'100%',height:step===1?240:130}}/><Button secondary title="View photo" onPress={()=>setPhoto(true)}/></Card>}
       {step===1&&!edit&&<>
         {period?<Txt variant="small">Courses from the photo are added to {period.name} in My Courses.</Txt>:<><Notice>Add an academic period, like Fall 2026, before scanning. New courses from the photo are saved in it.</Notice><Button secondary title="Add academic period" onPress={()=>router.push('/period-editor')}/></>}
@@ -128,11 +132,11 @@ function ImportScreen() {
         <View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title="Take photo" disabled={busy} onPress={()=>void pick(true)}/></View><View style={{flex:1}}><Button secondary title="Choose image" disabled={busy} onPress={()=>void pick(false)}/></View></View>
         <Card style={{padding:18,gap:12}}><Txt variant="section">For best results</Txt><Txt>Keep the full table visible.</Txt><Txt>Avoid blur and shadows.</Txt><Txt>Use one timetable per import.</Txt></Card>
         <Txt variant="small">{onDevice?'Kaivo first reads the photo on this phone. If it can’t, scanning sends the image to our AI service.':'Scanning sends this image to our AI service.'} Kaivo does not store the uploaded photo on its server.</Txt>
-        {!!offline&&<Button secondary title="Scan with AI" disabled={busy||!image||!period} onPress={()=>void scan(true)}/>}
+        {!!offline&&<Button needsInternet secondary title="Scan with AI" disabled={busy||!image||!period} onPress={()=>void scan(true)}/>}
         {busy&&<Button secondary title="Stop waiting" onPress={()=>abort.current?.abort()}/>}
       </>}
       {step===2&&!edit&&<>
-        {scanSource==='device'&&!started&&<><Txt variant="small">Read on this phone. If something looks off, scan the same photo with AI.</Txt><Button secondary title="Scan with AI" disabled={busy} onPress={()=>void scan(true)}/></>}
+        {scanSource==='device'&&!started&&<><Txt variant="small">Read on this phone. If something looks off, scan the same photo with AI.</Txt><Button needsInternet secondary title="Scan with AI" disabled={busy} onPress={()=>void scan(true)}/></>}
         <Notice>{selected.length} selected · {selected.filter(r=>proposalErrors(r,planned,timezone,from,until).length).length} need review{adding.length?` · ${adding.length} new ${adding.length===1?'course':'courses'}`:''}</Notice>
         {/* Classes repeat weekly across the academic period; dates are asked only when the period has none. */}
         {period?.start&&period?.end?<Txt variant="small">Classes repeat weekly until {period.end}. Courses not in My Courses yet are added there when you confirm.</Txt>:<>
@@ -174,7 +178,7 @@ function ImportScreen() {
           try{await refresh();if(alive.current)setReloaded(true);}finally{lock.current=false;if(alive.current)setBusy(false);}
         }}/>}
         {started&&reloaded&&!!plannerError&&<Notice error>{plannerError}</Notice>}
-        {started&&reloaded&&!plannerError&&<Button secondary title="Review remaining classes" disabled={busy} onPress={()=>{
+        {started&&reloaded&&!plannerError&&<Button needsInternet={Platform.OS==='web'} secondary title="Review remaining classes" disabled={busy} onPress={()=>{
           const savedIds=new Set([...pending.current.slice(0,cursor.current).map(c=>c.id),...data.series.map(s=>s.id)]);
           if(selected.every(r=>savedIds.has(r.id))){setAccepted(total);setDone(true);discardImage(source.current);source.current=null;setImage(null);return;}
           setRows(old=>old.filter(r=>!savedIds.has(r.id)));pending.current=[];cursor.current=0;
@@ -183,7 +187,7 @@ function ImportScreen() {
       </>}
       <Txt variant="small">{started?'Some classes may already be saved. Resume to finish.':'Nothing is added until you confirm.'}</Txt>
     </View>
-    <Modal visible={photo} onRequestClose={()=>setPhoto(false)}><View style={{flex:1,backgroundColor:colors.background,padding:24,paddingTop:55}}><Button title="Close photo" onPress={()=>setPhoto(false)}/><ScrollView maximumZoomScale={4} minimumZoomScale={1} contentContainerStyle={{flexGrow:1}}>{image&&<Image source={{uri:image.uri}} resizeMode="contain" style={{width:'100%',height:650}}/>}</ScrollView></View></Modal>
+    <Modal visible={photo} onRequestClose={()=>setPhoto(false)}><View style={{flex:1,backgroundColor:colors.background,padding:24,paddingTop:Math.max(55,insets.top+12)}}><Button title="Close photo" onPress={()=>setPhoto(false)}/><ScrollView maximumZoomScale={4} minimumZoomScale={1} contentContainerStyle={{flexGrow:1}}>{image&&<Image source={{uri:image.uri}} resizeMode="contain" style={{width:'100%',height:650}}/>}</ScrollView></View><StripBar/></Modal>
     {guard}
   </Screen>;
 }

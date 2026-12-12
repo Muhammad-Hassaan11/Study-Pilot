@@ -1,12 +1,13 @@
 import { supabase } from '../supabase';
-import { getNetworkStateAsync } from 'expo-network';
+import { isOnline } from '../network';
+import { isNetworkError, UNREACHABLE } from '../network-error';
 import { emptyAcademics } from '../../features/courses/model';
 import { emptyPlanner } from '../../features/planner/model';
 import { emptyGrading } from '../../features/grading/model';
 import { emptyStudy } from '../../features/study/model';
 import { profileDocument, type ProfileChange, type StudyChange } from './personal-domain';
 import type { Profile } from '../../features/foundation/model';
-import { SyncError, type SyncDomain, type SyncTransport } from './sync-model';
+import { assertLogin, loginAccess, SyncError, type SyncDomain, type SyncTransport } from './sync-model';
 
 async function withDeadline<T>(request:(signal:AbortSignal)=>PromiseLike<T>):Promise<T>{
   const controller=new AbortController();
@@ -14,19 +15,20 @@ async function withDeadline<T>(request:(signal:AbortSignal)=>PromiseLike<T>):Pro
   try{return await request(controller.signal);}finally{clearTimeout(timer);}
 }
 
+// A request that never got an answer keeps its own code, so it is retried quietly and never shown as a refusal.
+const failed=(error:{code?:string;message:string},status:number)=>isNetworkError(error,status)?new SyncError('NETWORK',UNREACHABLE):new SyncError(error.code||String(status),error.message);
+
 export function createSupabaseTransport(owner:string,active:()=>boolean): SyncTransport {
   async function authorized(){
     if(!active()||!supabase)throw new SyncError('28000','Sign in to sync.');
     const {data,error}=await supabase.auth.getSession();
-    if(error||data.session?.user.id!==owner||!data.session.expires_at||data.session.expires_at<=Date.now()/1000)
-      throw new SyncError('28000','Sign in to sync. Your local work is kept.');
+    assertLogin(owner,data.session,error,Date.now());
     if(!active())throw new SyncError('28000','Account changed.');
   }
   return {
     async access(){
-      const network=await getNetworkStateAsync();
-      if(network.isConnected===false||network.isInternetReachable===false)return 'offline';
-      try { await authorized();return 'online'; } catch {return 'auth';}
+      if(!(await isOnline()))return 'offline';
+      return loginAccess(authorized);
     },
     async push(op){
       await authorized();
@@ -42,20 +44,19 @@ export function createSupabaseTransport(owner:string,active:()=>boolean): SyncTr
       const {data,error,status}=await withDeadline(signal=>supabase!.rpc('mobile_offline_sync',{
         protocol_version:1,domain:op.domain,operation_id:op.operation_id,change,expected_owner:owner,
       }).abortSignal(signal));
-      if(error)throw new SyncError(error.code||String(status),error.message);
+      if(error)throw failed(error,status);
       return data;
     },
     async pull(domain:SyncDomain){
-      const network=await getNetworkStateAsync();
-      if(network.isConnected===false||network.isInternetReachable===false)throw new SyncError('OFFLINE','Offline: showing downloaded data. Connect to refresh.');
+      if(!(await isOnline()))throw new SyncError('OFFLINE',UNREACHABLE);
       await authorized();
       if(domain==='profile'){
         const result=await withDeadline(signal=>supabase!.from('student_profiles').select('*').eq('id',owner).abortSignal(signal).single());
-        if(result.error)throw new SyncError(result.error.code,result.error.message);
+        if(result.error)throw failed(result.error,result.status);
         return profileDocument(result.data,owner);
       }
       const {data,error,status}=await withDeadline(signal=>supabase!.from('mobile_'+domain).select('document').eq('owner',owner).abortSignal(signal).maybeSingle());
-      if(error)throw new SyncError(error.code||String(status),error.message);
+      if(error)throw failed(error,status);
       return data?.document ?? (domain==='academics'?emptyAcademics(owner):domain==='planner'?emptyPlanner(owner):domain==='study'?emptyStudy(owner):emptyGrading(owner));
     },
   };

@@ -74,8 +74,8 @@ function Editor({ kind }: { kind: 'course' | 'period' }) {
         <Choices label="Year" options={termYears(new Date(), chosen.year).map(y => ({ id: String(y), name: String(y) }))} value={String(chosen.year)} disabled={saving} onChange={value => editPeriod('name', termName(chosen.term, Number(value)))}/>
         {existingPeriod && existingPeriod.name !== period.name && <Txt variant="small">Saving renames “{existingPeriod.name}” to {period.name}.</Txt>}
         {!!errors.name && <Notice error>{errors.name}</Notice>}
-        <DatePickerField label="Start date (optional)" value={period.start} onChange={value => editPeriod('start', value)} error={errors.start} disabled={saving} optional/>
-        <DatePickerField label="End date (optional)" value={period.end} onChange={value => editPeriod('end', value)} error={errors.end} disabled={saving} optional/>
+        <DatePickerField label="Start date (optional)" years={{ back: 6 }} value={period.start} onChange={value => editPeriod('start', value)} error={errors.start} disabled={saving} optional/>
+        <DatePickerField label="End date (optional)" years={{ back: 6 }} value={period.end} onChange={value => editPeriod('end', value)} error={errors.end} disabled={saving} optional/>
         <Notice>Leaving dates blank keeps them unknown. Editing this period changes its label and boundaries for all its courses.</Notice>
       </>}
       {saved && !dirty && <Notice>{kind === 'course' ? 'Course saved.' : 'Academic period saved.'}</Notice>}

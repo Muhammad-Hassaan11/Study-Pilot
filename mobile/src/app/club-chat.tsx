@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import * as Clipboard from 'expo-clipboard';
-import { Avatar, Button, Dialog, Field, Notice, Touch, Txt } from '@/components/ui';
+import { Avatar, Button, Dialog, Field, LoadError, NeedsInternet, Notice, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
@@ -12,6 +12,7 @@ import { Mci } from '@/features/wellness/icons';
 import { useFoundation } from '@/features/foundation/provider';
 import { useTopicSignals } from '@/lib/realtime/room-signals';
 import { reactionEmojis } from '@/features/rooms/collaboration';
+import { loadError, onReconnect, useOffline } from '@/lib/network';
 import { useClubs } from '@/features/clubs/provider';
 import { CLUB_CATEGORIES, canManage, categoryOf, mergeById, pollOptions, type ClubMessage, type ClubProfile } from '@/features/clubs/model';
 import { ClubAvatar, EventCard } from '@/features/clubs/components';
@@ -20,32 +21,43 @@ import { localParts } from '@/features/planner/time';
 
 const reasons = ['Harassment', 'Spam', 'Threat', 'Self-harm', 'Illegal content', 'Other'] as const;
 
+// Unsent text per account and club, in memory only, so leaving the chat while offline keeps it.
+// The message id and operation stay with the text: sending the same text again can then never post it twice.
+type Draft = { text: string; ids?: { id: string; operation: string } };
+const drafts = new Map<string, Draft>();
+
 export default function ClubChat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const clubs = useClubs(), { colors } = useStudyTheme(), { account, profile } = useFoundation(), insets = useSafeAreaInsets(), zone = profile?.timezone || 'UTC';
+  const offline = useOffline(), clubs = useClubs(), { colors } = useStudyTheme(), { account, profile } = useFoundation(), insets = useSafeAreaInsets(), zone = profile?.timezone || 'UTC';
   const [club, setClub] = useState<ClubProfile | null>(null), [messages, setMessages] = useState<ClubMessage[]>([]), [more, setMore] = useState(true);
-  const [text, setText] = useState(''), [sending, setSending] = useState(false), [error, setError] = useState(''), [note, setNote] = useState('');
+  const draftKey = `${account?.id}:${id}`, [text, setTextState] = useState(() => drafts.get(draftKey)?.text ?? ''), [sending, setSending] = useState(false), [error, setError] = useState(''), [loadProblem, setLoadProblem] = useState(''), [note, setNote] = useState('');
+  // Two kinds of problem, so a quiet reload never wipes the reason a message was refused.
+  const draft = useRef<Draft>(drafts.get(draftKey) ?? { text: '' });
+  const setText = (value: string) => { setTextState(value); draft.current = { text: value }; if (value) drafts.set(draftKey, draft.current); else drafts.delete(draftKey); };
   const [selected, setSelected] = useState<ClubMessage | null>(null), [sheet, setSheet] = useState<'' | 'add' | 'poll' | 'report'>('');
   const [question, setQuestion] = useState(''), [options, setOptions] = useState(['', '']), [reason, setReason] = useState<string>('Spam'), [detail, setDetail] = useState('');
-  const loadingOlder = useRef(false), pending = useRef<{ id: string; operation: string } | null>(null);
+  const loadingOlder = useRef(false), pending = useRef<{ poll: string; ids: { id: string; operation: string } } | null>(null);
 
+  // These two never change. Depending on the whole clubs value reloaded the chat after every list refresh, without end.
+  const { request, refresh } = clubs;
   const loadLatest = useCallback(async () => {
     if (!id) return;
     try {
-      const latest = await clubs.request<ClubMessage[]>('messages', { club: id });
-      setMessages(current => mergeById(current, latest)); setError('');
-      void clubs.request('read-chat', { club: id }).then(() => clubs.refresh()).catch(() => {});
-    } catch (e) { setError((e as Error).message); }
-  }, [id, clubs]);
+      const latest = await request<ClubMessage[]>('messages', { club: id });
+      setMessages(current => mergeById(current, latest)); setLoadProblem('');
+      void request('read-chat', { club: id }).then(() => refresh()).catch(() => {});
+    } catch (e) { setLoadProblem(loadError(e)); }
+  }, [id, request, refresh]);
   useEffect(() => {
     if (!id) return;
-    const first = setTimeout(() => {
-      void clubs.request<ClubProfile>('read', { club: id }).then(setClub).catch(e => setError((e as Error).message));
+    const open = () => {
+      void request<ClubProfile>('read', { club: id }).then(setClub).catch(e => setLoadProblem(loadError(e)));
       void loadLatest();
-    }, 0);
+    };
+    const first = setTimeout(open, 0), back = onReconnect(open);
     const timer = setInterval(() => { if (AppState.currentState === 'active') void loadLatest(); }, 15000);
-    return () => { clearTimeout(first); clearInterval(timer); };
-  }, [id, clubs, loadLatest]);
+    return () => { clearTimeout(first); clearInterval(timer); back(); };
+  }, [id, request, loadLatest]);
   useTopicSignals(id ? ['mobile-club:' + id] : [], ['subscribed', 'mobile_club_messages', 'mobile_club_message_reactions', 'mobile_club_poll_votes', 'mobile_club_rsvps'], () => { void loadLatest(); });
 
   async function older() {
@@ -57,15 +69,23 @@ export default function ClubChat() {
   }
   async function send(kind: 'text' | 'poll', body: string, extra: Record<string, unknown> = {}) {
     if (sending || !body.trim()) return false;
-    pending.current ??= { id: randomUUID(), operation: randomUUID() };
+    const sent = draft.current, fresh = { id: randomUUID(), operation: randomUUID() };
+    const poll = JSON.stringify([body, extra]);
+    if (kind === 'poll' && pending.current?.poll !== poll) pending.current = { poll, ids: fresh };
+    const ids = kind === 'poll' ? pending.current!.ids : (sent.ids ??= fresh);
     setSending(true); setError('');
     try {
-      const message = await clubs.request<ClubMessage>('send', { club: id, ...pending.current, kind, body: body.trim(), ...extra });
-      pending.current = null; setMessages(current => mergeById(current, [message])); return true;
+      const message = await clubs.request<ClubMessage>('send', { club: id, ...ids, kind, body: body.trim(), ...extra });
+      if (kind === 'poll') pending.current = null;
+      else {
+        if (drafts.get(draftKey) === sent) drafts.delete(draftKey);
+        if (draft.current === sent) { draft.current = { text: '' }; setTextState(''); }
+      }
+      setMessages(current => mergeById(current, [message])); return true;
     } catch (e) { setError((e as Error).message); return false; } finally { setSending(false); }
   }
   const replace = (message: ClubMessage) => setMessages(current => mergeById(current, [message]));
-  async function act(work: () => Promise<void>) { try { await work(); } catch (e) { setError((e as Error).message); } }
+  async function act(work: () => Promise<void>) { setError(''); try { await work(); } catch (e) { setError((e as Error).message); } }
   const react = (message: ClubMessage, emoji: string) => act(async () => { const mine = message.reactions.some(r => r.emoji === emoji && r.mine); replace(await clubs.request<ClubMessage>('react', { club: id, id: message.id, emoji, active: !mine })); });
   const vote = (message: ClubMessage, option: number) => act(async () => replace(await clubs.request<ClubMessage>('vote', { club: id, id: message.id, option })));
 
@@ -120,22 +140,23 @@ export default function ClubChat() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <FlatList inverted data={messages} keyExtractor={m => m.id} renderItem={render} onEndReached={() => void older()} onEndReachedThreshold={0.4}
         contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 10 }} keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={<Txt variant="muted" style={{ textAlign: 'center', marginTop: 40, transform: [{ scaleY: -1 }] }}>Say hello to the club 👋</Txt>} />
-      {!!error && <View style={{ paddingHorizontal: 12 }}><Notice error>{error}</Notice></View>}
+        ListEmptyComponent={loadProblem ? null : <Txt variant="muted" style={{ textAlign: 'center', marginTop: 40, transform: [{ scaleY: -1 }] }}>Say hello to the club 👋</Txt>} />
+      <View style={{ paddingHorizontal: 12, gap: 6 }}><LoadError error={loadProblem} loaded={!!messages.length} />{!!error && <Notice error>{error}</Notice>}</View>
       {!!note && <View style={{ paddingHorizontal: 12 }}><Notice>{note}</Notice></View>}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 10), borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: offline ? 6 : Math.max(insets.bottom, 10), borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
         <Touch label="Add a poll, post or event" onPress={() => setSheet('add')} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.mint, alignItems: 'center' }}><Icon name="plus" size={20} color={colors.tileMutedFg} /></Touch>
-        <TextInput value={text} onChangeText={value => { setText(value); pending.current = null; }} placeholder="Message the club…" placeholderTextColor={colors.secondary} multiline maxLength={4000} accessibilityLabel="Message the club"
+        <TextInput value={text} onChangeText={setText} placeholder="Message the club…" placeholderTextColor={colors.secondary} multiline maxLength={4000} accessibilityLabel="Message the club"
           style={{ flex: 1, minHeight: 44, maxHeight: 120, borderWidth: 1, borderColor: colors.border, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, fontSize: 15, fontFamily: fonts.regular, color: colors.ink, backgroundColor: colors.surface }} />
-        <Touch label={sending ? 'Sending' : 'Send'} disabled={!text.trim() || sending} onPress={() => void send('text', text).then(ok => { if (ok) setText(''); })} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', opacity: text.trim() ? 1 : 0.5 }}><Mci name="send" size={19} color={colors.onAccent} /></Touch>
+        <Touch label={sending ? 'Sending' : 'Send'} disabled={!text.trim() || sending || offline} onPress={() => void send('text', text)} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: 'center', opacity: text.trim() && !offline ? 1 : 0.5 }}><Mci name="send" size={19} color={colors.onAccent} /></Touch>
       </View>
+      {offline && <View style={{ paddingHorizontal: 12, paddingBottom: Math.max(insets.bottom, 8), backgroundColor: colors.background }}><NeedsInternet text="Needs internet. Your text is kept." /></View>}
     </KeyboardAvoidingView>
 
     <Dialog visible={!!selected && !sheet} title="Message" onClose={() => setSelected(null)} actions={<View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{reactionEmojis.map(emoji => <Touch key={emoji} label={`React ${emoji}`} onPress={() => { if (selected) void react(selected, emoji); setSelected(null); }} style={{ width: 44, borderRadius: 22, alignItems: 'center', backgroundColor: colors.muted }}><Txt style={{ fontSize: 20 }}>{emoji}</Txt></Touch>)}</View>
       <Button title="Copy text" secondary onPress={() => { if (selected) void Clipboard.setStringAsync(selected.body); setSelected(null); }} />
       {selected && selected.author !== account?.id && <Button title="Report" secondary onPress={() => { setDetail(''); setSheet('report'); }} />}
-      {admin && <Button title="Remove for everyone" danger onPress={() => { const target = selected; setSelected(null); if (target) void act(async () => { await clubs.request('hide', { club: id, operation: randomUUID(), kind: 'message', target: target.id }); await loadLatest(); }); }} />}
+      {admin && <Button needsInternet title="Remove for everyone" danger onPress={() => { const target = selected; setSelected(null); if (target) void act(async () => { await clubs.request('hide', { club: id, operation: randomUUID(), kind: 'message', target: target.id }); await loadLatest(); }); }} />}
       <Button title="Close" secondary onPress={() => setSelected(null)} />
     </View>}>{selected?.body ?? ''}</Dialog>
 
@@ -150,14 +171,14 @@ export default function ClubChat() {
       <Field label="Question" value={question} onChangeText={setQuestion} maxLength={300} placeholder="Next match day?" />
       {options.map((o, i) => <Field key={i} label={`Option ${i + 1}`} value={o} maxLength={80} onChangeText={v => setOptions(list => list.map((x, j) => (j === i ? v : x)))} />)}
       {options.length < 6 && <Button title="Add option" secondary onPress={() => setOptions(list => [...list, ''])} />}
-      <Button title="Send poll" busy={sending} disabled={!question.trim() || !pollOptions(options)} onPress={() => void send('poll', question, { options: pollOptions(options) }).then(ok => { if (ok) setSheet(''); })} />
+      <Button needsInternet title="Send poll" busy={sending} disabled={!question.trim() || !pollOptions(options)} onPress={() => void send('poll', question, { options: pollOptions(options) }).then(ok => { if (ok) setSheet(''); })} />
       <Button title="Cancel" secondary onPress={() => setSheet('')} />
     </View>}>Members can pick one option and change their vote.</Dialog>
 
     <Dialog visible={sheet === 'report'} title="Report message" onClose={() => { setSheet(''); setSelected(null); }} actions={<View style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{reasons.map(r => <Touch key={r} label={r} selected={reason === r} onPress={() => setReason(r)} style={{ minHeight: 36, borderRadius: 18, paddingHorizontal: 12, borderWidth: 1, borderColor: reason === r ? colors.accent : colors.border, backgroundColor: reason === r ? colors.mint : colors.surface }}><Txt style={{ fontSize: 12 }}>{r}</Txt></Touch>)}</View>
       <Field label="What happened?" value={detail} onChangeText={setDetail} maxLength={4000} multiline />
-      <Button title="Send report" danger disabled={!detail.trim()} onPress={() => { const target = selected; setSheet(''); setSelected(null); if (target) void act(async () => { await clubs.request('report', { club: id, id: randomUUID(), target: target.id, kind: 'message', reason, detail: detail.trim() }); setNote('Thanks. Your report was sent.'); }); }} />
+      <Button needsInternet title="Send report" danger disabled={!detail.trim()} onPress={() => { const target = selected; setSheet(''); setSelected(null); if (target) void act(async () => { await clubs.request('report', { club: id, id: randomUUID(), target: target.id, kind: 'message', reason, detail: detail.trim() }); setNote('Thanks. Your report was sent.'); }); }} />
       <Button title="Cancel" secondary onPress={() => { setSheet(''); setSelected(null); }} />
     </View>}>Reports go to the Kaivo team. Serious reports hide the message right away.</Dialog>
   </View>;

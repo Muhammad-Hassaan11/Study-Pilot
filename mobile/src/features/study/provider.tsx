@@ -10,6 +10,8 @@ import { enableReminder } from './reminders';
 import { reconcileReminder } from './reminder-runtime';
 import { loadOfflineStudy, saveOfflineStudy, requestSync, refreshOfflineDomain } from '@/lib/offline/sync-runtime';
 import { onOfflineChange } from '@/lib/offline/sync-session';
+import { loadError, refreshError } from '@/lib/network';
+import { serverError } from '@/lib/network-error';
 import { localParts } from '../planner/time';
 
 
@@ -49,7 +51,7 @@ function Owned({children}:{children:ReactNode}) {
       const result=await supabase.rpc('mutate_mobile_study',{change:op});
       if(result.error?.code==='40001'){
         const fresh=await supabase.from('mobile_study').select('document').eq('owner',owner).maybeSingle();
-        if(fresh.error)throw new Error(fresh.error.message);
+        if(fresh.error)throw serverError(fresh.error,fresh.status);
         if(!alive.current||locked.current)return;
         let merged=validateStudy(fresh.data?.document??emptyStudy(owner),owner);
         const retained:Operation[]=[];
@@ -60,7 +62,7 @@ function Owned({children}:{children:ReactNode}) {
         setError('Another device changed this session. The canonical record was restored; superseded local work earned no credit.');
         continue;
       }
-      if(result.error) throw new Error(result.error.message);
+      if(result.error) throw serverError(result.error,result.status);
       if(!alive.current || locked.current) return;
       const remote=validateStudy(result.data as Study,owner);
       if(remote.owner!==owner)throw new Error('Study account changed.');
@@ -72,7 +74,7 @@ function Owned({children}:{children:ReactNode}) {
       locked.current=true;try{await persist({data:merged,pending:retained,checked:Date.now()});}finally{locked.current=false;}
     }
     const result=await supabase.from('mobile_study').select('document').eq('owner',owner).maybeSingle();
-    if(result.error) throw new Error(result.error.message);
+    if(result.error) throw serverError(result.error,result.status);
     if(alive.current&&!locked.current&&!ref.current.pending.length) {locked.current=true;try{await persist({data:validateStudy(result.data?.document ?? emptyStudy(owner),owner),pending:[],checked:Date.now()});}finally{locked.current=false;}}
   }
   async function loadLocal() {
@@ -83,7 +85,7 @@ function Owned({children}:{children:ReactNode}) {
       if(native){
         let value=await loadOfflineStudy(owner,raw);
         if(!value){await refreshOfflineDomain(owner,'study');value=await loadOfflineStudy(owner,raw);}
-        if(!value)throw new Error('Connect once to download Focus for offline use.');
+        if(!value)throw new Error('Connect to the internet once to open Focus on this phone.');
         if(!alive.current||ticket!==loadSequence.current)return;
         ref.current=value;setSaved(value);setHistoryReady(true);
         if(Date.now()<value.checked-60000)setRecovery(true);
@@ -97,13 +99,13 @@ function Owned({children}:{children:ReactNode}) {
         if(Date.now()<value.checked-60000)setRecovery(true);
       } else if(account?.kind==='device')setHistoryReady(true);
       setReady(true);setError('');
-    } catch(e){if(alive.current&&ticket===loadSequence.current)setError((e as Error).message);}
+    } catch(e){if(alive.current&&ticket===loadSequence.current)setError(loadError(e));}
   }
   async function refresh() {
     if(syncing.current)return;
     if(!ready){await loadLocal();return;}
     syncing.current=true;
-    try { setError(''); await sync(); } catch(e) { if(alive.current)setError(`Study data is cached or unavailable. ${(e as Error).message}`); }
+    try { setError(''); await sync(); } catch(e) { if(alive.current)setError(refreshError(e,true)); }
     finally {syncing.current=false;}
   }
   useEffect(()=>{

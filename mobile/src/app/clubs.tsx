@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { Notice, Screen, Touch, Txt } from '@/components/ui';
+import { LoadError, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { TitleHeader } from '@/components/title-header';
 import { useStudyTheme } from '@/theme/provider';
@@ -23,10 +23,10 @@ export default function Clubs() {
           <Icon name="search" size={16} color={colors.secondary} />
           <TextInput value={query} onChangeText={setQuery} placeholder="Search your clubs…" placeholderTextColor={colors.secondary} accessibilityLabel="Search your clubs" style={{ flex: 1, fontSize: 14, fontFamily: fonts.regular, color: colors.ink, paddingVertical: 8 }} />
         </View>
-        {!!clubs.error && <Notice error>{clubs.error}</Notice>}
+        <LoadError error={clubs.error} loaded={!!clubs.clubs.length} />
         {clubs.loading && !clubs.ready && <ActivityIndicator />}
         {clubs.ready && <Txt variant="section" style={{ fontSize: 18 }}>Your clubs</Txt>}
-        {clubs.ready && !clubs.clubs.length && <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 6 }}>
+        {clubs.ready && !clubs.clubs.length && !clubs.error && <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 16, gap: 6 }}>
           <Txt variant="label" style={{ fontFamily: fonts.display }}>Start your first club</Txt>
           <Txt variant="muted" style={{ fontSize: 13 }}>Create a club for a hobby you love, or join one with an invite code from a friend.</Txt>
         </View>}

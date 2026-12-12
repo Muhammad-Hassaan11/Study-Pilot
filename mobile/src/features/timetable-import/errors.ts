@@ -1,3 +1,5 @@
+import { UNREACHABLE } from '../../lib/network-error.ts';
+
 const messages: Record<string, string> = {
   AUTH_REQUIRED: 'Your sign-in session has expired. Sign in again to scan your timetable.',
   DAILY_LIMIT_REACHED: 'You have used today’s three timetable scans.',
@@ -34,5 +36,5 @@ export async function scanErrorMessage(error: unknown): Promise<string> {
   if (status === 504) return messages.AI_TIMEOUT;
   if (status && status >= 500) return messages.AI_UNAVAILABLE;
   if (status) return 'The scan could not be completed. Please try again or choose another image.';
-  return 'Could not reach the timetable scanning service. Please check your connection and try again.';
+  return UNREACHABLE;
 }

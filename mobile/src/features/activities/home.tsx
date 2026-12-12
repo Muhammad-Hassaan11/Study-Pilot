@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StripSafeArea as SafeAreaView } from '@/components/offline-strip';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useStudyTheme } from '@/theme/provider';
@@ -11,6 +11,8 @@ import { useActivities } from './context';
 import { week, km } from './model';
 import { foregroundSession } from './tracker';
 import { go, back } from './ui';
+import { useActivitySuggestions } from './use-auto-detect';
+import { suggestionText } from './auto-detect';
 import { BLOOM_VIEW, DAY_LETTERS, badges, duration, petals, squiggle, totals } from './bloom';
 
 const LIGHT = { bg: '#F4F6F1', card: '#FFFFFF', border: '#DCE7DF', ink: '#0B2A1C', muted: '#5E7268', petal: '#E4EFE7', petalLine: '#C9DDD0', on: '#5FD283', onDeep: '#2FA45A', centre: '#FFFFFF', centreInk: '#063E2B', button: '#063E2B', buttonInk: '#FFFFFF', route: '#2FA45A', chip: '#FFFFFF' };
@@ -29,6 +31,7 @@ export default function Home() {
   const bs = useMemo(() => badges(book.saved), [book.saved]);
   const recent = book.saved.slice(0, 3);
   const today = new Date().getDay();
+  const auto = useActivitySuggestions();
 
   const draft = book.draft, draftId = draft?.id;
   useFocusEffect(useCallback(() => { if (draftId && foregroundSession !== draftId) go('recovery', {}, true); }, [draftId])); // reopen a checkpointed session
@@ -67,6 +70,23 @@ export default function Home() {
         <Icon name="play" size={24} color={t.buttonInk} />
         <Text style={{ color: t.buttonInk, fontSize: 19, fontWeight: '800' }}>{draft ? 'Open current activity' : 'Start activity'}</Text>
       </Pressable>
+
+      {auto.suggestions.slice(0, 1).map(sg => <View key={sg.id} style={{ padding: 16, borderRadius: 18, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name={KIND_ICON[sg.kind]} size={22} color={t.onDeep} />
+          <Text style={{ flex: 1, color: t.ink, fontSize: 16, fontWeight: '700' }}>{suggestionText(sg)}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Dismiss suggestion" onPress={() => void auto.dismiss(sg.id)}
+            style={{ flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.border }}>
+            <Text style={{ color: t.ink, fontWeight: '700' }}>Dismiss</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Save suggested activity" onPress={() => void auto.save(sg).catch(() => {})}
+            style={{ flex: 1, minHeight: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: t.button }}>
+            <Text style={{ color: t.buttonInk, fontWeight: '800' }}>Save</Text>
+          </Pressable>
+        </View>
+      </View>)}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
         <Text style={{ color: t.ink, fontSize: 22, fontWeight: '800' }}>Recent</Text>

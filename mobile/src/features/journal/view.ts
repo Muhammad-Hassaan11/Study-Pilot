@@ -5,8 +5,6 @@ import { noteToHTML } from '../notes/rich-content.ts';
 export type EntryKind = 'study' | 'wellness' | 'personal';
 export const ENTRY_KINDS: EntryKind[] = ['study', 'wellness', 'personal'];
 export const KIND_LABEL: Record<EntryKind, string> = { study: 'Study', wellness: 'Wellness', personal: 'Personal' };
-// Sync status worth showing: only problems, never the routine "synced" message.
-export const syncProblem = (message: string) => /offline|could not|failed|not configured|error|unavailable/i.test(message);
 const WELLNESS_TAGS = new Set(['wellness', 'workout', 'gym', 'fitness', 'exercise', 'health']);
 
 export function entryKind(entry: Pick<JournalEntry, 'courseId' | 'tags'>): EntryKind {

@@ -2,7 +2,8 @@ import {useRef,useState} from 'react';
 import {ActivityIndicator,Switch,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import {randomUUID} from 'expo-crypto';
-import {Button,Card,Dialog,Notice,Touch,Txt} from '@/components/ui';
+import {Button,Card,Dialog,LoadError,Notice,Touch,Txt} from '@/components/ui';
+import {NOT_LOADED} from '@/lib/network-error';
 import {Icon} from '@/components/icon';
 import {usePlannerClock} from '@/features/planner/clock';
 import {RoomHeader,RoomTabs,SafeLink} from './collaboration-components';
@@ -29,8 +30,8 @@ export function ReminderList({room,onEdit,data}:{room:Room;onEdit:(reminder:Remi
  }
  return <RoomScreen><View style={{gap:16}}><RoomHeader room={room} variant="reminders"/><RoomTabs room={room.id} active="Reminders"/><RoomButton title="Create reminder" icon="plus" onPress={()=>onEdit('new')}/>{banner&&<View style={{padding:15,gap:12,alignItems:'center',flexDirection:'row',borderRadius:12,backgroundColor:c.mint}}><Icon name="bell" color={c.success}/><Txt style={{flex:1,fontSize:13}}>Room reminders alert every member. Personal reminders stay private.</Txt><RoomIconButton icon="close" label="Dismiss reminder information" onPress={()=>setBanner(false)} style={{width:28,minWidth:28}}/></View>}
  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:7}}><Txt variant="title" style={{fontSize:29}}>Upcoming</Txt><Touch label="Personal reminders" onPress={()=>router.push('/deadlines')} style={{flexDirection:'row',alignItems:'center',gap:6}}><Txt style={{fontSize:12,color:c.success}}>Personal reminders</Txt><Icon name="arrow" size={16} color={c.success}/></Touch></View>
- {data.loading&&<ActivityIndicator/>}{!!(error||data.error)&&<><Notice error>{error||data.error}</Notice><Button title="Retry reminders" secondary onPress={()=>{setError('');data.refresh();}}/></>}
- {active.map(card)}{!data.loading&&!active.length&&<Notice>No upcoming reminders. Create one for your next project milestone.</Notice>}
+ {data.loading&&<ActivityIndicator/>}<LoadError error={error||data.error} loaded={!!data.items.length}/>{!!(error||data.error)&&(error||data.error)!==NOT_LOADED&&<Button title="Retry reminders" secondary onPress={()=>{setError('');data.refresh();}}/>}
+ {active.map(card)}{!data.loading&&!data.error&&!active.length&&<Notice>No upcoming reminders. Create one for your next project milestone.</Notice>}
  <Card style={{padding:15,gap:8,backgroundColor:c.surface}}><View style={{flexDirection:'row',alignItems:'center',gap:12}}><View style={{backgroundColor:c.mint,padding:10,borderRadius:11}}><Icon name="calendar"/></View><View style={{flex:1,gap:3}}><Txt variant="section" style={{fontSize:21}}>Final submission</Txt><Txt variant="muted" style={{fontSize:13}}>{new Date(room.due).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:room.timezone})}</Txt></View></View><View style={{flexDirection:'row',alignItems:'center',gap:10,paddingLeft:54}}><MemberStack room={room}/><Txt variant="small">All members · Project deadline</Txt></View></Card>
  <Card><Touch label={`Completed reminders (${completed.length})`} selected={expanded} onPress={()=>setExpanded(!expanded)} style={{padding:14,flexDirection:'row',alignItems:'center',gap:12}}><View style={{padding:8,borderRadius:22,backgroundColor:c.mint}}><Icon name="check" color={c.success}/></View><Txt variant="section" style={{flex:1}}>Completed</Txt><View style={{paddingHorizontal:11,paddingVertical:4,backgroundColor:c.soft,borderRadius:20}}><Txt>{completed.length}</Txt></View><View style={{transform:[{rotate:expanded?'180deg':'0deg'}]}}><Icon name="down" size={18}/></View></Touch></Card>{expanded&&(completed.length?completed.map(card):<Txt variant="muted">No completed reminders yet.</Txt>)}
  {cancelled.length>0&&<><Txt variant="section">Paused</Txt>{cancelled.map(card)}</>}

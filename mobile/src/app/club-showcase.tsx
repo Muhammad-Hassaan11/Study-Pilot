@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Button, Notice, Screen, Touch, Txt } from '@/components/ui';
+import { Button, LoadError, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { TitleHeader } from '@/components/title-header';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
 import { Mci } from '@/features/wellness/icons';
+import { loadError } from '@/lib/network';
 import { useClubs } from '@/features/clubs/provider';
 import { mergeById, type ClubPost, type ClubProfile } from '@/features/clubs/model';
 import { PostMedia } from '@/features/clubs/components';
@@ -16,7 +17,7 @@ export default function ClubShowcase() {
   const [club, setClub] = useState<ClubProfile | null>(null), [posts, setPosts] = useState<ClubPost[] | null>(null), [more, setMore] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const load = useCallback(async () => {
     try { const [c, page] = await Promise.all([clubs.request<ClubProfile>('read', { club: id }), clubs.request<ClubPost[]>('posts', { club: id })]); setClub(c); setPosts(page); setMore(page.length === 30); setError(''); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(loadError(e)); }
   }, [id, clubs]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   async function older() {
@@ -28,7 +29,7 @@ export default function ClubShowcase() {
   return <Screen tab="Clubs" decorated={false} footer={<Button title="+ Post" onPress={() => router.push({ pathname: '/club-post' as never, params: { id } })} />}>
     <View style={{ gap: 14 }}>
       <TitleHeader title="Showcase" subtitle={club ? `${club.name} · ${club.shared} shared` : 'What members shared'} />
-      {!!error && <Notice error>{error}</Notice>}
+      <LoadError error={error} loaded={!!posts} />
       {posts && !posts.length && <Notice>Nothing shared yet. Be the first to post a photo, video or tip.</Notice>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {(posts ?? []).map(post => <Touch key={post.id} label={`Open ${post.title} by ${post.authorName}`} onPress={() => router.push({ pathname: '/club-post-view' as never, params: { id, post: post.id } })} style={{ width: '48%', flexGrow: 1, gap: 6, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 6 }}>
@@ -40,7 +41,7 @@ export default function ClubShowcase() {
           </View>
         </Touch>)}
       </View>
-      {more && <Button title="Load more" secondary busy={busy} onPress={() => void older()} />}
+      {more && <Button needsInternet title="Load more" secondary busy={busy} onPress={() => void older()} />}
     </View>
   </Screen>;
 }

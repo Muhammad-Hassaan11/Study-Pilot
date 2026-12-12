@@ -5,6 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Dialog, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
+import { DatePickerDialog } from '@/components/date-time-picker';
 import { useCourses } from '@/features/courses/provider';
 import { useNotes } from '@/features/notes/provider';
 import { noteCategories, type NoteCategory, type CourseNote } from '@/features/notes/model';
@@ -79,7 +80,6 @@ function CourseNoteEditor({existing,initialCourse}:{existing?:CourseNote;initial
    <Field label="Related topic (optional)" value={relatedTopic} onChangeText={value=>{setRelatedTopic(value);setChanged(true);}}/>
    <Attachments value={attachments} onChange={value=>{setAttachments(value);setChanged(true);}}/>
    <Button title="Save draft" secondary disabled={busy||!ready} onPress={()=>void save(true)}/>
-   {notes.pending>0&&<Txt variant="small">Saved on this device - Pending sync</Txt>}
    {existing?.aiAssisted&&<Notice>AI assistance - Review explanations against your course material.</Notice>}
    {!course&&<Touch label="Write in Daily Journal" onPress={()=>router.push('/journal' as never)}><Txt variant="muted">Writing about your day? Open Daily Journal. No course needed.</Txt></Touch>}
    <Txt variant="small">Select text to format it, or choose a style and start typing. Tap a checkbox to complete a task.</Txt>
@@ -87,7 +87,7 @@ function CourseNoteEditor({existing,initialCourse}:{existing?:CourseNote;initial
    {!!error&&<Notice error>{error}</Notice>}
   </View>
   <CourseDialog visible={courseOpen} close={()=>setCourseOpen(false)} courses={courses.data.courses.map(c=>({id:c.id,label:c.name}))} value={courseId} choose={value=>{setCourseId(value);setChanged(true);}}/>
-  <Calendar visible={calendar} close={()=>setCalendar(false)} value={noteDate} choose={value=>{setNoteDate(value);setChanged(true);}}/>
+  {calendar&&<DatePickerDialog title="Note date" years={{back:6}} value={noteDate} onClose={()=>setCalendar(false)} onChange={value=>{setNoteDate(value);setChanged(true);}}/>}
   <Dialog visible={linkOpen} title="Add a link" onClose={()=>setLinkOpen(false)} actions={<View style={{gap:14}}><Field label="Link text (optional)" value={linkLabel} onChangeText={setLinkLabel} placeholder="Uses your selected text"/><Field label="Web address" value={linkUrl} onChangeText={setLinkUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://example.com" error={linkError}/><Button title="Insert link" onPress={addLink}/><Button title="Cancel" secondary onPress={()=>setLinkOpen(false)}/></View>}>Link to a study guide, article, or class resource.</Dialog>
   <Dialog visible={discard} title="Discard unsaved changes?" onClose={()=>setDiscard(false)} actions={<View style={{gap:10}}><Button title="Keep editing" onPress={()=>setDiscard(false)}/><Button title="Discard changes" secondary onPress={()=>router.back()}/></View>}>Save your note to keep your latest writing.</Dialog>
   <Dialog visible={remove} title="Delete this note?" onClose={()=>setRemove(false)} actions={<View style={{gap:10}}><Button title="Delete note" danger onPress={()=>void notes.remove(existing!.id,openedRevision.current).then(()=>router.back()).catch(()=>{setRemove(false);setError('Could not delete this note.');})}/><Button title="Keep note" secondary onPress={()=>setRemove(false)}/></View>}>This will remove the note from your course.</Dialog>
@@ -95,4 +95,3 @@ function CourseNoteEditor({existing,initialCourse}:{existing?:CourseNote;initial
 }
 function PickerButton({label,icon,onPress}:{label:string;icon:'cap'|'calendar';onPress:()=>void}){const {colors}=useStudyTheme();return <Touch label={label} onPress={onPress} style={{flex:1,minWidth:0,padding:10,borderWidth:1,borderColor:colors.border,backgroundColor:icon==='cap'?colors.mint:colors.surface}}><View style={{flexDirection:'row',alignItems:'center',gap:7}}><Icon name={icon} size={18}/><Txt style={{fontSize:11,flex:1}} numberOfLines={1}>{label}</Txt><Icon name="chevron" size={13}/></View></Touch>}
 function CourseDialog({visible,close,courses,value,choose}:{visible:boolean;close:()=>void;courses:{id:string;label:string}[];value:string;choose:(id:string)=>void}){return <Dialog visible={visible} title="Choose course" onClose={close} actions={<View style={{gap:6}}>{courses.map(c=><Button key={c.id} title={`${c.id===value?'✓ ':''}${c.label}`} secondary onPress={()=>{choose(c.id);close();}}/>)}</View>}>Select the course for this note.</Dialog>}
-function Calendar({visible,close,value,choose}:{visible:boolean;close:()=>void;value:string;choose:(value:string)=>void}){const {colors}=useStudyTheme();const chosen=new Date(value+'T12:00:00'),[month,setMonth]=useState(new Date(chosen.getFullYear(),chosen.getMonth(),1)),first=month.getDay(),days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(),cells=Array.from({length:first+days},(_,i)=>i<first?0:i-first+1);return <Dialog visible={visible} title={month.toLocaleDateString(undefined,{month:'long',year:'numeric'})} onClose={close} actions={<View style={{gap:8}}><View style={{flexDirection:'row'}}><Button title="‹" secondary onPress={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))}/><View style={{flex:1}}/><Button title="›" secondary onPress={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))}/></View><View style={{flexDirection:'row',flexWrap:'wrap'}}>{cells.map((day,i)=>day?<Touch key={i} label={`Choose ${day}`} onPress={()=>{choose(iso(new Date(month.getFullYear(),month.getMonth(),day)));close();}} style={{width:'14.28%',minWidth:0,height:40,alignItems:'center',backgroundColor:value===iso(new Date(month.getFullYear(),month.getMonth(),day))?colors.mint:'transparent'}}><Txt style={{fontSize:12}}>{day}</Txt></Touch>:<View key={i} style={{width:'14.28%',height:40}}/>)}</View></View>}>Choose the note date.</Dialog>}

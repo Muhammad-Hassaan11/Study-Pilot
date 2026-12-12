@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { Button, Notice, Screen, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { isNetworkError, UNREACHABLE } from '@/lib/network-error';
 import { useFoundation } from '@/features/foundation/provider';
 import { takePendingInvite } from '@/features/rooms/invitation';
 
@@ -15,7 +16,7 @@ export default function AuthCallback(){
       if(params.error){setError('Google sign-in did not finish. Your existing workspace is preserved. If this Google account already belongs to another student account, no accounts have been merged.');return;}
       if(!supabase||typeof params.code!=='string'){setError('This sign-in link is incomplete or expired. Please return and try again.');return;}
       const result=await supabase.auth.exchangeCodeForSession(params.code);
-      if(result.error){setError('This sign-in link could not be verified. Please return and try again.');return;}
+      if(result.error){setError(isNetworkError(result.error)?UNREACHABLE:'This sign-in link could not be verified. Please return and try again.');return;}
       await refresh();const invite=await takePendingInvite();router.replace(invite?{pathname:'/join-room',params:{token:invite}}:'/overview');
     }
     void complete();

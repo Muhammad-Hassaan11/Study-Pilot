@@ -10,7 +10,7 @@ export async function saveOfflineStudy(_owner:string,_op:Operation):Promise<void
 export function getSyncState():SyncState{return {status:'idle',pending:0};}
 export function subscribeSync(_listener:(state:SyncState)=>void){return ()=>{};}
 export function stopSync(){}
-export async function requestSync(_owner:string):Promise<void>{}
+export async function requestSync(_owner:string,_retryNow=false):Promise<void>{}
 export async function saveOfflineChange(_owner:string,_domain:SyncDomain,_change:{operation:string;id:string;kind:string;revision:number}):Promise<SyncDocument>{throw new Error('Offline saves require the native app.');}
 export async function refreshOfflineDomain(_owner:string,_domain:SyncDomain):Promise<SyncDocument>{throw new Error('Offline storage requires the native app.');}
 export async function pendingOperations(_owner:string):Promise<SyncOperation[]>{return [];}

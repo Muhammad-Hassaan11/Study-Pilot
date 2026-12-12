@@ -3,7 +3,8 @@ import {ActivityIndicator,TextInput,View} from 'react-native';
 import {router,useLocalSearchParams} from 'expo-router';
 import * as Linking from 'expo-linking';
 import {randomUUID} from 'expo-crypto';
-import {Button,Card,Dialog,Notice,Touch,Txt} from '@/components/ui';
+import {Button,Card,Dialog,LoadError,Notice,Touch,Txt} from '@/components/ui';
+import {NOT_LOADED} from '@/lib/network-error';
 import {Icon,type IconName} from '@/components/icon';
 import {fonts} from '@/theme/tokens';
 import {RoomHeader,RoomTabs} from './collaboration-components';
@@ -30,7 +31,7 @@ export function LibraryList({room,onEdit,data}:{room:Room;onEdit:(resource:Resou
   <View style={{flexDirection:'row',alignItems:'center',gap:12,borderWidth:1,borderColor:c.border,borderRadius:12,paddingHorizontal:14,backgroundColor:c.surface,minHeight:49}}><Icon name="search" size={21} color={c.secondary}/><TextInput accessibilityLabel="Search files, links and notes" placeholder="Search files, links and notes" value={query} onChangeText={setQuery} placeholderTextColor={c.secondary} style={{flex:1,color:c.ink,fontFamily:fonts.regular,fontSize:14,paddingVertical:13,minWidth:0}}/>{!!query&&<RoomIconButton icon="close" label="Clear search" onPress={()=>setQuery('')}/>}</View>
   <View style={{flexDirection:'row',gap:8}}><View style={{flex:1}}><RoomButton title="Add resource" icon="plus" tone="gold" onPress={()=>onEdit('new')}/></View><View style={{flex:1}}><FileTransfer room={room.id} mode="upload" onSaved={data.refresh}/></View></View>
   <View style={{flexDirection:'row',gap:7}}>{([['all','All',null],['file','Files','document'],['link','Links','link'],['note','Notes','document']] as const).map(([value,label,icon])=><Touch key={value} label={label} selected={kind===value} onPress={()=>setKind(value)} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,borderRadius:24,borderWidth:kind===value?0:1,borderColor:c.border,backgroundColor:kind===value?c.mint:c.surface,paddingHorizontal:6}}>{icon&&<Icon name={icon as IconName} size={18}/>}<Txt style={{fontSize:13,fontFamily:kind===value?fonts.semibold:fonts.regular}}>{label}</Txt></Touch>)}</View>
-  {data.loading&&<ActivityIndicator/>}{!!(error||data.error)&&<><Notice error>{error||data.error}</Notice><Button title="Retry Library" secondary onPress={()=>{setError('');data.refresh();}}/></>}
+  {data.loading&&<ActivityIndicator/>}<LoadError error={error||data.error} loaded={!!data.items.length}/>{!!(error||data.error)&&(error||data.error)!==NOT_LOADED&&<Button title="Retry Library" secondary onPress={()=>{setError('');data.refresh();}}/>}
   {sections.pinned.length>0&&<View style={{gap:12,marginTop:4}}><View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Txt variant="section">Pinned</Txt><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Icon name="pin" size={16}/><Txt variant="small">{sections.pinned.length} item{sections.pinned.length===1?'':'s'}</Txt></View></View>{sections.pinned.map(r=>card(r,true))}</View>}
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:7}}><Txt variant="section">Recent resources</Txt><Touch label="Sort resources" onPress={()=>setSortOpen(true)} style={{flexDirection:'row',alignItems:'center',gap:6}}><Icon name="sort" size={18}/><Txt style={{fontSize:13}}>{sort==='latest'?'Latest':sort==='oldest'?'Oldest':'Name'}</Txt><Icon name="down" size={15}/></Touch></View>
   {sections.recent.map(r=>card(r))}{!data.loading&&!data.error&&!sections.recent.length&&!sections.pinned.length&&<Notice>{query||kind!=='all'?'No matching resources. Try another filter.':'Add a file, link or note to start your project library.'}</Notice>}

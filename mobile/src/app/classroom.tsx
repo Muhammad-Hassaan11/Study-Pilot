@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { router, type Href } from 'expo-router';
-import { Card, Screen, Touch, Txt } from '@/components/ui';
+import { Card, Row, Screen, Touch, Txt } from '@/components/ui';
 import { CapLogo, Icon, type IconName } from '@/components/icon';
 import { useFoundation } from '@/features/foundation/provider';
 import { useCourses } from '@/features/courses/provider';
@@ -74,6 +74,8 @@ export default function Classroom() {
           </Card>
         </Touch>)}
       </View>
+
+      <Card><Row icon="cap" title="University LMS" onPress={() => router.push('/lms' as never)} last /></Card>
     </View>
   </Screen>;
 }

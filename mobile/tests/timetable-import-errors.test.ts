@@ -16,5 +16,5 @@ test('gateway auth, quota and service outages get distinct messages without raw 
 test('application quota errors preserve the reset time and offline failures remain actionable',async()=>{
   const message=await scanErrorMessage({context:Response.json({error:{code:'DAILY_LIMIT_REACHED',resets_at:'2026-10-23T00:00:00Z'}},{status:429})});
   assert.match(message,/three timetable scans/);assert.match(message,/Available again/);
-  assert.match(await scanErrorMessage({context:new TypeError('fetch failed')}),/check your connection/);
+  assert.match(await scanErrorMessage({context:new TypeError('fetch failed')}),/^Couldn't reach the server\./);
 });

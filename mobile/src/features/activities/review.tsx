@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { DatePickerField } from '@/components/date-time-picker';
+import { usePlannerClock } from '@/features/planner/clock';
 import {
   View,
   Text,
@@ -10,11 +11,11 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StripSafeArea as SafeAreaView } from '@/components/offline-strip';
 import { CornerNav, STORY_STYLES, StoryCard, type StoryBg, type StoryStyle } from './story-card';
 
 import * as Picker from 'expo-image-picker';
-import * as Sharing from 'expo-sharing';
+import { sharedTarget, shareKept } from '@/lib/share-file';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
 import { randomUUID } from 'expo-crypto';
 import { useActivities } from './context';
@@ -257,7 +258,8 @@ export function Manual() {
     [dist, setDist] = useState(''),
     [duration, setDuration] = useState(''),
     [note, setNote] = useState('');
-  const { run, change } = useActivities();
+  const { run, change } = useActivities(),
+    now = usePlannerClock();
   const save = () =>
     run(async () => {
       const date = new Date(day + 'T12:00:00'),
@@ -307,7 +309,7 @@ export function Manual() {
             }}
           />
         ))}
-      <DatePickerField label="Date" value={day} onChange={setDay} />
+      <DatePickerField label="Date" years={{ back: 10, ahead: 0 }} max={localDate(new Date(now))} value={day} onChange={setDay} />
       <Label>Distance (km)</Label>
       <TextInput
         accessibilityLabel="Distance (km)"
@@ -363,7 +365,12 @@ export function Story() {
         if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
         else { const a = document.createElement('a'); a.href = uri; a.download = 'activity.png'; a.click(); }
       } else {
-        try { await Sharing.shareAsync(uri, { mimeType: 'image/png' }); } finally { releaseCapture(uri); }
+        try {
+          const kept = await sharedTarget('activity.png');
+          const { File: NativeFile } = await import('expo-file-system');
+          new NativeFile(uri).copy(kept);
+          await shareKept(kept, { mimeType: 'image/png' });
+        } finally { releaseCapture(uri); }
       }
     });
   const cardW = Math.min(width - 32, 420);

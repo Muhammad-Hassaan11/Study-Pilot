@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { Button, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
+import { Button, Field, LoadError, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { TitleHeader } from '@/components/title-header';
 import { DatePickerField } from '@/components/date-time-picker';
 import { useStudyTheme } from '@/theme/provider';
@@ -11,6 +11,7 @@ import { Mci } from '@/features/wellness/icons';
 import { useFoundation } from '@/features/foundation/provider';
 import { usePlannerClock } from '@/features/planner/clock';
 import { addDays, localParts, resolveLocal } from '@/features/planner/time';
+import { loadError } from '@/lib/network';
 import { useClubs } from '@/features/clubs/provider';
 import { canManage, untilText, type Challenge, type ClubPost, type ClubProfile } from '@/features/clubs/model';
 import { PostMedia } from '@/features/clubs/components';
@@ -26,7 +27,7 @@ export default function ClubChallenge() {
       const [c, list] = await Promise.all([clubs.request<ClubProfile>('read', { club: id }), clubs.request<Challenge[]>('challenges', { club: id })]);
       setClub(c); setPast(list.filter(x => x.id !== c.challenge?.id));
       setEntries(c.challenge ? await clubs.request<ClubPost[]>('posts', { club: id, challenge: c.challenge.id }) : []); setError('');
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(loadError(e)); }
   }, [id, clubs]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   const active = club?.challenge ?? null, admin = canManage(club?.role);
@@ -46,7 +47,7 @@ export default function ClubChallenge() {
   return <Screen tab="Clubs" decorated={false} footer={active && !editing ? <Button title={active.joined ? 'Submit another entry' : 'Submit entry'} onPress={() => router.push({ pathname: '/club-post' as never, params: { id, challenge: active.id } })} /> : undefined}>
     <View style={{ gap: 14 }}>
       <TitleHeader title="Challenge" subtitle={club?.name ?? 'Weekly challenge'} />
-      {!!error && <Notice error>{error}</Notice>}
+      <LoadError error={error} loaded={!!club} />
       {active && !editing && <View style={{ backgroundColor: colors.goldSoft, borderWidth: 1, borderColor: colors.goldLine, borderRadius: 16, padding: 14, gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' }}><Mci name="trophy" size={22} color="#091C30" /></View>
@@ -58,13 +59,13 @@ export default function ClubChallenge() {
         {!!active.description && <Txt style={{ fontSize: 14 }}>{active.description}</Txt>}
         {admin && <Touch label="Edit challenge" onPress={edit} style={{ alignSelf: 'flex-start', paddingHorizontal: 4 }}><Txt style={{ fontSize: 13, color: colors.success }}>Edit challenge</Txt></Touch>}
       </View>}
-      {!active && !editing && <Notice>{admin ? 'No challenge running. Start one to get members sharing.' : 'No challenge running right now. Admins can start one.'}</Notice>}
+      {!active && !editing && !!club && <Notice>{admin ? 'No challenge running. Start one to get members sharing.' : 'No challenge running right now. Admins can start one.'}</Notice>}
       {!active && !editing && admin && <Button title="Start a challenge" onPress={edit} />}
       {editing && <View style={{ gap: 12 }}>
         <Field label="Challenge" value={title} onChangeText={setTitle} maxLength={100} placeholder="Learn a new song" />
         <Field label="Details (optional)" value={description} onChangeText={setDescription} maxLength={500} multiline placeholder="Record a short clip and share it here." />
         <DatePickerField label="Ends on" value={ends} onChange={setEnds} />
-        <Button title="Save challenge" busy={busy} disabled={!title.trim()} onPress={() => void save()} />
+        <Button needsInternet title="Save challenge" busy={busy} disabled={!title.trim()} onPress={() => void save()} />
         <Button title="Cancel" secondary onPress={() => setEditing(false)} />
       </View>}
       {active && !editing && <>

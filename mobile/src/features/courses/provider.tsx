@@ -7,6 +7,8 @@ import { readDeviceAcademics, saveDeviceAcademics } from './device-store';
 import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
 import { refreshOfflineDomain, saveOfflineChange } from '@/lib/offline/sync-runtime';
 import { onOfflineChange } from '@/lib/offline/sync-session';
+import { refreshError } from '@/lib/network';
+import { DRAFT_KEPT, OFFLINE_DRAFT, serverError } from '@/lib/network-error';
 
 type State = { data: AcademicData; loading: boolean; ready: boolean; error: string; selectedPeriod: string };
 type ContextValue = State & { showArchived: boolean; setShowArchived: (value: boolean) => void; refresh: () => Promise<void>; selectPeriod: (id: string) => void; save: (change: Change) => Promise<AcademicData> };
@@ -39,7 +41,7 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
       else {
         if (!supabase) throw new Error('Account storage is unavailable.');
         const result = await supabase.from('mobile_academics').select('document').eq('owner', owner).maybeSingle();
-        if (result.error) throw new Error('Courses could not be loaded. Check your connection and that the mobile courses migration is installed.');
+        if (result.error) throw serverError(result.error, result.status, 'Courses could not be loaded. Try again later.');
         data = parseAcademics(result.data ? JSON.stringify(result.data.document) : null, owner);
       }
       if (ticket === sequence.current) {
@@ -48,7 +50,7 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
           if(alive.current && ticket===sequence.current)setState(old=>({...old,error:'Courses loaded, but the offline copy could not be saved.'}));
         });
       }
-    } catch (error) { if (alive.current && ticket === sequence.current) setState(old => ({ ...old, loading: false, error: error instanceof Error ? error.message : 'Courses could not be loaded.' })); }
+    } catch (error) { if (alive.current && ticket === sequence.current) setState(old => ({ ...old, loading: false, error: refreshError(error, old.ready) })); }
   }, [owner, device, publish]);
   useEffect(() => {
     const requestSequence = sequence;
@@ -66,7 +68,7 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
   async function save(change: Change) {
     if (busy.current) throw new Error('Another change is saving. Please try again.');
     if (!owner || !alive.current) throw new Error('Your account changed. Reopen the course.');
-    if (Platform.OS === 'web' && !navigator.onLine) throw new Error('You are offline. Your draft is kept here; reconnect before saving.');
+    if (Platform.OS === 'web' && !navigator.onLine) throw new Error(OFFLINE_DRAFT);
     busy.current = true; sequence.current++;
     try {
       let data: AcademicData;
@@ -75,7 +77,7 @@ function OwnedCourses({ owner, device, children }: { owner: string; device: bool
       else {
         if (!supabase) throw new Error('Account storage is unavailable.');
         const result = await supabase.rpc('mutate_mobile_academics', { change });
-        if (result.error) throw new Error(result.error.code === '40001' ? 'Your courses changed elsewhere. Reload saved data, review your draft, then save again.' : 'The change could not be saved. Your draft is kept here. Check your connection and retry.');
+        if (result.error) throw serverError(result.error, result.status, result.error.code === '40001' ? 'Your courses changed elsewhere. Reload saved data, review your draft, then save again.' : 'The change could not be saved. Your draft is kept here.', DRAFT_KEPT);
         data = parseAcademics(JSON.stringify(result.data), owner);
       }
       if (!alive.current) throw new Error('Your account changed. Reopen your courses.');

@@ -47,6 +47,8 @@ The approved visual flow contains four views:
 
 ## 4. User eligibility and limits
 
+> **Owner decision (2026-12-12):** there is no daily scan limit. Everything in this spec about three attempts a day, `daily_limit` and `DAILY_LIMIT_REACHED` no longer applies.
+
 - The user must have a valid Supabase Auth session.
 - Anonymous/guest users may use the feature only if the existing product treats them as authenticated Supabase users.
 - Each user may start at most three valid AI-processing attempts per local calendar day.

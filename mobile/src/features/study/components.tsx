@@ -1,11 +1,12 @@
 import { Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
-import { Button, Card, Notice, Touch, Txt } from '@/components/ui';
+import { Button, Card, LoadError, Notice, Touch, Txt } from '@/components/ui';
+import { NOT_LOADED } from '@/lib/network-error';
 import { useStudyTheme } from '@/theme/provider';
 import { useStudy } from './provider';
 
-export function StudyNotice(){const study=useStudy();return <>{!study.historyReady&&!study.error&&<Txt variant="muted">Loading study history…</Txt>}{!!study.error&&<View style={{gap:8}}><Notice error>{study.error}</Notice><Button title="Retry study sync" secondary onPress={()=>void study.refresh()}/></View>}{study.pending&&<Txt variant="small">Saved on this device · pending sync. Totals include unconfirmed credit.</Txt>}</>;}
+export function StudyNotice(){const study=useStudy();return <>{!study.historyReady&&!study.error&&<Txt variant="muted">Loading study history…</Txt>}{study.error===NOT_LOADED?<LoadError error={study.error} loaded={study.historyReady}/>:!!study.error&&<View style={{gap:8}}><Notice error>{study.error}</Notice><Button title="Try again" secondary onPress={()=>void study.refresh()}/></View>}</>;}
 export function StreakCard({compact=false}:{compact?:boolean}) {
   const study=useStudy(),{colors}=useStudyTheme(),s=study.summary;
   return <Card style={{backgroundColor:colors.mint,padding:compact?18:16,gap:compact?14:10}}>

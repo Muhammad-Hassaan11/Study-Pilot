@@ -110,7 +110,7 @@ export function createSqlSyncStore(options: {
         guard();
         const previous=await tx.getFirstAsync<SyncOperation>('SELECT * FROM outbox WHERE owner=? AND operation_id=?',owner,change.operation);
         const current=await row(tx,domain);
-        if(!current?.projected_json || current.download_state!=='complete')throw new Error('Connect once to download this workspace before saving offline.');
+        if(!current?.projected_json || current.download_state!=='complete')throw new Error('Needs internet. Open this section once while online, then you can save offline.');
         const doc=parseSyncDocument(owner,domain,JSON.parse(current.projected_json));
         if(previous){if(canonical(JSON.parse(previous.payload_json))!==canonical(change))throw new Error('This retry has different data.');return doc;}
         if(doc.revision!==change.revision)throw new Error('Your local data changed. Reopen the editor and review your draft.');

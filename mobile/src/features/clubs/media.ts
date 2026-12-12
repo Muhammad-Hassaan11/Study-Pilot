@@ -6,6 +6,7 @@ import { File } from 'expo-file-system';
 import { uploadAsync, FileSystemUploadType } from 'expo-file-system/legacy';
 import { Platform } from 'react-native';
 import { supabase } from '@/lib/supabase';
+import { isNetworkError, UNREACHABLE } from '@/lib/network-error';
 import { FILE_MAX, PHOTO_MAX, VIDEO_MAX, VIDEO_SECONDS } from './model';
 
 export type LocalMedia = { uri: string; ext: string; mime: string; size: number; width?: number; height?: number; durationS?: number; name?: string };
@@ -88,7 +89,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Sign in with Google to use clubs.');
   const { data, error } = await supabase.functions.invoke('mobile-club-media', { body });
   if (error) {
-    let message = 'Media could not load. Check your connection and retry.';
+    let message = isNetworkError(error) ? UNREACHABLE : 'This photo, video or file could not be handled. Try again later.';
     try { const detail = await (error as { context?: Response }).context?.json(); if (typeof detail?.error === 'string') message = detail.error; } catch { /* keep the generic message */ }
     throw new Error(message);
   }
@@ -104,10 +105,17 @@ export async function upload(club: string, kind: Kind, media: LocalMedia) {
 // Sends a picked file to a one-time signed upload URL.
 export async function putFile(url: string, media: LocalMedia) {
   const headers = { 'Content-Type': media.mime, 'x-upsert': 'false' };
-  const status = web
-    ? (await fetch(url, { method: 'PUT', headers, body: await (await fetch(media.uri)).blob() })).status
-    : (await uploadAsync(url, media.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers })).status;
-  if (status < 200 || status >= 300) throw new Error('Upload did not finish. Check your connection and retry.');
+  let status: number;
+  try {
+    status = web
+      ? (await fetch(url, { method: 'PUT', headers, body: await (await fetch(media.uri)).blob() })).status
+      : (await uploadAsync(url, media.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers })).status;
+  } catch (e) {
+    // The native uploader wraps the phone's own connection error in a longer message.
+    if (isNetworkError(e) || /resolve host|failed to connect|connection (abort|reset)|timed? ?out|network connection/i.test(String(e))) throw new Error(UNREACHABLE);
+    throw e;
+  }
+  if (status < 200 || status >= 300) throw new Error('Upload did not finish. Try again.');
 }
 
 export const verifyFile = (club: string, path: string, filename: string) => call<{ ok: boolean }>({ action: 'verify-file', club, path, filename });

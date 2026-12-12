@@ -11,6 +11,7 @@ import { emptyGrading, gradingKey, parseGrading } from '@/features/grading/model
 import { emptyPlanner, parsePlanner, plannerKey } from '@/features/planner/model';
 import { validateStudy, type Study } from '@/features/study/model';
 import { supabase } from '@/lib/supabase';
+import { serverError } from '@/lib/network-error';
 import { snapshotLegacyDevice } from '@/lib/offline/legacy';
 
 const CLAIM = 'studypilot.migration.claim';
@@ -53,7 +54,7 @@ export default function Migration(){
       if(legacy?.kind==='anonymous'){
         if(!supabase)throw new Error('Google sign-in is not configured.');
         const result=await supabase.rpc('mobile_legacy_inventory');
-        if(result.error)throw new Error(result.error.message);
+        if(result.error)throw serverError(result.error,result.status);
         await AsyncStorage.setItem(CLAIM,result.data.claim);
         if(alive){setClaim(result.data.claim);setInventory(result.data.inventory);}
       }
@@ -65,7 +66,7 @@ export default function Migration(){
   async function importLegacy(preview:boolean){
     if(!supabase)throw new Error('Google sign-in is not configured.');
     const result=await supabase.rpc('mobile_import_legacy',{claim,preview_only:preview});
-    if(result.error)throw new Error(result.error.message);
+    if(result.error)throw serverError(result.error,result.status);
     setInventory(result.data);if(preview)setPreviewed('legacy');else setDone(true);
   }
   async function importDevice(preview:boolean){
@@ -74,7 +75,7 @@ export default function Migration(){
     let id=await AsyncStorage.getItem(key);
     if(!id){id=randomUUID();await AsyncStorage.setItem(key,id);}
     const result=await supabase.rpc('mobile_import_device',{payload:device,import_id:id,preview_only:preview});
-    if(result.error)throw new Error(result.error.message);
+    if(result.error)throw serverError(result.error,result.status);
     setInventory(result.data);if(preview)setPreviewed('device');else setDone(true);
   }
   return <Screen><PageHeader title="Keep your existing data" back={()=>router.replace(account?'/account':'/')}/><View style={{gap:18}}>
@@ -83,11 +84,11 @@ export default function Migration(){
     {inventory&&<Card style={{padding:18,gap:8}}>{Object.entries(inventory).map(([key,value])=><Txt key={key}>{key}: {String(value)}</Txt>)}</Card>}
     {!!error&&<Notice error>{error}</Notice>}
     {!account?<>
-      <Button title="Continue with Google to keep your data" busy={busy} onPress={()=>void act(()=>google())}/>
+      <Button needsInternet title="Continue with Google to keep your data" busy={busy} onPress={()=>void act(()=>google())}/>
       {legacy?.kind==='anonymous'&&claim&&<Button title="Use an existing Google account instead" secondary disabled={busy} onPress={()=>void act(()=>google(true))}/>}
     </>:!done?<>
-      {claim&&<><Button title="Preview legacy import" busy={busy} onPress={()=>void act(()=>importLegacy(true))}/><Button title="Import previewed legacy records" disabled={busy||previewed!=='legacy'} onPress={()=>void act(()=>importLegacy(false))}/></>}
-      {device&&<><Button title="Preview device import" secondary busy={busy} onPress={()=>void act(()=>importDevice(true))}/><Button title="Import previewed device records" disabled={busy||previewed!=='device'} onPress={()=>void act(()=>importDevice(false))}/></>}
+      {claim&&<><Button needsInternet title="Preview legacy import" busy={busy} onPress={()=>void act(()=>importLegacy(true))}/><Button title="Import previewed legacy records" disabled={busy||previewed!=='legacy'} onPress={()=>void act(()=>importLegacy(false))}/></>}
+      {device&&<><Button needsInternet title="Preview device import" secondary busy={busy} onPress={()=>void act(()=>importDevice(true))}/><Button title="Import previewed device records" disabled={busy||previewed!=='device'} onPress={()=>void act(()=>importDevice(false))}/></>}
       {!claim&&!device&&<Notice>No original session or device workspace is available. Reopen the original guest session to prove ownership; a lost session cannot be recovered by an email guess.</Notice>}
     </>:<Notice>Import completed. Original records remain recoverable; the receipt prevents duplicate imports. Reopen your workspace to load the imported records.</Notice>}
     {account&&<Button title="Open workspace" secondary onPress={()=>router.replace('/overview')}/>}

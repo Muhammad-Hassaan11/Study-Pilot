@@ -3,7 +3,7 @@
 import {useCallback,useMemo,useState} from 'react';
 import {TextInput,View} from 'react-native';
 import {router,useFocusEffect} from 'expo-router';
-import {Brand,Button,Card,ListScreen,Notice,Touch,Txt} from '@/components/ui';
+import {Brand,Button,Card,ListScreen,Touch,Txt} from '@/components/ui';
 import {Icon} from '@/components/icon';
 import {careerStatuses,filterCareer,type CareerApplication,type CareerStatus} from '@/features/career/model';
 import {useCareer} from '@/features/career/provider';
@@ -33,7 +33,7 @@ export default function Career(){const career=useCareer(),{colors}=useStudyTheme
    <Touch label={showAll?'Show main stages':'Show all stages'} onPress={()=>{setShowAll(x=>!x);if(showAll&&status&&!MAIN_STAGES.includes(status))setStatus(null);}} style={{paddingVertical:8,paddingHorizontal:12,borderRadius:999}}><Txt variant="small" style={{color:colors.accent}}>{showAll?'Less':'All'}</Txt></Touch>
   </View>
   <TextInput accessibilityLabel="Search companies or roles" placeholder="Search companies or roles" placeholderTextColor={colors.secondary} value={query} onChangeText={setQuery} style={{minHeight:50,borderWidth:1,borderColor:colors.border,borderRadius:13,paddingHorizontal:14,color:colors.ink,backgroundColor:colors.surface}}/>
-  {!!career.error&&<Notice error>{career.error}</Notice>}{career.pending>0&&<Notice>Saved on this device. We’ll sync when you’re online.</Notice>}
+  
   {view==='Board'&&<Board apps={career.applications}/>}
  </View>;
  const footer=<View style={{gap:10,paddingTop:5}}>{!rows.length&&<Card style={{padding:20,gap:10,backgroundColor:colors.mint}}><Txt variant="section">Your career journey starts here.</Txt><Txt variant="muted">Add an opportunity and keep every application, interview and follow-up organized.</Txt><Button title="Add with AI" secondary onPress={()=>router.push({pathname:'/career-editor' as never,params:{mode:'ai'}})}/></Card>}</View>;

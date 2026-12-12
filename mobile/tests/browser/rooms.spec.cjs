@@ -108,7 +108,7 @@ test('task draft survives stale edit and failed save; lost-response retry is ide
   await expect(field(page,'Task title')).toHaveValue('My retained draft');
   await button(page,'Use my draft with this revision').click();
   failWrite=true;await button(page,'Save task').click();
-  await expect(page.getByText('Rooms could not connect.',{exact:false})).toBeVisible();
+  await expect(page.getByText("Couldn't reach the server.",{exact:false})).toBeVisible();
   await expect(field(page,'Task title')).toHaveValue('My retained draft');
   failWrite=false;dropResponse=true;await button(page,'Save task').click();
   await expect(page.getByText('Current saved values',{exact:true})).toBeVisible();

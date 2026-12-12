@@ -3,8 +3,10 @@ import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { Button, Dialog, Notice, PageHeader, Screen, Touch, Txt } from '@/components/ui';
+import { Button, Dialog, LoadError, NeedsInternet, Notice, PageHeader, Screen, Touch, Txt } from '@/components/ui';
 import {Icon} from '@/components/icon';
+import {loadError,useOffline} from '@/lib/network';
+import {NOT_LOADED} from '@/lib/network-error';
 import {fonts} from '@/theme/tokens';
 import * as Linking from 'expo-linking';
 import {copyInviteText} from '@/features/rooms/clipboard';
@@ -36,10 +38,11 @@ function ChatContent({ id }: {
     const resources = useRoomCollection<Resource>(id, 'resources');
     const reminders=useRoomCollection<Reminder>(id,'reminders');
     const [reactions,setReactions]=useState<Reaction[]>([]),[reactionTarget,setReactionTarget]=useState<Message|null>(null),[reactionBusy,setReactionBusy]=useState(false),[menu,setMenu]=useState<Message|null>(null),[meeting,setMeeting]=useState(false),[emojis,setEmojis]=useState(false);
+    const offline=useOffline();
     const reactionWork=useRef(false),reactionAttempt=useRef({key:'',operation:''});
     const [draft, setDraft] = useState(() => drafts.current[id] ?? { body: '', task: '', resource: '', id: randomUUID(), operation: randomUUID() });
     // Seed from this session's in-memory copy so reopening a chat paints at once; the poll below refreshes it.
-    const [items, setItems] = useState<Message[]>(() => recentMessages(id) ?? []), [error, setError] = useState(''), [loading, setLoading] = useState(() => !recentMessages(id)), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false), [chooser, setChooser] = useState(false), [more, setMore] = useState(true), [newMessages, setNewMessages] = useState(false), [retry, setRetry] = useState(0), [pinning, setPinning] = useState(''), [notice, setNotice] = useState('');
+    const [items, setItems] = useState<Message[]>(() => recentMessages(id) ?? []), [error, setError] = useState(''), [loadProblem, setLoadProblem] = useState(''), [loading, setLoading] = useState(() => !recentMessages(id)), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false), [chooser, setChooser] = useState(false), [more, setMore] = useState(true), [newMessages, setNewMessages] = useState(false), [retry, setRetry] = useState(0), [pinning, setPinning] = useState(''), [notice, setNotice] = useState('');
     const loaded = useRef<string[]>([]);
     useScreenReady('chat', !loading);
     const chatFrames = useScrollFrames('chat');
@@ -65,7 +68,7 @@ function ChatContent({ id }: {
                 if (active) {
                     setItems(previous => { if (previous.length && value.some(m => !previous.some(p => p.id === m.id)) && !atBottom.current)
                         setNewMessages(true); const merged = reuseUnchanged(previous, mergeMessages(previous, value)); oldest.current = merged.at(-1); return merged; });
-                    setError('');
+                    setLoadProblem('');
                     setLoading(false);
                 }
                 // Reaction availability must not prevent the conversation from opening, so messages show first.
@@ -74,9 +77,12 @@ function ChatContent({ id }: {
             }
             catch (e) {
                 if (active) {
-                    setItems([]);
-                    setReactions([]);
-                    setError((e as Error).message);
+                    // Hide the messages only when the server refuses them, not when it does not answer.
+                    if (['42501', '28000', 'PGRST301'].includes((e as { code?: string }).code ?? '')) {
+                        setItems([]);
+                        setReactions([]);
+                    }
+                    setLoadProblem(loadError(e));
                 }
             }
             finally {
@@ -104,7 +110,7 @@ function ChatContent({ id }: {
     }, [id, request, retry]);
     function update(patch: Partial<typeof draft>) { setDraft({ ...draft, ...patch, id: randomUUID(), operation: randomUUID() }); setFailed(false); }
     async function older() { if (working.current || !oldest.current)
-        return; working.current = true; setBusy(true); try {
+        return; working.current = true; setBusy(true); setError(''); try {
         const value = await request<Message[]>('messages', { room: id, beforeAt: oldest.current.at, beforeId: oldest.current.id });
         if (alive.current) {
             setMore(value.length === 50);
@@ -188,16 +194,16 @@ function ChatContent({ id }: {
     return <View style={{flex:1,backgroundColor:colors.background}}><View style={{flex:1,width:'100%',maxWidth:540,alignSelf:'center',paddingTop:insets.top}}><KeyboardAvoidingView style={{flex:1}} behavior="padding">
       <View style={{paddingHorizontal:16,paddingTop:14,gap:12}}><RoomHeader room={room} variant="chat" onCall={()=>setMeeting(true)}/><RoomTabs room={id} active="Chat"/>
        <Touch label="View final submission" onPress={()=>router.push({pathname:'/room-reminders',params:{id}})} style={{flexDirection:'row',alignItems:'center',gap:10,padding:12,borderWidth:1,borderColor:'#F1DFBD',borderRadius:11,backgroundColor:colors.amber}}><Icon name="pin" size={21} color="#BD7A09"/><Txt variant="label" style={{fontSize:13,flex:1}}>Final submission · {new Date(room.due).toLocaleDateString(undefined,{day:'numeric',month:'short',timeZone:room.timezone})}</Txt><View style={{paddingHorizontal:14,paddingVertical:7,backgroundColor:colors.gold,borderRadius:9}}><Txt variant="label" style={{fontSize:12,color:'#103747'}}>View</Txt></View></Touch>
-       {!!error&&<View style={{gap:5}}><Notice error>{error}</Notice><Button title="Retry chat history" secondary onPress={()=>setRetry(v=>v+1)}/></View>}{!!notice&&<Txt accessibilityLiveRegion="polite" variant="small">{notice}</Txt>}
+       {!!error&&<Notice error>{error}</Notice>}{!!loadProblem&&<View style={{gap:5}}><LoadError error={loadProblem} loaded={!!items.length}/>{loadProblem!==NOT_LOADED&&<Button title="Retry chat history" secondary onPress={()=>setRetry(v=>v+1)}/>}</View>}{!!notice&&<Txt accessibilityLiveRegion="polite" variant="small">{notice}</Txt>}
       </View>
-      {loading?<View style={{flex:1,justifyContent:'center'}}><ActivityIndicator/></View>:<FlatList ref={list} {...chatFrames} style={{flex:1}} data={items} inverted keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{minIndexForVisible:0}} contentContainerStyle={{padding:16,gap:22}} onScroll={event=>{atBottom.current=event.nativeEvent.contentOffset.y<60;if(atBottom.current)setNewMessages(false);}} scrollEventThrottle={100} ListEmptyComponent={<Txt variant="muted">Start the conversation. Share an idea with your group.</Txt>} ListFooterComponent={more&&items.length>=50?<Button title="Load older messages" secondary busy={busy} onPress={()=>void older()}/>:null} renderItem={renderItem}/>}
+      {loading?<View style={{flex:1,justifyContent:'center'}}><ActivityIndicator/></View>:<FlatList ref={list} {...chatFrames} style={{flex:1}} data={items} inverted keyExtractor={item=>item.id} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{minIndexForVisible:0}} contentContainerStyle={{padding:16,gap:22}} onScroll={event=>{atBottom.current=event.nativeEvent.contentOffset.y<60;if(atBottom.current)setNewMessages(false);}} scrollEventThrottle={100} ListEmptyComponent={loadProblem?null:<Txt variant="muted">Start the conversation. Share an idea with your group.</Txt>} ListFooterComponent={more&&items.length>=50?<Button title="Load older messages" secondary busy={busy} onPress={()=>void older()}/>:null} renderItem={renderItem}/>}
       {newMessages&&<Button title="New messages" onPress={()=>{list.current?.scrollToOffset({offset:0,animated:false});setNewMessages(false);}}/>}
       <View style={{padding:12,gap:8}}>
        {chooser&&<View style={{gap:10,padding:12,borderWidth:1,borderColor:colors.border,borderRadius:14,backgroundColor:colors.surface}}><Choices label="Task reference" value={draft.task} options={[{id:'',name:'No task'},...room.tasks.filter(t=>t.deletedAt===null).map(t=>({id:t.id,name:t.title}))]} disabled={busy} onChange={task=>update({task})}/><Choices label="Resource reference" value={draft.resource} options={[{id:'',name:'No resource'},...resources.items.map(r=>({id:r.id,name:r.title}))]} disabled={busy} onChange={resource=>update({resource})}/><Button title="Upload or add a resource" secondary onPress={()=>router.push({pathname:'/room-library',params:{id}})}/><Button title="Done attaching" secondary onPress={()=>setChooser(false)}/></View>}
        {!!(draft.task||draft.resource)&&<View style={{flexDirection:'row',alignItems:'center',gap:6}}><Icon name="link" size={15}/><Txt variant="small" style={{flex:1}}>{[room.tasks.find(t=>t.id===draft.task)?.title,resources.items.find(r=>r.id===draft.resource)?.title].filter(Boolean).join(' · ')}</Txt><RoomIconButton label="Remove attachments" icon="close" onPress={()=>update({task:'',resource:''})}/></View>}
        {emojis&&<View style={{flexDirection:'row',justifyContent:'space-between',backgroundColor:colors.mint,borderRadius:14}}>{reactionEmojis.map(emoji=><Touch key={emoji} label={`Insert ${emoji}`} disabled={busy} onPress={()=>update({body:draft.body+emoji})} style={{minWidth:32,flex:1,alignItems:'center'}}><Txt style={{fontSize:21}}>{emoji}</Txt></Touch>)}</View>}
-       <View style={{flexDirection:'row',gap:7,alignItems:'flex-end'}}><RoomIconButton label="Attach task or resource" icon="plus" disabled={busy} onPress={()=>setChooser(!chooser)} style={{width:42,minWidth:42,height:48,borderRadius:24,backgroundColor:colors.soft}}/><View style={{flex:1,flexDirection:'row',alignItems:'flex-end',borderWidth:1,borderColor:colors.border,borderRadius:25,backgroundColor:colors.surface,paddingLeft:12,paddingRight:2}}><TextInput accessibilityLabel="Message your group" placeholder="Message your group..." placeholderTextColor={colors.secondary} value={draft.body} onChangeText={body=>update({body})} multiline editable={!busy} maxLength={4000} style={{flex:1,minWidth:0,minHeight:48,maxHeight:110,paddingVertical:13,fontSize:14,fontFamily:fonts.regular,color:colors.ink}}/><RoomIconButton label="Insert emoji" icon="smile" disabled={busy} onPress={()=>setEmojis(!emojis)} style={{width:31,minWidth:31}}/><VoiceDraft disabled={busy} onText={text=>update({body:[draft.body,text].filter(Boolean).join(' ')})}/></View><RoomIconButton label={failed?'Retry send':'Send'} icon="send" busy={busy} disabled={!draft.body.trim()} onPress={()=>void send()} color="#103747" style={{height:48,width:48,borderRadius:24,backgroundColor:colors.gold}}/></View>
-       {failed&&<Txt variant="small">Not sent. Your draft is retained. Tap Send to retry.</Txt>}
+       <View style={{flexDirection:'row',gap:7,alignItems:'flex-end'}}><RoomIconButton label="Attach task or resource" icon="plus" disabled={busy} onPress={()=>setChooser(!chooser)} style={{width:42,minWidth:42,height:48,borderRadius:24,backgroundColor:colors.soft}}/><View style={{flex:1,flexDirection:'row',alignItems:'flex-end',borderWidth:1,borderColor:colors.border,borderRadius:25,backgroundColor:colors.surface,paddingLeft:12,paddingRight:2}}><TextInput accessibilityLabel="Message your group" placeholder="Message your group..." placeholderTextColor={colors.secondary} value={draft.body} onChangeText={body=>update({body})} multiline editable={!busy} maxLength={4000} style={{flex:1,minWidth:0,minHeight:48,maxHeight:110,paddingVertical:13,fontSize:14,fontFamily:fonts.regular,color:colors.ink}}/><RoomIconButton label="Insert emoji" icon="smile" disabled={busy} onPress={()=>setEmojis(!emojis)} style={{width:31,minWidth:31}}/><VoiceDraft disabled={busy} onText={text=>update({body:[draft.body,text].filter(Boolean).join(' ')})}/></View><RoomIconButton label={failed?'Retry send':'Send'} icon="send" busy={busy} disabled={!draft.body.trim()||offline} onPress={()=>void send()} color="#103747" style={{height:48,width:48,borderRadius:24,backgroundColor:colors.gold}}/></View>
+       {offline?<NeedsInternet text="Needs internet. Your text is kept."/>:failed&&<Txt variant="small">Not sent. Your text is kept. Tap Send to try again.</Txt>}
       </View>
      </KeyboardAvoidingView><ProjectNavigation/></View>
      <Dialog visible={!!reactionTarget} title="React to message" onClose={()=>!reactionBusy&&setReactionTarget(null)} actions={<View style={{gap:10}}><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{reactionEmojis.map(emoji=><Touch key={emoji} label={`React ${emoji}`} disabled={reactionBusy} onPress={()=>reactionTarget&&void react(reactionTarget,emoji,reactions.some(r=>r.message===reactionTarget.id&&r.emoji===emoji&&r.mine))} style={{width:56,height:50,alignItems:'center',backgroundColor:colors.soft}}><Txt style={{fontSize:27}}>{emoji}</Txt></Touch>)}</View>{reactionBusy&&<ActivityIndicator/>}{!!error&&<Notice error>{error}</Notice>}<Button title="Close reactions" secondary disabled={reactionBusy} onPress={()=>setReactionTarget(null)}/></View>}>Tap an emoji to add it. Tap your selected reaction again to remove it.</Dialog>

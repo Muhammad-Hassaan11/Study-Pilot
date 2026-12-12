@@ -34,7 +34,7 @@ export default function CareerPrep(){
    <View style={{flexDirection:'row',alignItems:'center',minHeight:44,gap:8}}><Touch label="Back" onPress={()=>router.back()}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{flex:1,fontSize:24}}>Interview prep</Txt></View>
    <Txt variant="muted">{app.title} at {app.company}</Txt>
    {tooShort?<Notice>Add the job description first, so the questions fit this job. <Txt onPress={()=>router.push({pathname:'/career-editor' as never,params:{id:app.id}})} style={{textDecorationLine:'underline'}}>Edit the application</Txt></Notice>
-    :<Button title={questions?'Try other questions':'Get 8 likely questions'} busy={busy} onPress={()=>void prepare()}/>}
+    :<Button needsInternet title={questions?'Try other questions':'Get 8 likely questions'} busy={busy} onPress={()=>void prepare()}/>}
    {!!error&&<Notice error>{error}</Notice>}
    {questions?.map((q,i)=><Card key={i} style={{padding:14,gap:6}}>
     <Txt style={{fontFamily:fonts.semibold,fontSize:15}}>{i+1}. {q.question}</Txt>

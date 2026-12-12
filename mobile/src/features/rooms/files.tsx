@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { randomUUID } from 'expo-crypto';
-import { getNetworkStateAsync } from 'expo-network';
+import { isOnline } from '@/lib/network';
 import { Button, Notice, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { perf } from '@/lib/perf';
@@ -11,9 +11,8 @@ import { readPicked, openDownloaded, previewDownloaded } from './file-device';
 import {RoomButton,RoomIconButton} from './presentation';
 import type { Resource } from './collaboration';
 async function transfer(payload: Record<string, unknown>, signal: AbortSignal, owner: string) {
-    const network = await getNetworkStateAsync();
-    if (network.isConnected === false || network.isInternetReachable === false)
-        throw new Error('Reconnect before transferring files.');
+    if (!(await isOnline()))
+        throw new Error('Needs internet. Try again when you are back online.');
     const { data } = await supabase!.auth.getSession();
     if (!data.session || data.session.user.id !== owner)
         throw new Error('Sign in to continue.');
@@ -27,7 +26,7 @@ async function transfer(payload: Record<string, unknown>, signal: AbortSignal, o
             throw new Error('This file is too large. Choose a file smaller than 10 MB.');
         const detail = typeof value.error === 'string' ? value.error : '';
         if (/function|fetch|network|host/i.test(detail))
-            throw new Error('Room files could not connect. Check your connection and try again.');
+            throw new Error('Room files are not available right now. Try again later.');
         throw new Error(detail || 'The file could not be uploaded. Please try again.');
     }
     return response;

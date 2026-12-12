@@ -1,4 +1,3 @@
-import { readPrivate } from '@/features/writing/private-storage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -7,6 +6,9 @@ import { getNetworkStateAsync } from 'expo-network';
 import { randomUUID } from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '@/lib/supabase';
+import { isLoginRefusal, isNetworkError, UNREACHABLE } from '@/lib/network-error';
+import { describeUnsynced } from '@/lib/offline/unsynced';
+import { unsyncedWork } from './unsynced';
 import { DEVICE_KEY, IdentityEpoch, newProfile, mergeProfileDetails, parseDeviceProfile, readProfileDetails, validTimezone, validateProfile, type Account, type Appearance, type Profile, type ProfileDraft } from './model';
 import { cancelFocusReminders } from '../study/reminder-runtime';
 import { cancelOwner as cancelPlannerReminders } from '../planner/schedule-platform';
@@ -18,7 +20,7 @@ import { unregisterPush } from '../rooms/push-platform';
 import { forgetRoomCache } from '../rooms/offline-cache-store';
 import { cacheVerifiedProfile, readCachedProfile, clearCachedOwner, checkOwnerCleanup } from '@/lib/offline/cache';
 import { onOfflineChange, setOfflineOwner } from '@/lib/offline/sync-session';
-import { pendingOperations, saveOfflineChange, loadOfflineStudy, stopSync } from '@/lib/offline/sync-runtime';
+import { saveOfflineChange, stopSync } from '@/lib/offline/sync-runtime';
 import { profileDocument, type ProfileChange } from '@/lib/offline/personal-domain';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -35,16 +37,35 @@ const initial: Snapshot = { account: null, profile: null, loading: true, error: 
 const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 const verifiedKey=(id:string)=>`studypilot.foundation.verified.${id}`;
 const localOwnerKey='studypilot.foundation.lastVerifiedOwner';
+// Set when the server refuses an account, so its saved workspace stays closed until a check succeeds.
+const refusedKey=(id:string)=>`studypilot.foundation.refused.${id}`;
 const cleanupKey='studypilot.foundation.cleanup';
+// The login the auth library keeps on this phone. Read directly, because getSession() can wait for the server first.
+const loginKeys=async()=>(await AsyncStorage.getAllKeys()).filter(key=>/^sb-.+-auth-token$/.test(key));
+async function storedLogin():Promise<string|null>{
+  for(const key of await loginKeys())try{const id=(JSON.parse(await AsyncStorage.getItem(key)??'null') as Session|null)?.user?.id;if(id)return id;}catch{/* Not a readable login. */}
+  return null;
+}
 async function finishCleanup(raw:string){
   const {owner,discard}=JSON.parse(raw) as {owner:string;discard:boolean};
   if(typeof owner!=='string'||!owner||typeof discard!=='boolean')throw new Error('Cleanup record needs recovery.');
   await cancelFocusReminders(owner);await cancelPlannerReminders(owner);await cancelRoomReminders(owner);await cancelClubReminders(owner);await cancelHisaabReminders(owner);forgetRoomCache(owner);
   await clearCachedOwner(owner,discard);
+  // LMS demo: before the keys below, so a late write cannot bring its document back. Loaded only here, and a failure
+  // never blocks sign-out. Work this account published stays for the other accounts on the phone. When account
+  // deletion is enabled, it must also remove that work: forgetDemo(deps, owner, true) in lms/demo/source.ts.
+  await import('../lms/demo/device').then(lms=>lms.forgetLmsDemo(owner)).catch(()=>{});
   const keys=(await AsyncStorage.getAllKeys()).filter(key=>key.startsWith('studypilot.')&&(key.endsWith(owner)||key===`studypilot.notes.v1.${owner}.encrypted`||key.startsWith('studypilot.ai.'+owner+'.')));
+  await import('@/lib/share-file').then(m=>m.pruneShared(true)).catch(()=>{});
   await AsyncStorage.multiRemove(keys);
   await AsyncStorage.removeItem(localOwnerKey);
-  if(supabase){const result=await supabase.auth.signOut({scope:'local'});if(result.error)throw result.error;}
+  if(supabase){const result=await supabase.auth.signOut({scope:'local'});
+    // Signing out must also work without a connection. The library then keeps an expired login on the phone, so remove it here.
+    if(result.error){
+      if(!isNetworkError(result.error))throw result.error;
+      await AsyncStorage.multiRemove(await loginKeys());
+    }
+  }
   await AsyncStorage.removeItem(cleanupKey);
 }
 function fromRow(row: Record<string, unknown>): Profile {
@@ -63,6 +84,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
   const epoch = useRef(new IdentityEpoch());
   const busy = useRef(false);
   const signingOut = useRef(false);
+  const refused = useRef(new Set<string>());
+  const refuse = useCallback(async (id: string) => { refused.current.add(id); await AsyncStorage.setItem(refusedKey(id), '1').catch(() => {}); }, []);
 
   const publish = useCallback((next: Snapshot) => {
     const previousOwner=stateRef.current.account?.id;
@@ -74,6 +97,10 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
   // preview: online cold start shows the profile last verified on this device for this same owner
   // while the server checks run; their result still decides whether the account stays.
   const loadOfflineOwner = useCallback(async (owner: string, email?: string, ticket?: number, preview = false) => {
+    if (refused.current.has(owner) || await AsyncStorage.getItem(refusedKey(owner))) return false;
+    // Another account's login is on this phone now: this workspace must not open in its place.
+    const login = await storedLogin();
+    if (login && login !== owner) return false;
     if (!preview) {
       const network = await getNetworkStateAsync();
       if (network.isConnected !== false && network.isInternetReachable !== false) return false;
@@ -119,18 +146,23 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       if(epoch.current.isCurrent(ticket))publish({ account: null, profile: null, loading: false, error: null }); return;
     }
     let serverDenied=false;
+    const deny=async()=>{serverDenied=true;await refuse(id!);};
     try {
       if(await loadOfflineOwner(id!,session.user.email,ticket))return;
       if(!previous.account)await loadOfflineOwner(id!,session.user.email,ticket,true).catch(()=>false);
       const { data: verified, error: authError } = await supabase.auth.getUser();
-      if (verified.user && verified.user.id !== id) serverDenied=true;
+      if (isLoginRefusal(authError) || (verified.user && verified.user.id !== id)) await deny();
+      if (isNetworkError(authError)) throw new Error(UNREACHABLE);
       if (authError || verified.user?.id !== id) throw new Error('Your session has ended. Please sign in again.');
-      if(!verified.user.identities?.some(identity=>identity.provider==='google')) { if(epoch.current.isCurrent(ticket)){rememberLegacy({id:id!,kind:'anonymous'});publish({account:null,profile:null,loading:false,error:null});}return; }
+      if(!verified.user.identities?.some(identity=>identity.provider==='google')) { await deny(); if(epoch.current.isCurrent(ticket)){rememberLegacy({id:id!,kind:'anonymous'});publish({account:null,profile:null,loading:false,error:null});}return; }
       const access=await supabase.rpc('mobile_google_access');
-      if(!access.error && access.data!==true)serverDenied=true;
+      if(access.error?isLoginRefusal(access.error,access.status):access.data!==true)await deny();
+      if(isNetworkError(access.error,access.status))throw new Error(UNREACHABLE);
       if(access.error || access.data!==true)throw new Error('Google access could not be verified. Update the backend and try again.');
+      if(!epoch.current.isCurrent(ticket))return;
+      refused.current.delete(id!);await AsyncStorage.removeItem(refusedKey(id!));
       let { data, error } = await supabase.from('student_profiles').select('*').eq('id', id).maybeSingle();
-      if (error) throw new Error('Your profile could not be loaded. Check your connection and try again.');
+      if (error) throw new Error(isNetworkError(error) ? UNREACHABLE : 'Your profile could not be loaded. Please try again.');
       if (!data) {
         const profile = newProfile(id!);
         const created = await supabase.from('student_profiles').upsert({ id, display_name: '', university: '', study_timezone: profile.timezone, appearance: 'system' }, { onConflict: 'id', ignoreDuplicates: true });
@@ -157,9 +189,11 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (!epoch.current.isCurrent(ticket))return;
       if (!serverDenied && await loadOfflineOwner(id!,session.user.email,ticket).catch(()=>false)) return;
+      // The server did not answer although the phone has a connection: keep this owner's saved workspace open, as when offline.
+      if (!serverDenied && isNetworkError(error) && await loadOfflineOwner(id!,session.user.email,ticket,true).catch(()=>false)) return;
       if(epoch.current.isCurrent(ticket))publish({ account: null, profile: null, loading: false, error: message(error) });
     }
-  }, [publish, loadOfflineOwner]);
+  }, [publish, loadOfflineOwner, refuse]);
 
   const retry = useCallback(async () => {
     const ticket = epoch.current.advance();
@@ -188,6 +222,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       }
       const knownOwner=await AsyncStorage.getItem(localOwnerKey).catch(()=>null);
       if(knownOwner && await loadOfflineOwner(knownOwner,undefined,ticket).catch(()=>false))return;
+      // An expired login that could not be renewed for lack of an answer is not a refusal: keep the saved workspace open.
+      if(knownOwner && isNetworkError(error) && await loadOfflineOwner(knownOwner,undefined,ticket,true).catch(()=>false))return;
       if (epoch.current.isCurrent(ticket)) publish({ account: null, profile: null, loading: false, error: message(error) });
     }
   }, [loadSession, publish, loadOfflineOwner]);
@@ -247,6 +283,7 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
           expected_revision: expectedRevision, profile_name: next.name, profile_university: next.university, profile_timezone: next.timezone, profile_appearance: next.appearance,
           profile_details: { degree: next.degree, semester: next.semester, bio: next.bio },
         });
+        if (isNetworkError(error)) throw new Error("Couldn't reach the server. Your draft is still here.");
         if (error) throw new Error(error.code === '40001' ? 'Your profile changed on another device. Reload it, review your draft, and try again.' : 'Your profile could not be saved. Your draft is still here.');
         saved = fromRow(data);
       }
@@ -292,7 +329,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.exchangeCodeForSession(code);
       if (error) throw error;
       await loadSession(data.session);
-    } catch {
+    } catch (error) {
+      if (isNetworkError(error)) throw new Error(UNREACHABLE);
       throw new Error(original?.kind === 'anonymous' && !separate
         ? 'Google could not be linked. If it belongs to another Kaivo account, the accounts will stay separate. Your guest workspace is preserved.'
         : 'Google sign-in could not finish. Please try again.');
@@ -303,15 +341,8 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     const previous=stateRef.current;
     if(!previous.account)return;
     if(!discard){
-      for(const key of [`studypilot.journal.v1.${previous.account.id}`,`studypilot.notes.v1.${previous.account.id}.encrypted`]){
-        const raw=await readPrivate(previous.account.id,key);
-        if(raw){const writing=JSON.parse(raw);if(writing.pending?.length||writing.conflicts?.length)throw new Error('Sync or review your notes and journal before signing out, or explicitly discard pending changes.');}
-      }
-    }
-    if(Platform.OS!=='web'){
-      await loadOfflineStudy(previous.account.id,await AsyncStorage.getItem(`studypilot.study.v1.${previous.account.id}`));
-      if(!discard&&(await pendingOperations(previous.account.id)).length)
-        throw new Error('Sync or review pending changes first, or explicitly discard them before signing out.');
+      const work=await unsyncedWork(previous.account.id);
+      if(work.length)throw new Error(describeUnsynced(work));
     }
     // While the session is still valid: stop room pushes to this device. Best effort, so an offline
     // sign-out is not blocked; the next account to register here takes the token over anyway.
@@ -335,7 +366,11 @@ export function FoundationProvider({ children }: { children: ReactNode }) {
     if(failure)throw failure;
   };
   const refresh = async () => {
-    if (supabase) { const { data } = await supabase.auth.getSession(); await loadSession(data.session); }
+    if (supabase) {
+      const { data, error } = await supabase.auth.getSession();
+      if (isNetworkError(error)) return; // No answer says nothing about the login: keep what is open.
+      await loadSession(data.session);
+    }
     else await retry();
   };
   return <Context.Provider value={{ ...state, retry, legacy, saveProfile, setAppearance, google, signOut, refresh, lastDestination, visit }}>{children}</Context.Provider>;

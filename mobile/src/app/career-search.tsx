@@ -6,6 +6,7 @@ import {Icon} from '@/components/icon';
 import {fonts} from '@/theme/tokens';
 import {useStudyTheme} from '@/theme/provider';
 import {supabase} from '@/lib/supabase';
+import {isNetworkError,UNREACHABLE} from '@/lib/network-error';
 import {useCareer} from '@/features/career/provider';
 import {findDuplicate,toDraft} from '@/features/career/jobs';
 import {handOff,type Imported} from '@/features/career/import';
@@ -16,7 +17,7 @@ type Page={total:number;jobs:Job[];source:string;cached?:boolean};
 async function search(keywords:string,location:string,page:number):Promise<Page>{
  if(!supabase)throw new Error('Sign in to search jobs.');
  const {data,error}=await supabase.functions.invoke('mobile-job-search',{body:{keywords,location,page}});
- if(error){let message='Job search is not available right now. Paste a job instead.';try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}throw new Error(message);}
+ if(error){let message=isNetworkError(error)?UNREACHABLE:'Job search is not available right now. Paste a job instead.';try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}throw new Error(message);}
  return data as Page;
 }
 const posted=(iso:string)=>{const t=Date.parse(iso);if(Number.isNaN(t))return '';const days=Math.floor((Date.now()-t)/86400000);return days<=0?'Today':days===1?'Yesterday':`${days} days ago`;};
@@ -47,7 +48,7 @@ export default function CareerSearch(){
    <View style={{flexDirection:'row',alignItems:'center',minHeight:44,gap:8}}><Touch label="Back" onPress={()=>router.back()}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{flex:1,fontSize:24}}>Find jobs</Txt></View>
    <TextInput accessibilityLabel="Role or skill" value={keywords} onChangeText={setKeywords} placeholder="Role or skill, e.g. React intern" placeholderTextColor={colors.secondary} returnKeyType="search" onSubmitEditing={()=>void run(1)} style={field}/>
    <TextInput accessibilityLabel="Location" value={location} onChangeText={setLocation} placeholder="City or country" placeholderTextColor={colors.secondary} returnKeyType="search" onSubmitEditing={()=>void run(1)} style={field}/>
-   <Button title="Search" busy={busy&&page===1} disabled={keywords.trim().length<2} onPress={()=>void run(1)} icon={<Icon name="search" size={17} color={colors.onAccent}/>}/>
+   <Button needsInternet title="Search" busy={busy&&page===1} disabled={keywords.trim().length<2} onPress={()=>void run(1)} icon={<Icon name="search" size={17} color={colors.onAccent}/>}/>
    {!!error&&<Notice error>{error}</Notice>}
    {searched&&!error&&<Txt variant="small">{jobs.length?`${total.toLocaleString()} jobs found · via Jooble`:'No jobs found. Try other words or a bigger area.'}</Txt>}
    {jobs.map(j=><Card key={`${j.id}-${j.url}`} style={{padding:14,gap:6}}>
@@ -61,7 +62,7 @@ export default function CareerSearch(){
      <View style={{flex:1.3}}><Button title="Save to tracker" onPress={()=>save(j)}/></View>
     </View>
    </Card>)}
-   {jobs.length>0&&jobs.length<total&&page<5&&<Button title="Show more" secondary busy={busy&&page>0} onPress={()=>void run(page+1)}/>}
+   {jobs.length>0&&jobs.length<total&&page<5&&<Button needsInternet title="Show more" secondary busy={busy&&page>0} onPress={()=>void run(page+1)}/>}
    <Txt variant="small">Applying happens on the job’s own website. Kaivo doesn’t host these jobs.</Txt>
   </View>
   <Dialog visible={!!duplicate} title="You already saved this job" onClose={()=>setDuplicate(null)} actions={<View style={{gap:8}}>

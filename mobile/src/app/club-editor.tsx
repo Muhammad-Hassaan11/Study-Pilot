@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { Button, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
+import { Button, Field, LoadError, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { TitleHeader } from '@/components/title-header';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
 import { useFoundation } from '@/features/foundation/provider';
+import { loadError, onReconnect, useOffline } from '@/lib/network';
+import { NOT_LOADED } from '@/lib/network-error';
 import { useClubs } from '@/features/clubs/provider';
 import { CLUB_CATEGORIES, clubCategories, validateClub, type ClubCategory, type ClubProfile } from '@/features/clubs/model';
 import { ClubAvatar } from '@/features/clubs/components';
@@ -15,13 +17,21 @@ export default function ClubEditor() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const clubs = useClubs(), { colors } = useStudyTheme(), { profile } = useFoundation();
   const [name, setName] = useState(''), [category, setCategory] = useState<ClubCategory>('music'), [description, setDescription] = useState(''), [rules, setRules] = useState('');
-  const [revision, setRevision] = useState(0), [loaded, setLoaded] = useState(!id), [busy, setBusy] = useState(false), [error, setError] = useState(''), [tried, setTried] = useState(false);
+  const [revision, setRevision] = useState(0), [loaded, setLoaded] = useState(!id), [busy, setBusy] = useState(false), [error, setError] = useState(''), [tried, setTried] = useState(false), [attempt, setAttempt] = useState(0), offline = useOffline();
   const operation = useRef(randomUUID()), newId = useRef(randomUUID());
+  // Only request, which never changes: a list refresh must not reload the form over typed text.
+  const { request } = clubs;
   useEffect(() => {
     if (!id) return;
-    void clubs.request<ClubProfile>('read', { club: id }).then(c => { setName(c.name); setCategory(c.category); setDescription(c.description); setRules(c.rules); setRevision(c.revision); setLoaded(true); })
-      .catch(e => setError((e as Error).message));
-  }, [id, clubs]);
+    let live = true;
+    void request<ClubProfile>('read', { club: id }).then(c => {
+      if (!live) return;
+      setName(c.name); setCategory(c.category); setDescription(c.description); setRules(c.rules); setRevision(c.revision); setLoaded(true); setError('');
+    }).catch(e => { if (live) setError(loadError(e)); });
+    return () => { live = false; };
+  }, [id, request, attempt]);
+  // Until the club has loaded, load it again when the connection returns.
+  useEffect(() => loaded ? undefined : onReconnect(() => setAttempt(n => n + 1)), [loaded]);
   const errors = validateClub({ name, category, description, rules });
   async function save() {
     setTried(true);
@@ -36,7 +46,7 @@ export default function ClubEditor() {
     } catch (e) { setError((e as Error).message); operation.current = randomUUID(); }
     finally { setBusy(false); }
   }
-  return <Screen tab="Clubs" decorated={false} footer={<Button title={busy ? 'Saving…' : id ? 'Save changes' : 'Create club'} busy={busy} disabled={!loaded} onPress={() => void save()} />}>
+  return <Screen tab="Clubs" decorated={false} footer={<Button needsInternet title={busy ? 'Saving…' : id ? 'Save changes' : 'Create club'} busy={busy} disabled={!loaded} onPress={() => void save()} />}>
     <View style={{ gap: 16 }}>
       <TitleHeader title={id ? 'Edit club' : 'Create a club'} subtitle={id ? 'Admins can change these details.' : 'You will be the owner and can invite friends.'} />
       {!profile?.name.trim() && <Notice>Add your name in your profile so members know who you are.</Notice>}
@@ -56,7 +66,8 @@ export default function ClubEditor() {
       </View>
       <Field label="Short description (optional)" value={description} onChangeText={setDescription} maxLength={160} placeholder="Build small projects together" error={tried ? errors.description : undefined} />
       <Field label="Rules (optional)" value={rules} onChangeText={setRules} maxLength={2000} multiline placeholder={'Be kind and respectful.\nNo spam.'} style={{ minHeight: 110, textAlignVertical: 'top' }} error={tried ? errors.rules : undefined} />
-      {!!error && <Notice error>{error}</Notice>}
+      <LoadError error={error} loaded={loaded} />
+      {!loaded && error === NOT_LOADED && !offline && <Button title="Try again" secondary onPress={() => setAttempt(n => n + 1)} />}
     </View>
   </Screen>;
 }

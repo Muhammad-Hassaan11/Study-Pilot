@@ -2,10 +2,11 @@ import { useCallback, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { Button, Dialog, Notice, Screen, Touch, Txt } from '@/components/ui';
+import { Button, Dialog, LoadError, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { TitleHeader } from '@/components/title-header';
 import { useStudyTheme } from '@/theme/provider';
 import { Mci, type MciName } from '@/features/wellness/icons';
+import { loadError } from '@/lib/network';
 import { useClubs } from '@/features/clubs/provider';
 import { canManage, fileSize, type ClubFile, type ClubProfile } from '@/features/clubs/model';
 import { discard, mediaUrls, pickFile, purge, upload, verifyFile } from '@/features/clubs/media';
@@ -18,7 +19,7 @@ export default function ClubFiles() {
   const [club, setClub] = useState<ClubProfile | null>(null), [files, setFiles] = useState<ClubFile[] | null>(null), [busy, setBusy] = useState(''), [error, setError] = useState(''), [removing, setRemoving] = useState<ClubFile | null>(null);
   const load = useCallback(async () => {
     try { const [c, list] = await Promise.all([clubs.request<ClubProfile>('read', { club: id }), clubs.request<ClubFile[]>('files', { club: id })]); setClub(c); setFiles(list); setError(''); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(loadError(e)); }
   }, [id, clubs]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   async function add() {
@@ -44,10 +45,10 @@ export default function ClubFiles() {
     catch (e) { setError((e as Error).message); }
   }
   const admin = canManage(club?.role);
-  return <Screen tab="Clubs" decorated={false} footer={<Button title={busy || '+ Add file'} busy={!!busy} onPress={() => void add()} />}>
+  return <Screen tab="Clubs" decorated={false} footer={<Button needsInternet title={busy || '+ Add file'} busy={!!busy} onPress={() => void add()} />}>
     <View style={{ gap: 14 }}>
       <TitleHeader title="Files" subtitle={club ? `${club.name} · PDF, Word, slides, sheets, images` : 'Shared files'} />
-      {!!error && <Notice error>{error}</Notice>}
+      <LoadError error={error} loaded={!!files} />
       {files && !files.length && <Notice>No files yet. Share chord sheets, guides or rules (up to 10 MB each).</Notice>}
       {!!files?.length && <View style={{ backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16 }}>
         {files.map((f, i) => <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
@@ -60,7 +61,7 @@ export default function ClubFiles() {
       </View>}
     </View>
     <Dialog visible={!!removing} title={`Remove ${removing?.title ?? 'file'}?`} onClose={() => setRemoving(null)} actions={<View style={{ gap: 10 }}>
-      <Button title="Remove" danger onPress={() => removing && void remove(removing)} /><Button title="Keep" secondary onPress={() => setRemoving(null)} />
+      <Button needsInternet title="Remove" danger onPress={() => removing && void remove(removing)} /><Button title="Keep" secondary onPress={() => setRemoving(null)} />
     </View>}>It is removed for every member.</Dialog>
   </Screen>;
 }

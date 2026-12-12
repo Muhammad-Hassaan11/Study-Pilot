@@ -3,7 +3,7 @@ import { ScrollView, Share, View } from 'react-native';
 import * as Linking from 'expo-linking';
 import { randomUUID } from 'expo-crypto';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Button, Dialog, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
+import { Button, Dialog, Field, LoadError, Screen, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
@@ -11,6 +11,7 @@ import { Mci, type MciName } from '@/features/wellness/icons';
 import { useFoundation } from '@/features/foundation/provider';
 import { usePlannerClock } from '@/features/planner/clock';
 import { useTopicSignals } from '@/lib/realtime/room-signals';
+import { loadError } from '@/lib/network';
 import { useClubs } from '@/features/clubs/provider';
 import { CLUB_CATEGORIES, canManage, categoryOf, untilText, type ClubPost, type ClubProfile } from '@/features/clubs/model';
 import { ClubAvatar, ClubCover, PostMedia, SectionTitle, eventTime, useClash } from '@/features/clubs/components';
@@ -28,13 +29,13 @@ export default function Club() {
     try {
       const [profile, latest] = await Promise.all([clubs.request<ClubProfile>('read', { club: id }), clubs.request<ClubPost[]>('posts', { club: id })]);
       setClub(profile); setPosts(latest.slice(0, 10)); setError('');
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(loadError(e)); }
   }, [id, clubs]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   useTopicSignals(id ? ['mobile-club:' + id] : [], ['mobile_clubs', 'mobile_club_members', 'mobile_club_events', 'mobile_club_posts', 'mobile_club_challenges', 'mobile_club_messages'], () => { void load(); });
   const clash = useClash(club?.nextEvent ?? null);
 
-  if (!club) return <Screen tab="Clubs" decorated={false}><View style={{ gap: 12 }}>{error ? <><Notice error>{error}</Notice><Button title="Back to clubs" secondary onPress={() => router.replace('/clubs' as never)} /></> : <Txt variant="muted">Opening club…</Txt>}</View></Screen>;
+  if (!club) return <Screen tab="Clubs" decorated={false}><View style={{ gap: 12 }}>{error ? <><LoadError error={error} loaded={false} /><Button title="Back to clubs" secondary onPress={() => router.replace('/clubs' as never)} /></> : <Txt variant="muted">Opening club…</Txt>}</View></Screen>;
   const info = CLUB_CATEGORIES[categoryOf(club.category)], admin = canManage(club.role), next = club.nextEvent;
 
   async function invite() {
@@ -131,7 +132,7 @@ export default function Club() {
         </View>
         {!!clash && <Txt numberOfLines={1} style={{ fontSize: 11, color: colors.danger }}>⚠ {clash}</Txt>}
       </Touch>}
-      {!!error && <Notice error>{error}</Notice>}
+      <LoadError error={error} loaded={true} />
       <SectionTitle title="Showcase" action={posts.length ? 'See all' : undefined} onPress={() => go('/club-showcase', id)} />
       {posts.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
         {posts.map(post => <Touch key={post.id} label={`Open ${post.title} by ${post.authorName}`} onPress={() => go('/club-post-view', id, { post: post.id })} style={{ width: 236, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 16, padding: 8, gap: 8 }}>
@@ -146,7 +147,7 @@ export default function Club() {
     </View>
     <Dialog visible={dialog === 'pinned'} title="Pinned" onClose={() => setDialog('')} actions={<View style={{ gap: 10 }}>
       {admin && <Field label="Pinned note for everyone" value={pin} onChangeText={setPin} maxLength={300} multiline placeholder="Practice moved to Friday this week" />}
-      {admin && <Button title={pin.trim() ? 'Save pinned note' : 'Remove pinned note'} busy={busy} disabled={!pin.trim() && !club.pinned} onPress={() => void savePin()} />}
+      {admin && <Button needsInternet title={pin.trim() ? 'Save pinned note' : 'Remove pinned note'} busy={busy} disabled={!pin.trim() && !club.pinned} onPress={() => void savePin()} />}
       <Button title="Close" secondary onPress={() => setDialog('')} />
     </View>}>{club.pinned ? `${club.pinned.text}${club.pinned.by ? `\n\nPinned by ${club.pinned.by}` : ''}` : admin ? 'Pin a short note that every member sees first.' : 'Nothing pinned right now.'}</Dialog>
     <Dialog visible={dialog === 'rules'} title="Club rules" onClose={() => setDialog('')} actions={<View style={{ gap: 10 }}>
@@ -156,11 +157,11 @@ export default function Club() {
     <Dialog visible={dialog === 'menu'} title={club.name} onClose={() => setDialog('')} actions={<View style={{ gap: 10 }}>
       <Button title="Members" secondary onPress={() => { setDialog(''); go('/club-members', id); }} />
       {admin && <Button title="Edit club" secondary onPress={() => { setDialog(''); go('/club-editor', id); }} />}
-      {admin && <Button title={club.coverPath ? 'Change cover' : 'Add cover photo'} secondary busy={busy} onPress={() => void setImage('cover')} />}
-      {admin && <Button title={club.avatarPath ? 'Change club photo' : 'Add club photo'} secondary busy={busy} onPress={() => void setImage('avatar')} />}
-      {admin && !!club.coverPath && <Button title="Remove cover photo" secondary onPress={() => void setImage('cover', true)} />}
-      {admin && !!club.avatarPath && <Button title="Remove club photo" secondary onPress={() => void setImage('avatar', true)} />}
-      <Button title={club.muted ? 'Unmute notifications' : 'Mute notifications'} secondary onPress={() => { setDialog(''); void mute(); }} />
+      {admin && <Button needsInternet title={club.coverPath ? 'Change cover' : 'Add cover photo'} secondary busy={busy} onPress={() => void setImage('cover')} />}
+      {admin && <Button needsInternet title={club.avatarPath ? 'Change club photo' : 'Add club photo'} secondary busy={busy} onPress={() => void setImage('avatar')} />}
+      {admin && !!club.coverPath && <Button needsInternet title="Remove cover photo" secondary onPress={() => void setImage('cover', true)} />}
+      {admin && !!club.avatarPath && <Button needsInternet title="Remove club photo" secondary onPress={() => void setImage('avatar', true)} />}
+      <Button needsInternet title={club.muted ? 'Unmute notifications' : 'Mute notifications'} secondary onPress={() => { setDialog(''); void mute(); }} />
       <Button title="Close" secondary onPress={() => setDialog('')} />
     </View>}>Leave or delete the club from Members.</Dialog>
   </Screen>;

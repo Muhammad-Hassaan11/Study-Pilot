@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, TextInput, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { useOffline } from '@/lib/offline/connectivity';
+import { useOffline } from '@/lib/network';
 import { aiRequest } from '@/features/ai/client';
 import { useWardrobe } from '@/features/wardrobe/store';
 import { missingForOutfits, ruleOutfits, scoreOutfit } from '@/features/wardrobe/scoring';
@@ -30,7 +30,7 @@ export default function WardrobeStylist() {
       setIdeas(r); setNote(r.length ? why : 'No new combinations left — add more clothes for more ideas.');
     };
     try {
-      if (offline) return fallback('Offline: these are the best matches by colour and occasion rules.');
+      if (offline) return fallback('These are the best matches by colour and occasion rules.');
       const items = s.items.map(i => ({ id: i.id, name: i.name, category: i.category, color: i.colorName, occasions: i.occasions, seasons: i.seasons }));
       const r = await aiRequest<{ outfits: Idea[] }>({ action: 'wardrobe-recommend', id: randomUUID(), occasion, text: text.trim(), items, avoid: shown.current });
       if (!r.outfits.length) return fallback('The stylist had no new ideas, so here are the best matches by rules.');

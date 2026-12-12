@@ -1,5 +1,17 @@
 # 030 Quiet offline UI
 
+> ## Owner decision, 2026-12-12. This replaces everything below that differs.
+> Picture: [offline-quiet.png](offline-quiet.png)
+>
+> 1. **One small strip for the whole app.** While offline, every screen, the Overview included, shows the same thin strip at the very top, under the phone's status bar: 24 pt high, quiet neutral background, small text that moves slowly from right to left (about 30 pt a second). Text: "You're offline · Your work is saved on this phone". No red, no icon, no button.
+> 2. It lives in one place in the root layout. No screen builds its own offline line. It replaces the `NeedsInternet` strip for some screens (REQ-OFF-020 to 026) and the rule that the Overview shows nothing (REQ-OFF-050).
+> 3. When the connection returns the strip disappears. No "Back online" message.
+> 4. With Reduce Motion on, the text stands still. The screen reader says it once when the phone goes offline, not on every screen.
+> 5. **Sync errors are never shown on any screen.** No sync badge, no "waiting to sync", no red box. Retrying is silent. The only place with sync details is Settings → Sync status. If changes really could not be saved to the account (not a network problem), that page says so, because hiding it there would hide lost work.
+> 6. Network errors never show as red boxes. Red stays for real mistakes, such as a wrong password.
+> 7. Buttons that need the internet stay off while offline with a small grey line, for example "Needs internet. Your text is kept." A page with nothing saved shows one quiet sentence.
+> 8. Do not promise that chat messages send by themselves: they do not. The user sends again when online.
+
 ## Problem
 
 When the device is offline, many screens show large red error boxes at the same time: one network error per feature, plus separate sync errors. The app looks broken, even though most features work from local data.

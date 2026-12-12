@@ -3,6 +3,7 @@ import { markBoot, markBootPainted, usePerfReport } from '@/lib/perf';
 import { JournalProvider } from '@/features/journal/provider';
 import { WellnessProvider } from '@/features/wellness/provider';
 import { AccountTrackerGuard } from '@/features/activities/context';
+import { ActivityAutoDetectHost } from '@/features/activities/use-auto-detect';
 import { HisaabProvider } from '@/features/hisaab/provider';
 import { ShareToCareer } from '@/features/career/share';
 import { PlannerReminderScheduler } from '@/features/planner/reminder-provider';
@@ -25,6 +26,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { FoundationProvider, useFoundation } from '@/features/foundation/provider';
 import { StudyTheme, useStudyTheme } from '@/theme/provider';
 import { Button, Screen, Txt, Notice } from '@/components/ui';
+import { OfflineStrip } from '@/components/offline-strip';
 import { PlannerProvider } from '@/features/planner/provider';
 import { CoursesProvider } from '@/features/courses/provider';
 import { openOfflineDatabase } from '../lib/offline/database';
@@ -59,7 +61,7 @@ export default function RootLayout() {
   if(!fontsLoaded&&!fontError)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
   if(databaseError)return <SafeAreaProvider><Screen><View style={{flex:1,justifyContent:'center',gap:20}}><Txt variant="title">Local storage is unavailable</Txt><Notice error>{databaseError} Your existing data has not been reset.</Notice><Button title="Try again" onPress={()=>{setDatabaseError('');setDatabaseAttempt(value=>value+1);}}/></View></Screen></SafeAreaProvider>;
   if(!databaseReady)return <View style={{flex:1,backgroundColor:'#FAFAF4',justifyContent:'center'}}><ActivityIndicator color="#103747"/></View>;
-  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><WellnessProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><ClubsProvider><HisaabProvider><StudyProvider><WardrobeProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><AppRoutes/></WardrobeProvider></StudyProvider></HisaabProvider></ClubsProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></WellnessProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><FoundationProvider><StudyTheme><NavigationPreferencesProvider><CoursesProvider><PlannerProvider><GradingProvider><NotesProvider><JournalProvider><WellnessProvider><CareerProvider><RoomsProvider><CollaborationProvider><NotificationsProvider><ClubsProvider><HisaabProvider><StudyProvider><WardrobeProvider><PlannerReminderScheduler/><OfflineSyncLifecycle/><OfflineStrip><AppRoutes/></OfflineStrip></WardrobeProvider></StudyProvider></HisaabProvider></ClubsProvider></NotificationsProvider></CollaborationProvider></RoomsProvider></CareerProvider></WellnessProvider></JournalProvider></NotesProvider></GradingProvider></PlannerProvider></CoursesProvider></NavigationPreferencesProvider></StudyTheme></FoundationProvider></SafeAreaProvider>;
 }
 function AppRoutes(){
   const {loading,error,retry,account,cached}=useFoundation();
@@ -76,6 +78,7 @@ function AppRoutes(){
     <Stack.Protected guard={account?.kind==='google'}>
       <Stack.Screen name="sync-status"/>
       <Stack.Screen name="activities"/>
+      <Stack.Screen name="lms"/>
       <Stack.Screen name="ai-planner"/><Stack.Screen name="wardrobe"/><Stack.Screen name="wardrobe-items"/><Stack.Screen name="wardrobe-add"/><Stack.Screen name="wardrobe-review"/><Stack.Screen name="wardrobe-item"/><Stack.Screen name="wardrobe-outfit"/><Stack.Screen name="wardrobe-outfits"/><Stack.Screen name="wardrobe-stylist"/><Stack.Screen name="wardrobe-colors"/><Stack.Screen name="wardrobe-insights"/><Stack.Screen name="ai-items"/><Stack.Screen name="focus"/><Stack.Screen name="overview"/><Stack.Screen name="workspace"/><Stack.Screen name="settings"/>
       <Stack.Screen name="rooms"/><Stack.Screen name="room"/><Stack.Screen name="room-activity"/>
       <Stack.Screen name="room-chat"/><Stack.Screen name="room-library"/><Stack.Screen name="room-reminders"/>
@@ -96,5 +99,5 @@ function AppRoutes(){
       <Stack.Screen name="period-editor" options={{gestureEnabled:false}}/>
     </Stack.Protected>
     <Stack.Screen name="+not-found"/>
-  </Stack><AccountTrackerGuard/>{account?.kind==='google'&&<ShareToCareer/>}</View></ThemeProvider>;
+  </Stack><AccountTrackerGuard/><ActivityAutoDetectHost/>{account?.kind==='google'&&<ShareToCareer/>}</View></ThemeProvider>;
 }

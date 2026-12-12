@@ -148,7 +148,7 @@ export function RouteMap({
             backgroundColor: '#ffffffdd',
           }}
         >
-          {unavailable || !TILE_URL ? 'Map tiles unavailable · ' : ''}{TILE_ATTRIBUTION}
+          {!TILE_URL ? 'Map tiles unavailable · ' : unavailable ? 'Map not loaded · ' : ''}{TILE_ATTRIBUTION}
         </Text>
       )}
     </View>

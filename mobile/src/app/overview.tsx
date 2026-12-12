@@ -17,7 +17,6 @@ import { addDays, localParts } from '@/features/planner/time';
 import { useClubs } from '@/features/clubs/provider';
 import type { ClubEvent } from '@/features/clubs/model';
 import { useNotifications } from '@/features/rooms/notifications';
-import { OverviewOfflineStatus } from '@/features/study/offline-status';
 import { greeting, keepAnEye, laterThisWeek, nextClass } from '@/features/overview/select';
 import { NoTimetable, Ticket } from '@/features/overview/ticket';
 import { AskBar } from '@/features/overview/ask-bar';
@@ -54,7 +53,7 @@ export default function Overview() {
   const nextCourse = course(next?.occurrence.courseId);
 
   return (
-    <Screen tab="Overview" footer={<OverviewOfflineStatus footer />} overlay={<UnlockToast />}>
+    <Screen tab="Overview" overlay={<UnlockToast />}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 }}>
         <CapLogo size={36} /><Txt variant="brand" numberOfLines={1} style={{ flex: 1, fontSize: 20 }}>Kaivo</Txt>
         <Touch label={`Notifications, ${unread} unread`} onPress={() => router.push('/notifications')} style={{ minHeight: 48, alignItems: 'center' }}><Icon name="bell" size={22} />{unread > 0 && <View style={{ position: 'absolute', top: 8, right: 8, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger }} />}</Touch>
@@ -65,7 +64,6 @@ export default function Overview() {
       </Txt>
 
       <View style={{ gap: 18 }}>
-        <OverviewOfflineStatus />
         <PlannerNotice />
         {planner.loading && <ActivityIndicator />}
         {planner.ready && (next

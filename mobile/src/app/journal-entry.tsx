@@ -7,7 +7,6 @@ import {Button,Dialog,Field,Notice,PageHeader,Screen,Touch,Txt} from '@/componen
 import {Icon} from '@/components/icon';
 import {useJournal} from '@/features/journal/provider';
 import type {JournalEntry,JournalDraft} from '@/features/journal/model';
-import {syncProblem} from '@/features/journal/view';
 import {useCourses} from '@/features/courses/provider';
 import {useFoundation} from '@/features/foundation/provider';
 import {localParts} from '@/features/planner/time';
@@ -67,14 +66,14 @@ function Editor({entry,start}:{entry?:JournalEntry;start:Start}){
   </ScrollView>
   <NoteEditor ref={editor} initialHTML={initialHTML} colors={colors} placeholder="Start anywhere. This page is yours." onReady={()=>setReady(true)} onSelection={setActive} onChange={value=>update({body:saveNoteHTML(value)})} onLink={url=>void openLink(url)}/>
  </View>
- <DatePickerField label="Entry date" value={draft.date} onChange={date=>update({date})}/>
+ <DatePickerField label="Entry date" years={{back:10}} value={draft.date} onChange={date=>update({date})}/>
  <View style={{gap:10}}>
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{details.map(d=>{const on=open===d.key;return <Touch key={d.key} label={`${d.text}${on?', open':''}`} selected={on} onPress={()=>setOpen(on?'':d.key)} style={{minHeight:40,borderRadius:20,paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderColor:on?colors.accent:colors.border,backgroundColor:on?colors.mint:colors.surface,maxWidth:'100%'}}><Mci name={d.icon} size={15} color={colors.ink}/><Txt numberOfLines={1} style={{fontSize:13,flexShrink:1}}>{d.text}</Txt></Touch>;})}</View>
   {open==='attachment'&&<Attachments value={draft.attachments} onChange={attachments=>update({attachments})}/>}
   {open==='course'&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[{id:'',name:'No course'},...courses.data.courses.filter(c=>!c.archived)].map(c=>{const on=draft.courseId===c.id;return <Touch key={c.id||'none'} label={`${c.name}${on?', selected':''}`} selected={on} onPress={()=>update({courseId:c.id})} style={{minHeight:38,borderRadius:19,paddingHorizontal:12,flexDirection:'row',alignItems:'center',gap:6,borderWidth:1,borderColor:on?colors.accent:colors.border,backgroundColor:on?colors.mint:colors.surface,maxWidth:'100%'}}>{on&&<Icon name="check" size={13} color={colors.success}/>}<Txt numberOfLines={1} style={{fontSize:13,flexShrink:1}}>{c.name}</Txt></Touch>;})}</View>}
   {open==='tags'&&<Field label="Tags" hint="Separate with commas. Add gym or wellness to show it under Wellness." placeholder="exams, friends, gym" value={draft.tags.join(', ')} onChangeText={value=>update({tags:value.split(',').map(t=>t.trim())})}/>}
  </View>
- {!!error&&<Notice error>{error}</Notice>}<Txt variant="small">{busy?'Saving…':status}{journal.pending?' · Pending sync':''}</Txt>{syncProblem(journal.syncMessage)&&<Txt variant="small" style={{color:colors.danger}}>{journal.syncMessage}</Txt>}
+ {!!error&&<Notice error>{error}</Notice>}<Txt variant="small">{busy?'Saving…':status}</Txt>
  <View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title="Save draft" secondary busy={busy} onPress={()=>void save(true)}/></View><View style={{flex:1}}><Button title="Save entry" busy={busy} onPress={()=>void save(false)}/></View></View>
  {entry&&<Button title="Delete entry" secondary onPress={()=>setRemove(true)}/>}</View>
  <Dialog visible={remove} title="Delete this entry?" onClose={()=>setRemove(false)} actions={<View style={{gap:10}}><Button title="Confirm delete" danger onPress={()=>{if(timer.current)clearTimeout(timer.current);setDirty(false);void journal.remove(id,openedRevision.current).then(()=>router.dismissTo('/journal' as never)).catch(e=>{setError(e.message);setRemove(false);});}}/><Button title="Keep entry" secondary onPress={()=>setRemove(false)}/></View>}>This removes the entry and its attachments when your devices sync.</Dialog>

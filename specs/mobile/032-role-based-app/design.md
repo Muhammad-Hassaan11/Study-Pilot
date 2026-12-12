@@ -99,7 +99,7 @@ The previews use dummy data only.
 
 ### 5.1 Teacher Overview
 
-1. **Role chip** "TEACHER" (mint), then "Good morning, **Ms Meerab.**" with the name in focus colour.
+1. **Role chip** "TEACHER" (mint), then "Good morning, **Teacher A.**" with the name in focus colour.
 2. **Ticket** (shared component with the student Overview):
    - Left side (accent): "YOU TEACH NEXT · CSC-105 LAB", the course name, "Section … · 45 students", then TIME / ROOM / ENDS.
    - Stub (gold): "IN 40 MIN" and a dark pill "QR attend ›".
@@ -121,7 +121,7 @@ The previews use dummy data only.
 ### 5.2 Teaching hub
 
 - Title "Teaching".
-- **LMS strip:** `#F2FBF5` with a mintStrong border: "🔗 SHU LMS · teacher access in 3 courses". Hidden when the LMS is not connected.
+- **LMS strip:** `#F2FBF5` with a mintStrong border: "🔗 University LMS · teacher access in 3 courses". Hidden when the LMS is not connected.
 - **Create card** (accent): a gold "+" circle, "Create for a class", and "Assignment, quiz or project".
 - **3×2 tile grid** of 40 pt icon squares with labels: Timetable, Attendance, Office hours, Meetings, Conferences, Announce.
 - **My classes:** rows with the course, then "day time · room · students", and a chevron.

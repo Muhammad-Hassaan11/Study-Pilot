@@ -74,7 +74,7 @@ test('validation, dirty protection, offline failure and retry at 320px', async (
   await page.getByRole('textbox', { name: 'Credits (optional)', exact: true }).fill('0.25');
   await context.setOffline(true);
   await button(page, 'Save course').click();
-  await expect(page.getByText('You are offline.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Needs internet. Your draft is kept here.', { exact: false })).toBeVisible();
   await context.setOffline(false);
   await button(page, 'Save course').click();
   await expect(page.getByText('Course saved.', { exact: true })).toBeVisible();

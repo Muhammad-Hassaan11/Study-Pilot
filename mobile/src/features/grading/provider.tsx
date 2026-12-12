@@ -25,6 +25,8 @@ import { gradingKey, applyGradingChange } from "./model";
 import { cacheDomainSnapshot, readCachedDomain } from '@/lib/offline/cache';
 import { refreshOfflineDomain, saveOfflineChange } from '@/lib/offline/sync-runtime';
 import { onOfflineChange } from '@/lib/offline/sync-session';
+import { refreshError } from '@/lib/network';
+import { DRAFT_KEPT, OFFLINE_DRAFT, serverError } from '@/lib/network-error';
 
 type State = {
   data: GradingData;
@@ -104,9 +106,7 @@ function OwnedGrading({
           .eq("owner", owner)
           .maybeSingle();
         if (result.error)
-          throw new Error(
-            "Grading could not be loaded. Check your connection and that the mobile grading migration is installed.",
-          );
+          throw serverError(result.error, result.status, "Grading could not be loaded. Try again later.");
         data = parseGrading(
           result.data ? JSON.stringify(result.data.document) : null,
           owner,
@@ -123,10 +123,7 @@ function OwnedGrading({
         setState((old) => ({
           ...old,
           loading: false,
-          error:
-            error instanceof Error
-              ? error.message
-              : "Grading could not be loaded.",
+          error: refreshError(error, old.ready),
         }));
     }
   }, [owner, device, publish]);
@@ -163,9 +160,7 @@ function OwnedGrading({
     if (!owner || !alive.current)
       throw new Error("Your account changed. Reopen the course.");
     if (Platform.OS === "web" && !navigator.onLine)
-      throw new Error(
-        "You are offline. Your draft is kept here; reconnect before saving.",
-      );
+      throw new Error(OFFLINE_DRAFT);
     busy.current = true;
     sequence.current++;
     try {
@@ -190,10 +185,13 @@ function OwnedGrading({
         if (!supabase) throw new Error("Account storage is unavailable.");
         const result = await supabase.rpc("mutate_mobile_grading", { change });
         if (result.error)
-          throw new Error(
+          throw serverError(
+            result.error,
+            result.status,
             result.error.code === "40001"
               ? "Your grading changed elsewhere. Reload saved data, review your draft, then save again."
-              : "The change could not be saved. Your draft is kept here. Check your connection and retry.",
+              : "The change could not be saved. Your draft is kept here.",
+            DRAFT_KEPT,
           );
         data = parseGrading(JSON.stringify(result.data), owner);
       }

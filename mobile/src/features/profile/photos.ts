@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { supabase } from '@/lib/supabase';
+import { isNetworkError, serverError, UNREACHABLE } from '@/lib/network-error';
 import { pickImage, putFile, discard } from '../clubs/media';
 
 // Photo URLs by user id. A user's photo is only returned to people who share a club or room
@@ -16,7 +17,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error('Sign in with Google to use profile photos.');
   const { data, error } = await supabase.functions.invoke('mobile-profile-photo', { body });
   if (error) {
-    let message = 'Photo could not load. Check your connection and retry.';
+    let message = isNetworkError(error) ? UNREACHABLE : 'Your photo could not be changed. Try again later.';
     try { const detail = await (error as { context?: Response }).context?.json(); if (typeof detail?.error === 'string') message = detail.error; } catch { /* keep the generic message */ }
     throw new Error(message);
   }
@@ -59,14 +60,14 @@ export function forgetAllPhotos() { cache.clear(); notify(); }
 export type MyPhoto = { photoPath: string | null; useGoogle: boolean; googleUrl: string | null };
 export async function myPhoto(): Promise<MyPhoto> {
   if (!supabase) throw new Error('Sign in with Google to use profile photos.');
-  const { data, error } = await supabase.rpc('mobile_profile_api', { action: 'me', args: {} });
-  if (error) throw new Error(error.message);
+  const { data, error, status } = await supabase.rpc('mobile_profile_api', { action: 'me', args: {} });
+  if (error) throw serverError(error, status);
   return data as MyPhoto;
 }
 async function profileAction<T>(action: string, args: Record<string, unknown> = {}) {
   if (!supabase) throw new Error('Sign in with Google to use profile photos.');
-  const { data, error } = await supabase.rpc('mobile_profile_api', { action, args });
-  if (error) throw new Error(error.message);
+  const { data, error, status } = await supabase.rpc('mobile_profile_api', { action, args });
+  if (error) throw serverError(error, status);
   return data as T;
 }
 

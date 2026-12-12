@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Switch, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { Button, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
+import { Button, Field, LoadError, Screen, Touch, Txt } from '@/components/ui';
 import { TitleHeader } from '@/components/title-header';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
 import { Mci, type MciName } from '@/features/wellness/icons';
+import { loadError } from '@/lib/network';
 import { useClubs } from '@/features/clubs/provider';
 import { fileSize, validatePost, type ClubPost, type ClubProfile } from '@/features/clubs/model';
 import { discard, pickPhoto, pickVideo, purge, upload, videoThumbnail, type LocalMedia } from '@/features/clubs/media';
@@ -19,7 +20,7 @@ export default function ClubPostEditor() {
   const [title, setTitle] = useState(''), [caption, setCaption] = useState(''), [entry, setEntry] = useState(!!challengeParam);
   const [busy, setBusy] = useState(''), [error, setError] = useState(''), [tried, setTried] = useState(false);
   const postId = useRef(randomUUID()), operation = useRef(randomUUID()), mounted = useRef(true);
-  useEffect(() => { void clubs.request<ClubProfile>('read', { club: id }).then(setClub).catch(e => setError((e as Error).message)); }, [id, clubs]);
+  useEffect(() => { void clubs.request<ClubProfile>('read', { club: id }).then(setClub).catch(e => setError(loadError(e))); }, [id, clubs]);
   useEffect(() => () => { mounted.current = false; }, []);
   useEffect(() => () => { discard(media); discard(thumb); }, [media, thumb]);
   const challenge = club?.challenge && (!challengeParam || club.challenge.id === challengeParam) ? club.challenge : null;
@@ -56,7 +57,7 @@ export default function ClubPostEditor() {
     } finally { if (mounted.current) setBusy(''); }
   }
   const modes: [Mode, string, MciName][] = [['photo', 'Photo', 'image-outline'], ['video', 'Video', 'video-outline'], ['text', 'Tip', 'format-quote-open']];
-  return <Screen tab="Clubs" decorated={false} footer={<Button title={busy || 'Share with the club'} busy={!!busy} onPress={() => void share()} />}>
+  return <Screen tab="Clubs" decorated={false} footer={<Button needsInternet title={busy || 'Share with the club'} busy={!!busy} onPress={() => void share()} />}>
     <View style={{ gap: 14 }}>
       <TitleHeader title="New post" subtitle={club?.name ?? 'Share with the club'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -85,7 +86,7 @@ export default function ClubPostEditor() {
         <View style={{ flex: 1, minWidth: 0 }}><Txt numberOfLines={1} style={{ fontSize: 14, fontFamily: fonts.semibold }}>Enter “{challenge.title}”</Txt><Txt variant="small" style={{ fontSize: 11 }}>Weekly challenge entry</Txt></View>
         <Switch value={entry} onValueChange={setEntry} accessibilityLabel="Enter the weekly challenge" />
       </View>}
-      {!!error && <Notice error>{error}</Notice>}
+      <LoadError error={error} loaded={true} />
     </View>
   </Screen>;
 }

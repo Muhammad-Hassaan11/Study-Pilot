@@ -1,6 +1,6 @@
 import { AIUnavailable } from '@/features/ai/unavailable';
-import { useOffline } from '@/lib/offline/connectivity';
-import { getNetworkStateAsync } from 'expo-network';
+import { isOnline, useOffline } from '@/lib/network';
+import { UNREACHABLE } from '@/lib/network-error';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, ScrollView, Switch, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -70,9 +70,16 @@ function Chat({owner}:{owner:string}){
  },[pending,base,reload,courses,planner,unavailable]);
  async function retryService(){
   if(retrying.current)return;retrying.current=true;setChecking(true);
-  try{const network=await getNetworkStateAsync();if(network.isConnected===false||network.isInternetReachable===false)throw new Error('Reconnect to use AI.');const [,cap]=await Promise.all([reload(),aiCapabilities<typeof caps>()]);if(alive.current){setCaps(cap);setServiceFailed(false);setError('');}}
+  try{if(!(await isOnline()))throw new Error(UNREACHABLE);const [,cap]=await Promise.all([reload(),aiCapabilities<typeof caps>()]);if(alive.current){setCaps(cap);setServiceFailed(false);setError('');}}
   catch{if(alive.current)setServiceFailed(true);}finally{retrying.current=false;if(alive.current)setChecking(false);}
  }
+ // Back online: a first load that failed for lack of a connection is tried again by itself.
+ const retryLatest=useRef(retryService);
+ useEffect(()=>{retryLatest.current=retryService;});
+ useEffect(()=>{if(!offline&&serviceFailed)void retryLatest.current();
+  // Only a change of connection starts this, not every failure.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[offline]);
  async function refreshRecords(){await Promise.all([courses.refresh(),planner.refresh()]);}
  async function complete(result:Message){
   await AsyncStorage.removeItem(base+'.pending');if(!alive.current)return;setPending(null);setDraft('');await reload();await refreshRecords();
@@ -84,7 +91,7 @@ function Chat({owner}:{owner:string}){
   catch(e){if(alive.current)setError((e as Error).message);}finally{busy.current=false;if(alive.current)setStage('');}
  }
  async function sendTurn(turn:Turn,resume=false){
-  if(busy.current&&!resume)return;if(unavailable){setError('You are offline. Your draft is kept here.');return;}
+  if(busy.current&&!resume)return;if(unavailable){setError('Needs internet. Your text is kept.');return;}
   busy.current=true;setStage('Interpreting');setError('');
   try{
    await AsyncStorage.setItem(base+'.pending',JSON.stringify(turn));setPending(turn);
@@ -128,7 +135,7 @@ function Chat({owner}:{owner:string}){
    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingBottom:20,gap:14}} onScroll={e=>{const {layoutMeasurement,contentOffset,contentSize}=e.nativeEvent;nearBottom.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-80;}} scrollEventThrottle={100} onContentSizeChange={()=>{if(unavailable)scroll.current?.scrollTo({y:0,animated:false});else if(nearBottom.current)scroll.current?.scrollToEnd({animated:false});else setNewReply(true);}}>
     {!unavailable&&<Txt variant="label" style={{fontSize:14}}>Tell me what to plan.</Txt>}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{categories.map(c=><Touch key={c.name} label={c.name} selected={category===c.name} disabled={unavailable} onPress={()=>{setCategory(c.name);if(!draft.trim())setDraft(c.prompt);}} style={{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:unavailable||category===c.name?colors.mint:colors.surface,borderColor:colors.border,borderWidth:1,paddingHorizontal:8,borderRadius:24}}><Icon name={c.icon} size={16}/><Txt style={{fontSize:12}}>{c.name}</Txt></Touch>)}</View>
-    {unavailable?<AIUnavailable offline={offline} busy={checking} retry={()=>void retryService()} timetable={()=>router.push('/timetable')}/>:<>
+    {offline?<Txt variant="muted">Connect to the internet to use Kaivo AI.</Txt>:unavailable?<AIUnavailable busy={checking} retry={()=>void retryService()} timetable={()=>router.push('/timetable')}/>:<>
     {!conversation.messages.length&&<Card style={{padding:18,gap:12}}><Txt variant="section">Make a little plan.</Txt><Txt variant="muted">Add classes, tasks, exams and reminders in your own words. Clear instructions save automatically.</Txt><Txt variant="small">Your instructions and relevant planning details are sent to our AI service. Voice recordings are kept privately with this conversation for up to 30 days. Clear the conversation to remove them.</Txt></Card>}
     {!caps.enabled&&ready&&<Notice>AI planner is not available yet. You can use your timetable and deadlines while the service is configured.</Notice>}
     {!ready&&<ActivityIndicator color={colors.accent}/>}
@@ -150,15 +157,15 @@ function Chat({owner}:{owner:string}){
    </ScrollView>
    {newReply&&<Button title="New reply" secondary onPress={()=>{scroll.current?.scrollToEnd({animated:false});nearBottom.current=true;setNewReply(false);}}/>}
    <View style={{paddingHorizontal:16,paddingTop:10,paddingBottom:keyboard?10:12,borderTopWidth:1,borderColor:colors.border,gap:6}}>
-    {recorderState.isRecording||capped?<><Txt accessibilityLiveRegion="polite">{capped?'Recording limit reached. Send the captured instruction or discard it.':`Recording · ${Math.floor(recorderState.durationMillis/1000)}s`}</Txt><View style={{flexDirection:'row',gap:8}}><Button title="Stop and send" disabled={unavailable||!!stage} onPress={()=>void stopRecording(true)}/><Button title="Discard" secondary disabled={!!stage} onPress={()=>void stopRecording(false)}/></View></>:<View style={{flexDirection:'row',alignItems:'center',gap:7}}>
-     <TextInput accessibilityLabel="Your instruction" placeholder={unavailable?"AI will be back shortly":"Tell me what to plan..."} placeholderTextColor={colors.secondary} multiline maxLength={4000} value={draft} editable={!unavailable&&ready&&!stage&&!pending&&!voicePending} onChangeText={setDraft} style={{flex:1,minHeight:48,maxHeight:130,borderRadius:24,borderWidth:1,borderColor:colors.border,paddingHorizontal:14,paddingVertical:12,color:colors.ink,fontFamily:fonts.regular,backgroundColor:colors.surface}}/>
+    {recorderState.isRecording||capped?<><Txt accessibilityLiveRegion="polite">{capped?'Recording limit reached. Send the captured instruction or discard it.':`Recording · ${Math.floor(recorderState.durationMillis/1000)}s`}</Txt><View style={{flexDirection:'row',gap:8}}><Button needsInternet title="Stop and send" disabled={unavailable||!!stage} onPress={()=>void stopRecording(true)}/><Button title="Discard" secondary disabled={!!stage} onPress={()=>void stopRecording(false)}/></View></>:<View style={{flexDirection:'row',alignItems:'center',gap:7}}>
+     <TextInput accessibilityLabel="Your instruction" placeholder={unavailable&&!offline?"AI will be back shortly":"Tell me what to plan..."} placeholderTextColor={colors.secondary} multiline maxLength={4000} value={draft} editable={!unavailable&&ready&&!stage&&!pending&&!voicePending} onChangeText={setDraft} style={{flex:1,minHeight:48,maxHeight:130,borderRadius:24,borderWidth:1,borderColor:colors.border,paddingHorizontal:14,paddingVertical:12,color:colors.ink,fontFamily:fonts.regular,backgroundColor:colors.surface}}/>
      <Touch label="Record instruction" disabled={unavailable||!ready||!caps.voice||!!stage||!!pending||!!voicePending} onPress={()=>void microphone()} style={{height:48,width:48,borderRadius:24,alignItems:'center',backgroundColor:'#FFC35C',opacity:!unavailable&&caps.voice?1:0.35}}><Icon name="mic" color="#103747"/></Touch>
      <Touch label="Send instruction" disabled={unavailable||!draft.trim()||!!stage||!!pending||!!voicePending||!caps.enabled||!ready} onPress={()=>void sendTurn({id:randomUUID(),text:draft.trim(),revision:revision.current,source:'typed',selectedPeriod:courses.selectedPeriod})} style={{height:48,width:48,borderRadius:24,alignItems:'center',backgroundColor:colors.accent,opacity:!unavailable&&draft.trim()&&caps.enabled?1:0.35}}><Icon name="send" color={colors.onAccent}/></Touch>
     </View>}
-    <Txt variant="small" style={{fontSize:10}}>{unavailable?'Voice and chat will return together.':'Type or speak naturally'}{!unavailable&&draft.length?` · ${draft.length}/4,000`:''}</Txt>
+    <Txt variant="small" style={{fontSize:10}}>{offline?'Needs internet. Your text is kept.':unavailable?'Voice and chat will return together.':'Type or speak naturally'}{!unavailable&&draft.length?` · ${draft.length}/4,000`:''}</Txt>
    </View>
   </KeyboardAvoidingView>
   {!keyboard&&<BottomTabs active="AI"/>}
- </View><Dialog visible={clear} title="Clear this conversation?" onClose={()=>setClear(false)} actions={<><Button title="Clear conversation" danger onPress={()=>{setClear(false);stopAudio();void aiState<Conversation>('clear').then(c=>{revision.current=c.revision;setConversation(c);setDraft('');setPending(null);setVoicePending('');return AsyncStorage.multiRemove([base+'.draft',base+'.pending',base+'.voicePending']);}).catch(e=>setError(e.message));}}/><Button title="Keep conversation" secondary onPress={()=>setClear(false)}/></>}>Messages and voice recordings will be removed. Saved classes, tasks, exams and reminders stay in your planner.</Dialog>
+ </View><Dialog visible={clear} title="Clear this conversation?" onClose={()=>setClear(false)} actions={<><Button needsInternet title="Clear conversation" danger onPress={()=>{setClear(false);stopAudio();void aiState<Conversation>('clear').then(c=>{revision.current=c.revision;setConversation(c);setDraft('');setPending(null);setVoicePending('');return AsyncStorage.multiRemove([base+'.draft',base+'.pending',base+'.voicePending']);}).catch(e=>setError(e.message));}}/><Button title="Keep conversation" secondary onPress={()=>setClear(false)}/></>}>Messages and voice recordings will be removed. Saved classes, tasks, exams and reminders stay in your planner.</Dialog>
  <Dialog visible={micDisclosure} title="Speak your instruction" onClose={()=>setMicDisclosure(false)} actions={<><Button title="Continue to microphone" onPress={()=>{setMicDisclosure(false);void AsyncStorage.setItem(base+'.mic-disclosed','true').then(startRecording);}}/><Button title="Use text instead" secondary onPress={()=>setMicDisclosure(false)}/></>}>Stop and send sends your recording for transcription, then saves clear instructions automatically. You can discard before sending. Recordings remain private with this conversation for up to 30 days.</Dialog></View>;
 }

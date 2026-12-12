@@ -4,7 +4,8 @@ import { ActivityIndicator, Animated, Platform, TextInput, View } from 'react-na
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
-import { useOffline } from '@/lib/offline/connectivity';
+import { useOffline } from '@/lib/network';
+import { isNetworkError } from '@/lib/network-error';
 import { aiRequest } from '@/features/ai/client';
 import { useWardrobe } from '@/features/wardrobe/store';
 import { capture, forAi, store as keepPhotos, storeBack, discard, type Shot } from '@/features/wardrobe/photo';
@@ -40,7 +41,7 @@ export default function WardrobeItem() {
           occasions: d.occasions.length ? d.occasions : r.occasions.filter((o): o is Occasion => (OCCASIONS as readonly string[]).includes(o)),
           seasons: r.seasons.length ? r.seasons.filter((o): o is Season => (SEASONS as readonly string[]).includes(o)) : d.seasons }));
         setAi('done');
-      }).catch(e => { setAi('failed'); setAiError(e instanceof Error ? e.message : 'AI could not read the photo.'); });
+      }).catch(e => { if (isNetworkError(e)) { setAi('offline'); return; } setAi('failed'); setAiError(e instanceof Error ? e.message : 'AI could not read the photo.'); });
     }, 0);
     return () => clearTimeout(t);
   }, [shot, offline]);
@@ -97,7 +98,7 @@ export default function WardrobeItem() {
       {(['front', 'back'] as const).map(k => <Chip key={k} label={k === 'front' ? 'Front' : 'Back'} on={side === k} onPress={() => turn(k)} />)}
     </View> : <Btn title={backBusy ? 'Removing background…' : 'Add back photo (optional)'} kind="outline" busy={backBusy} onPress={() => void addBack()} />}
     {ai === 'busy' ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><ActivityIndicator color={W.teal} /><T color={W.muted}>Reading the item…</T></View> : null}
-    {ai === 'offline' ? <Note>You’re offline, so fill in the details yourself. Everything else works offline.</Note> : null}
+    {ai === 'offline' ? <T size={12} color={W.muted}>Fill in the details yourself. Suggestions need internet.</T> : null}
     {ai === 'failed' ? <Note>{aiError} You can fill in the details yourself.</Note> : null}
 
     {existing ? <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

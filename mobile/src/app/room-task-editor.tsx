@@ -50,7 +50,7 @@ function TaskEditor({room,id:existingId,accessible}:{room:Room;id?:string;access
       setRevision(accepted.revision);setBaseline(pending.draft);setSaved(JSON.stringify(draft)===pending.draft);setWarning('');await rooms.refresh();
     }catch(e){setError((e as Error).message);await rooms.refresh();}finally{busy.current=false;setSaving(false);}
   }
-  if(!accessible)return <Screen><PageHeader title="Task unavailable" back={()=>router.back()}/><RoomsNotice/><Notice>Private content is hidden until current membership is verified. Your unsaved draft is retained for a connection retry.</Notice>{guard}</Screen>;
+  if(!accessible)return <Screen><PageHeader title="Task unavailable" back={()=>router.back()}/><RoomsNotice/><Notice>Private content is hidden until current membership is verified. Your unsaved draft is kept.</Notice>{guard}</Screen>;
   if(missing)return <Screen><PageHeader title="Task unavailable" back={()=>router.back()}/><Notice>This task is unavailable and cannot be recreated by saving an old draft.</Notice>{guard}</Screen>;
   return <Screen><PageHeader title={existingId?'Edit task':'Add task'} back={()=>router.back()} onCancel={()=>router.back()}/><View style={{gap:18}}>
     <Field ref={input=>{fields.current.title=input;}} label="Task title" value={draft.title} error={errors.title} editable={!saving} onChangeText={title=>change({title})}/>
@@ -58,10 +58,10 @@ function TaskEditor({room,id:existingId,accessible}:{room:Room;id?:string;access
     <Choices label="Status" value={draft.status} disabled={saving} options={statuses.map(s=>({id:s,name:s}))} onChange={status=>change({status:status as TaskStatus})}/>
     <TimeFields value={draft} disabled={saving} errors={errors} register={(name,input)=>{fields.current[name]=input;}} onChange={change}/>
     {current?.status==='Done'&&<Notice>Completed by {room.members.find(m=>m.id===current.completedBy)?.name||'Former member'}. Credited owner: {room.members.find(m=>m.id===current.creditedOwner)?.name||(current.creditedOwner?'Former member':'Unassigned')}. Changing the owner does not rewrite completion credit.</Notice>}
-    {!!error&&<><Notice error>{error}</Notice><Button title="Retry last save" secondary busy={saving} onPress={()=>void retrySave()}/><Button title="Reload saved data (keep draft)" secondary onPress={()=>void rooms.refresh()}/></>}
+    {!!error&&<><Notice error>{error}</Notice><Button needsInternet title="Retry last save" secondary busy={saving} onPress={()=>void retrySave()}/><Button title="Reload saved data (keep draft)" secondary onPress={()=>void rooms.refresh()}/></>}
     {conflict&&current&&<Card style={{padding:16,gap:12}}><Txt variant="label">Current saved values</Txt><Txt>{current.title} · {current.status}</Txt><Txt>{exactDue(current.due,current.timezone)}</Txt><Txt>Owner: {room.members.find(m=>m.id===current.owner)?.name||'Unassigned'}</Txt><Notice>Your draft is unchanged. Review these values before saving over them.</Notice><Button title="Use my draft with this revision" secondary onPress={()=>{setRevision(current.revision);attempt.current=null;setError('');}}/></Card>}
     {saved&&<Notice>Task saved.</Notice>}
-    <Button title={saving?'Saving…':'Save task'} busy={saving} disabled={conflict||(saved&&baseline===JSON.stringify(draft))} onPress={()=>void save()}/>
+    <Button needsInternet="Needs internet. Your text is kept." title={saving?'Saving…':'Save task'} busy={saving} disabled={conflict||(saved&&baseline===JSON.stringify(draft))} onPress={()=>void save()}/>
     {saved&&<Button title="Done" secondary onPress={()=>router.back()}/>}
   </View>{guard}<Dialog visible={!!warning} title="Confirm due time" onClose={()=>setWarning('')} actions={<><Button title="Save with this due time" busy={saving} onPress={()=>void save(true)}/><Button title="Keep editing" secondary disabled={saving} onPress={()=>setWarning('')}/></>}>{warning}</Dialog></Screen>;
 }

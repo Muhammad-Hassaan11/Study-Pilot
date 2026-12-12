@@ -107,6 +107,11 @@ test('Hisaab setup, evening report, budgets, goals and Debit / Credit',async({pa
   await page.getByRole('button',{name:'Custom',exact:true}).click();
   await expect(page.getByText('Choose dates',{exact:true})).toBeVisible();
   await shot(page,'reports-range');
+  // The date dropdowns also open from inside this sheet.
+  await page.getByRole('button',{name:/^Choose From, /}).click();
+  await page.getByRole('button',{name:/^Month: /}).click();await page.getByRole('button',{name:'January',exact:true}).click();
+  await page.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(page.getByRole('button',{name:/^Choose From, .*Jan/})).toBeVisible();
   await page.getByRole('button',{name:'Use these dates',exact:true}).click();
   await expect(page.getByText('Custom report',{exact:true})).toBeVisible();
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download PDF report',exact:true}).click()]);

@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getNetworkStateAsync } from 'expo-network';
+import { isOnline, loadError, onReconnect } from '@/lib/network';
+import { serverError } from '@/lib/network-error';
 import { supabase } from '@/lib/supabase';
 import { useTopicSignals } from '@/lib/realtime/room-signals';
 import { useFoundation } from '../foundation/provider';
@@ -37,13 +38,12 @@ function Owned({ owner, available, children }: { owner: string; available: boole
 
   const request = useCallback(async <T,>(action: string, args: Record<string, unknown> = {}): Promise<T> => {
     if (!available || !supabase) throw new Error('Clubs need a connected Google account.');
-    const network = await getNetworkStateAsync().catch(() => null);
-    if (network && (network.isConnected === false || network.isInternetReachable === false)) throw new Error('You are offline. Connect to the internet and try again.');
-    const { data, error: failure } = await supabase.rpc('mobile_clubs_api', { action, args });
+    if (!(await isOnline())) throw new Error('Needs internet. Try again when you are back online.');
+    const { data, error: failure, status } = await supabase.rpc('mobile_clubs_api', { action, args });
     if (!alive.current) throw new Error('Your account changed. Reopen Clubs.');
     if (failure) {
       if (['PGRST202', 'PGRST205', '42883', '42P01'].includes(failure.code)) throw new Error('Clubs need a server update. Please try again after the update.');
-      throw new Error(['42501', '28000', '22023', '40001', 'P0002'].includes(failure.code) ? failure.message : 'Clubs could not connect. Check your connection and retry.');
+      throw serverError(failure, status, ['42501', '28000', '22023', '40001', 'P0002'].includes(failure.code) ? failure.message : 'Clubs could not do that. Try again later.');
     }
     return data as T;
   }, [available]);
@@ -57,7 +57,7 @@ function Owned({ owner, available, children }: { owner: string; available: boole
       setClubs(list); setError(''); setReady(true);
       void writePrivate(owner, cacheKey, JSON.stringify(list)).catch(() => {});
     } catch (e) {
-      if (alive.current) { setError((e as Error).message); setReady(true); }
+      if (alive.current) { setError(loadError(e)); setReady(true); }
     } finally { refreshing.current = false; if (alive.current) setLoading(false); }
   }, [available, request, owner, cacheKey]);
 
@@ -68,7 +68,8 @@ function Owned({ owner, available, children }: { owner: string; available: boole
     void AsyncStorage.getItem(reminderKey).then(raw => { if (raw && alive.current) setReminderList(JSON.parse(raw)); }).catch(() => {});
     const timer = setInterval(() => { if (AppState.currentState === 'active') void refresh(); }, 30000);
     const sub = AppState.addEventListener('change', s => { if (s === 'active') void refresh(); });
-    return () => { clearInterval(timer); sub.remove(); };
+    const back = onReconnect(() => void refresh());
+    return () => { clearInterval(timer); sub.remove(); back(); };
   }, [available, owner, cacheKey, reminderKey, refresh]);
   const topics = useMemo(() => clubs.map(c => 'mobile-club:' + c.id), [clubs]);
   useTopicSignals(topics, ['mobile_clubs', 'mobile_club_members', 'mobile_club_messages', 'mobile_club_events'], () => { void refresh(); });

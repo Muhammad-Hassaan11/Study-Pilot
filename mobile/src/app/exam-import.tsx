@@ -107,8 +107,8 @@ function Importer() {
     <PageHeader title="Import datesheet" back={back} />
     <View style={{ gap: 14 }}>
       {!!error && <Notice error>{error}</Notice>}
-      {!!offline && <Notice>{offline}</Notice>}
-      {!!offline && step === 'pick' && <Button title="Scan with AI" secondary onPress={() => void read(true)} />}
+      {!!offline && <Txt variant="small">{offline}</Txt>}
+      {!!offline && step === 'pick' && <Button needsInternet title="Scan with AI" secondary onPress={() => void read(true)} />}
 
       {step === 'pick' && <>
         <Card style={{ padding: 18, gap: 8, backgroundColor: colors.mint }}>
@@ -130,7 +130,7 @@ function Importer() {
 
       {(step === 'review' || step === 'save') && <>
         {source === 'device' && <Txt variant="small">Read on this phone. If something looks off, scan the same photo with AI.</Txt>}
-        {source === 'device' && <Button title="Scan with AI" secondary onPress={() => void read(true)} disabled={step === 'save'} />}
+        {source === 'device' && <Button needsInternet title="Scan with AI" secondary onPress={() => void read(true)} disabled={step === 'save'} />}
         <Txt variant="muted">Found {rows.length} exam{rows.length === 1 ? '' : 's'}. Untick anything that looks wrong. You can edit any exam later.</Txt>
         {rows.map(r => <Card key={r.key} style={{ borderColor: r.needs_review ? colors.gold : colors.border }}>
           <Touch label={`${r.on ? 'Remove' : 'Include'} ${r.course ?? 'exam'}`} selected={r.on} onPress={() => toggle(r.key)} disabled={!r.full || step === 'save'} style={{ padding: 14 }}>

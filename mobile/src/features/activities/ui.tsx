@@ -1,5 +1,5 @@
 import { Text, Pressable, View, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StripSafeArea as SafeAreaView } from '@/components/offline-strip';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import type { ReactNode } from 'react';

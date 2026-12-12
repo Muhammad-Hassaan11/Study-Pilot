@@ -29,7 +29,7 @@ export default function CareerImport(){
    if(found)setDuplicate({found,job:result});else review(result);
   }finally{setBusy(false);}
  }
- return <Screen decorated={false} footer={<Button title={busy?'Reading the job…':'Read this job'} busy={busy} disabled={!text.trim()} onPress={()=>void read()}/>}>
+ return <Screen decorated={false} footer={<Button needsInternet="Needs internet. Your text is kept." title={busy?'Reading the job…':'Read this job'} busy={busy} disabled={!text.trim()} onPress={()=>void read()}/>}>
   <View style={{gap:14}}>
    <View style={{flexDirection:'row',alignItems:'center',minHeight:44,gap:8}}><Touch label="Back" onPress={()=>router.back()}><Icon name="back"/></Touch><Txt variant="section" accessibilityRole="header" style={{flex:1,fontSize:24}}>Paste a job</Txt></View>
    <Txt variant="muted">Copy a job from Indeed, LinkedIn, Rozee.pk, a company site or WhatsApp, and paste the link and the job text here. Kaivo fills in the form for you to check.</Txt>

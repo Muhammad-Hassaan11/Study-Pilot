@@ -4,6 +4,14 @@ import { router } from 'expo-router';
 import { Button, Card, Dialog, Notice, PageHeader, Screen, Txt } from '@/components/ui';
 import { useFoundation } from '@/features/foundation/provider';
 import { getSyncState, pendingOperations, requestSync, resolveSyncReview, reviewSyncChange, subscribeSync, lastUploadedAt } from '@/lib/offline/sync-runtime';
+import { failingSince, type SyncSource } from '@/lib/offline/sync-health';
+import { syncProblem } from '@/lib/offline/sync-retry';
+import { syncNow } from '@/lib/offline/unsynced';
+import { isNetworkMessage } from '@/lib/network-error';
+import { useNotesPassive } from '@/features/notes/provider';
+import { useJournalPassive } from '@/features/journal/provider';
+import { useCareerPassive } from '@/features/career/provider';
+import { usePlannerClock } from '@/features/planner/clock';
 import type { SyncOperation } from '@/lib/offline/sync-model';
 import type { SyncDocument } from '@/lib/offline/sync-domain';
 
@@ -24,23 +32,43 @@ export default function SyncStatus(){
   const [state,setState]=useState(getSyncState),[items,setItems]=useState<SyncOperation[]>([]),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [review,setReview]=useState<{op:SyncOperation;remote:SyncDocument}|null>(null);
   const [uploaded,setUploaded]=useState<number|null>(null);
+  const [since,setSince]=useState<Partial<Record<SyncSource,number|null>>>({});
+  const notes=useNotesPassive(),journal=useJournalPassive(),careers=useCareerPassive(),now=usePlannerClock();
+  const others=[
+    {key:'notes' as const,name:'Study notes',pending:notes?.pending??0,failure:notes?.syncFailure??'',run:notes?.refresh},
+    {key:'journal' as const,name:'Journal',pending:journal?.pending??0,failure:journal?.syncFailure??'',run:journal?.retry},
+    {key:'careers' as const,name:'Career applications',pending:careers?.pending??0,failure:careers?.syncFailure??'',run:careers?.refresh},
+  ].map(s=>({...s,problem:syncProblem({pending:s.pending,failure:s.failure,failingSince:since[s.key]??null,now})}));
   const load=useCallback(async()=>{if(owner){setItems(await pendingOperations(owner));setUploaded(await lastUploadedAt(owner));}},[owner]);
-  useEffect(()=>{let alive=true;void Promise.all([pendingOperations(owner),lastUploadedAt(owner)]).then(([value,at])=>{if(alive){setItems(value);setUploaded(at);}}).catch(e=>{if(alive)setError(String(e));});
-    const unsubscribe=subscribeSync(value=>{if(alive){setState(value);void load().catch(e=>setError(String(e)));}});
+  useEffect(()=>{let alive=true;void Promise.all((['planner','notes','journal','careers'] as const).map(async key=>[key,await failingSince(owner,key)])).then(rows=>{if(alive)setSince(Object.fromEntries(rows));});return()=>{alive=false;};},[owner,items.length]);
+  useEffect(()=>{let alive=true;void Promise.all([pendingOperations(owner),lastUploadedAt(owner)]).then(([value,at])=>{if(alive){setItems(value);setUploaded(at);}}).catch(e=>{if(alive)setError(e instanceof Error?e.message:String(e));});
+    const unsubscribe=subscribeSync(value=>{if(alive){setState(value);void load().catch(e=>setError(e instanceof Error?e.message:String(e)));}});
     return()=>{alive=false;unsubscribe();};},[owner,load]);
   async function act(work:()=>Promise<void>){setBusy(true);setError('');try{await work();await load();}catch(e){setError(e instanceof Error?e.message:'Please retry.');}finally{setBusy(false);}}
   const change=review?JSON.parse(review.op.payload_json):null;
   const remote=review?remoteTarget(review.remote,review.op):null;
+  // Red only when changes truly could not be saved to the account, or have waited more than a day.
+  const stuck=items.filter(op=>op.state==='conflict'||op.state==='rejected').length;
+  const refused=items.find(op=>op.state==='pending'&&op.last_error&&!isNetworkMessage(op.last_error))?.last_error;
+  const problem=stuck?`${stuck} ${stuck===1?'change':'changes'} could not be saved to your account. Review below.`
+    :!items.length?''
+    :state.status==='auth'?'Your changes are not in your account yet. Sign in again to save them.'
+    :state.status==='protocol'?'Your changes are not in your account yet. The server needs an update. They are safe on this phone and Kaivo keeps trying.'
+    :syncProblem({pending:items.length,failure:refused||(state.status==='error'?state.message??'':''),failingSince:since.planner??null,now});
+  const total=items.length+others.reduce((sum,s)=>sum+s.pending,0);
+  async function syncAll(){await syncNow(owner,requestSync,others.map(s=>s.run));}
   return <Screen><PageHeader title="Sync status" back={()=>router.back()}/><View style={{gap:14}}>
-    <Notice>{items.length?`${items.length} changes are saved on this device and waiting to sync.`:'No pending changes on this device.'}</Notice>
+    <Notice>{total?`${total} ${total===1?'change is':'changes are'} saved on this phone and waiting to sync.`:'No pending changes on this device.'}</Notice>
     <Txt variant="small">{uploaded?`Last uploaded change: ${new Date(uploaded).toLocaleString()}`:'No changes uploaded from this installation yet.'}</Txt>
-    <Txt variant="muted">{state.status==='protocol'?'Cloud sync needs a compatible server update. Your changes are saved here; the app will retry automatically.':state.status==='auth'?'Sign in again to sync your saved work.':state.status==='offline'?'Changes sync automatically when internet returns and the app is open.':state.status==='syncing'?'Syncing…':state.message??''}</Txt>
-    <Button title="Sync now" busy={busy || state.status==='syncing'} onPress={()=>void act(()=>requestSync(owner))}/>
+    <Txt variant="muted">{state.status==='syncing'?'Syncing…':'Changes sync by themselves when the phone is online and Kaivo is open.'}</Txt>
+    <Button title="Sync now" busy={busy || state.status==='syncing'} onPress={()=>void act(syncAll)}/>
+    {!!problem&&<Notice error>{problem}</Notice>}
+    {others.filter(s=>s.pending||s.problem).map(s=><Card key={s.key} style={{padding:16,gap:8}}><Txt variant="label">{s.name}</Txt>{s.pending>0&&<Txt variant="muted">{s.pending} {s.pending===1?'change':'changes'} waiting to sync</Txt>}{!!s.problem&&<Notice error>{s.problem}</Notice>}</Card>)}
     {!!error&&<Notice error>{error}</Notice>}
     {items.map(op=>{const payload=JSON.parse(op.payload_json);return <Card key={op.operation_id} style={{padding:16,gap:8}}>
       <Txt variant="label">{payload.draft?.title||payload.draft?.name||`${op.domain}: ${op.operation_kind}`}</Txt>
       <Txt variant="muted">{op.state==='conflict'?'Changed on another device':op.state==='rejected'?'Needs review':'Waiting to sync'}</Txt>
-      {!!op.last_error&&<Txt variant="small">{op.last_error}</Txt>}
+      {!!op.last_error&&!isNetworkMessage(op.last_error)&&<Txt variant="small">{op.last_error}</Txt>}
       {['conflict','rejected'].includes(op.state)&&<Button title="Review change" secondary disabled={busy} onPress={()=>void act(async()=>setReview({op,remote:await reviewSyncChange(owner,op.operation_id)}))}/>}
     </Card>;})}
   </View><Dialog visible={!!review} title="Review saved change" onClose={()=>setReview(null)} actions={<View style={{gap:10}}>

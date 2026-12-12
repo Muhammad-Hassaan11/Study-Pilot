@@ -8,6 +8,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { Avatar, Button, Card, Dialog, Field, Notice, PageHeader, Screen, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
+import { StripBar } from '@/components/offline-strip';
 import { useFoundation } from '@/features/foundation/provider';
 import { normalizeProfileDetails, validateProfile, type Profile, type ProfileDraft, type ProfileErrors } from '@/features/foundation/model';
 import { useStudyTheme } from '@/theme/provider';
@@ -108,10 +109,10 @@ export default function ProfileScreen(){
     </View>
 
     <Dialog visible={photoMenu} title="Profile photo" onClose={()=>setPhotoMenu(false)} actions={<View style={{gap:10}}>
-      <Button title="Choose photo" busy={photoBusy} onPress={()=>void photoAction(()=>changeProfilePhoto(account!.id,false))}/>
-      {Platform.OS!=='web'&&<Button title="Take photo" secondary disabled={photoBusy} onPress={()=>void photoAction(()=>changeProfilePhoto(account!.id,true))}/>}
-      {!!photo?.googleUrl&&<Button title={photo.useGoogle?'Don’t use my Google photo':'Use my Google photo'} secondary disabled={photoBusy} onPress={()=>void photoAction(async()=>{if(!photo.useGoogle&&photo.photoPath)await removeProfilePhoto(account!.id);await setGooglePhoto(account!.id,!photo.useGoogle);})}/>}
-      {!!photo?.photoPath&&<Button title="Remove my photo" danger disabled={photoBusy} onPress={()=>void photoAction(()=>removeProfilePhoto(account!.id))}/>}
+      <Button needsInternet title="Choose photo" busy={photoBusy} onPress={()=>void photoAction(()=>changeProfilePhoto(account!.id,false))}/>
+      {Platform.OS!=='web'&&<Button needsInternet title="Take photo" secondary disabled={photoBusy} onPress={()=>void photoAction(()=>changeProfilePhoto(account!.id,true))}/>}
+      {!!photo?.googleUrl&&<Button needsInternet title={photo.useGoogle?'Don’t use my Google photo':'Use my Google photo'} secondary disabled={photoBusy} onPress={()=>void photoAction(async()=>{if(!photo.useGoogle&&photo.photoPath)await removeProfilePhoto(account!.id);await setGooglePhoto(account!.id,!photo.useGoogle);})}/>}
+      {!!photo?.photoPath&&<Button needsInternet title="Remove my photo" danger disabled={photoBusy} onPress={()=>void photoAction(()=>removeProfilePhoto(account!.id))}/>}
       {!!photoError&&<Notice error>{photoError}</Notice>}
       <Button title="Close" secondary onPress={()=>setPhotoMenu(false)}/>
     </View>}>{photo?.photoPath?'You are using your own photo.':photo?.useGoogle&&photo.googleUrl?'You are using your Google photo. Choose your own photo any time.':'No photo yet. Your initials are shown.'} Only people in your clubs and project rooms can see it.</Dialog>
@@ -142,7 +143,7 @@ export default function ProfileScreen(){
       </KeyboardAvoidingView>
       {sheet&&discard}
       <Modal visible={picker} animationType="none" onRequestClose={()=>setPicker(false)}>
-        <Screen><PageHeader title="Study timezone" back={()=>setPicker(false)}/><Field label="Search timezones" value={query} onChangeText={setQuery} placeholder="City or region" autoCapitalize="none" autoCorrect={false}/><ScrollView keyboardShouldPersistTaps="handled" style={{marginTop:16}}>{filtered.length?filtered.map(zone=><Touch key={zone} label={zone.replaceAll('_',' ')} selected={zone===draft.timezone} onPress={()=>{setDraft({...draft,timezone:zone});setSaved(false);setPicker(false);}} style={{paddingVertical:14,borderBottomColor:colors.border,borderBottomWidth:1}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}><Txt style={{flex:1}}>{zone.replaceAll('_',' ')}</Txt>{zone===draft.timezone&&<Icon name="check" color={colors.success}/>}</View></Touch>):<Txt variant="muted" style={{marginTop:20}}>No timezone matches. Try another city or region.</Txt>}</ScrollView></Screen>
+        <Screen><PageHeader title="Study timezone" back={()=>setPicker(false)}/><Field label="Search timezones" value={query} onChangeText={setQuery} placeholder="City or region" autoCapitalize="none" autoCorrect={false}/><ScrollView keyboardShouldPersistTaps="handled" style={{marginTop:16}}>{filtered.length?filtered.map(zone=><Touch key={zone} label={zone.replaceAll('_',' ')} selected={zone===draft.timezone} onPress={()=>{setDraft({...draft,timezone:zone});setSaved(false);setPicker(false);}} style={{paddingVertical:14,borderBottomColor:colors.border,borderBottomWidth:1}}><View style={{flexDirection:'row',gap:12,alignItems:'center'}}><Txt style={{flex:1}}>{zone.replaceAll('_',' ')}</Txt>{zone===draft.timezone&&<Icon name="check" color={colors.success}/>}</View></Touch>):<Txt variant="muted" style={{marginTop:20}}>No timezone matches. Try another city or region.</Txt>}</ScrollView></Screen><StripBar/>
       </Modal>
     </Modal>
   </View>;

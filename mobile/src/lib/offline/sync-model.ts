@@ -1,3 +1,6 @@
+import { quietDelay } from './sync-retry.ts';
+import { isNetworkError, UNREACHABLE } from '../network-error.ts';
+
 export const syncDomains = ['academics', 'planner', 'grading', 'profile', 'study'] as const;
 export type SyncDomain = (typeof syncDomains)[number];
 export type SyncOperation = {
@@ -8,7 +11,9 @@ export type SyncOperation = {
   attempts: number; next_retry_at: number | null; last_error: string | null;
 };
 export type SyncFailure = 'auth' | 'protocol' | 'conflict' | 'rejected' | 'retry';
-export type SyncState = { status: 'idle' | 'syncing' | 'offline' | 'auth' | 'protocol' | 'review' | 'waiting' | 'synced' | 'error'; pending: number; retryAt?: number; message?: string };
+export type SyncState = { status: 'idle' | 'syncing' | 'offline' | 'auth' | 'protocol' | 'review' | 'waiting' | 'synced' | 'error'; pending: number; retryAt?: number; message?: string;
+  /** The saved queue was read and is empty, unlike the resting state before anything was read. */
+  empty?: true };
 export class SyncError extends Error {
   code: string;
   retryAfterMs?: number;
@@ -24,9 +29,16 @@ export function failureKind(error: unknown): SyncFailure {
   if (['22023','22P02','23503','23505','23514','42501','P0001','P0002'].includes(code)) return 'rejected';
   return 'retry';
 }
-export function retryDelay(attempts: number, random = Math.random, retryAfterMs = 0): number {
-  const exponential=Math.min(300_000, 1_000 * 2 ** Math.min(attempts, 9));
-  return Math.max(retryAfterMs, Math.round(exponential * (0.5 + random() * 0.5)));
+/** Throws unless this login can be used now. Renewing an expired login can fail for lack of an answer, which is not a reason to sign in again. */
+export function assertLogin(owner: string, session: { user: { id: string }; expires_at?: number } | null, error: unknown, now: number) {
+  if (isNetworkError(error)) throw new SyncError('NETWORK', UNREACHABLE);
+  if (error || session?.user.id !== owner || !session.expires_at || session.expires_at <= now / 1000)
+    throw new SyncError('28000', 'Sign in to sync. Your local work is kept.');
+}
+/** 'auth' only for a real login problem. No answer is thrown on, so the worker plans a quiet retry. */
+export async function loginAccess(authorized: () => Promise<void>): Promise<'online' | 'auth'> {
+  try { await authorized(); return 'online'; }
+  catch (error) { if (failureKind(error) === 'auth') return 'auth'; throw error; }
 }
 export function dependencies(op: SyncOperation): string[] {
   const ids: unknown=JSON.parse(op.dependencies_json);
@@ -60,16 +72,19 @@ export function acceptedDocument(response: unknown, op: SyncOperation): unknown 
 export function createSyncWorker(ports: {
   owner: string; store: SyncStore; transport: SyncTransport;
   validate: (domain: SyncDomain, value: unknown) => unknown;
-  now?: () => number; random?: () => number; publish?: (state: SyncState) => void;
+  now?: () => number; publish?: (state: SyncState) => void;
 }) {
   let stopped=false;
+  let failures=0;
   let running: Promise<void> | undefined;
   const now=ports.now ?? Date.now;
   const publish=(state: SyncState)=>{if(!stopped)ports.publish?.(state);};
-  async function work() {
+  // retryNow: the phone just came back online, so each waiting change gets one attempt without its remaining delay.
+  async function work(retryNow: boolean) {
+    const tried=new Set<string>();
     let queue=await ports.store.list();
     if(stopped)return;
-    if(!queue.length){publish({status:'idle',pending:0});return;}
+    if(!queue.length){publish({status:'idle',pending:0,empty:true});return;}
     const access=await ports.transport.access();
     if(stopped)return;
     if(access!=='online'){publish({status:access,pending:queue.length});return;}
@@ -83,9 +98,10 @@ export function createSyncWorker(ports: {
         if(seen.has(item.domain))return false;
         seen.add(item.domain);
         return ['pending','sending'].includes(item.state) &&
-          (item.next_retry_at??0)<=now() && dependencies(item).every(id=>receipts.has(id));
+          ((item.next_retry_at??0)<=now() || (retryNow&&!tried.has(item.operation_id))) && dependencies(item).every(id=>receipts.has(id));
       });
       if(!op)break;
+      tried.add(op.operation_id);
       if(op.owner!==ports.owner)throw new SyncError('28000','Local operation owner mismatch.');
       if(op.payload_version!==1 || !syncDomains.includes(op.domain)){
         publish({status:'protocol',pending:queue.length,message:'This app cannot send this saved operation version.'});return;
@@ -108,7 +124,7 @@ export function createSyncWorker(ports: {
           if(stopped)return;
           await ports.store.conflict(op,remote,message);
         } else {
-          const retryAt=kind==='retry'?now()+retryDelay(op.attempts,ports.random,error instanceof SyncError?error.retryAfterMs:0):undefined;
+          const retryAt=kind==='retry'?now()+Math.max(quietDelay(op.attempts),error instanceof SyncError?error.retryAfterMs??0:0):undefined;
           await ports.store.fail(op,kind,message,retryAt);
         }
       }
@@ -121,6 +137,7 @@ export function createSyncWorker(ports: {
       if(stopped)return;
       await ports.store.merge(domain,remote);
     }
+    failures=0;
     queue=await ports.store.list();
     if(stopped)return;
     const review=queue.some(op=>op.state==='conflict'||op.state==='rejected');
@@ -136,15 +153,15 @@ export function createSyncWorker(ports: {
   }
   return {
     stop(){stopped=true;},
-    run(): Promise<void> {
+    run(retryNow=false): Promise<void> {
       if(stopped)return Promise.resolve();
       if(running)return running;
-      running=work().catch(async error=>{
+      running=work(retryNow).catch(async error=>{
         if(stopped)return;
         const kind=failureKind(error);
         const pending=await ports.store.list().then(items=>items.length).catch(()=>0);
         publish({status:kind==='auth'||kind==='protocol'?kind:'error',pending,
-          message:error instanceof Error?error.message:'Sync failed.',retryAt:kind==='auth'||kind==='protocol'?undefined:now()+30_000});
+          message:error instanceof Error?error.message:'Sync failed.',retryAt:kind==='auth'||kind==='protocol'?undefined:now()+quietDelay(failures++)});
       }).finally(()=>{running=undefined;});
       return running;
     },

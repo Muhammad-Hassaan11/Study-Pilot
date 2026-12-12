@@ -1,5 +1,6 @@
 import {Platform} from 'react-native';
 import * as Picker from 'expo-image-picker';
+import {isOnline} from '@/lib/network';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
 import {Directory,File,Paths} from 'expo-file-system';
 // CV photos: square, 480 × 480, JPEG, kept as a data URI on the device only (spec §6.5, FR-020).
@@ -23,5 +24,5 @@ export async function copyProfilePhoto(url:string){
  try{
   if(Platform.OS==='web'){const blob=await (await fetch(url)).blob();const local=URL.createObjectURL(blob);try{return await toDataUri(local);}finally{URL.revokeObjectURL(local);}}
   const file=await File.downloadFileAsync(url,new Directory(Paths.cache),{idempotent:true});try{return await toDataUri(file.uri);}finally{if(file.exists)file.delete();}
- }catch(e){if(e instanceof Error&&/too large/.test(e.message))throw e;throw new Error('Connect to the internet to copy your profile photo.');}
+ }catch(e){if(e instanceof Error&&/too large/.test(e.message))throw e;throw new Error(await isOnline()?'Your profile photo could not be copied. Try again.':'Connect to the internet to copy your profile photo.');}
 }

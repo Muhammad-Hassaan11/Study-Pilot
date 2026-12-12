@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { CREATE_SCHEMA_V1, CREATE_SCHEMA_V2 } from '../src/lib/offline/schema.ts';
 import { createSqlSyncStore } from '../src/lib/offline/sync-store.ts';
-import { createSyncWorker, SyncError, type SyncState, type SyncDomain, type SyncOperation } from '../src/lib/offline/sync-model.ts';
+import { assertLogin, createSyncWorker, loginAccess, SyncError, type SyncState, type SyncDomain, type SyncOperation } from '../src/lib/offline/sync-model.ts';
+import { plannerFailing, recordFailing } from '../src/lib/offline/sync-retry.ts';
+import { syncNow } from '../src/lib/offline/unsynced.ts';
 import { parseSyncDocument, replayOperation, type SyncDocument } from '../src/lib/offline/sync-domain.ts';
 import type { SqlConnection, SqlTransaction } from '../src/lib/offline/sql.ts';
 import { applyChange, emptyAcademics, type AcademicData } from '../src/features/courses/model.ts';
@@ -193,9 +195,9 @@ test('offline attendance correction keeps a dated occurrence and syncs in order'
 test('lost server acknowledgement retries immutable ID after restart; pulls preserve the dependent edit',async()=>{
   const h=await setup();try{await h.store.enqueue('academics',period());await h.store.enqueue('academics',course());const s=server(h),push=s.transport.push;let lose=true,clock=now;const states:SyncState[]=[];
     s.transport.push=async op=>{const result=await push(op);if(lose){lose=false;throw new Error('timeout after commit');}return result;};
-    const make=()=>createSyncWorker({owner,store:h.store,transport:s.transport,validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>clock,random:()=>0,publish:s=>states.push(s)});
-    await make().run();assert.equal((await h.store.list()).length,2);assert.equal((await h.doc('academics')).courses.length,1);assert.equal(states.at(-1)?.retryAt,now+1000);
-    clock+=2000;await make().run();assert.deepEqual(s.sent,['p1','p1','c1']);assert.equal(s.receipts.size,2);assert.equal((await h.store.list()).length,0);
+    const make=()=>createSyncWorker({owner,store:h.store,transport:s.transport,validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>clock,publish:s=>states.push(s)});
+    await make().run();assert.equal((await h.store.list()).length,2);assert.equal((await h.doc('academics')).courses.length,1);assert.equal(states.at(-1)?.retryAt,now+5000);
+    clock+=5000;await make().run();assert.deepEqual(s.sent,['p1','p1','c1']);assert.equal(s.receipts.size,2);assert.equal((await h.store.list()).length,0);
   }finally{h.close();}
 });
 test('unrelated edit rebases with a new ID and rewires dependants; same-record conflict needs review',async()=>{
@@ -291,5 +293,75 @@ test('v2 upgrade preserves existing pending operations and conflict history',()=
     installed=true;clock=states.at(-1)!.retryAt!;
     await worker.run();assert.equal(states.at(-1)?.status,'synced');
     assert.equal((await h.store.list()).length,0);assert.equal(s.receipts.size,1);
+  }finally{h.close();}
+});
+
+test('a change that could not be sent waits 5 s, 30 s, then 2 minutes; coming back online tries once at once',async()=>{
+  const h=await setup();try{
+    await h.store.enqueue('academics',period());
+    const s=server(h),push=s.transport.push,states:SyncState[]=[];let down=true,clock=now,tries=0;
+    s.transport.push=async op=>{tries++;if(down)throw new SyncError('NETWORK','down');return push(op);};
+    const worker=createSyncWorker({owner,store:h.store,transport:s.transport,validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>clock,publish:state=>states.push(state)});
+    for(const wait of [5000,30000,120000,120000]){
+      await worker.run();assert.equal((await h.store.list())[0].next_retry_at,clock+wait);
+      const before=tries;await worker.run();assert.equal(tries,before,'not due yet');
+      clock+=wait;
+    }
+    await worker.run();const before=tries;
+    await worker.run(true);assert.equal(tries,before+1,'one immediate attempt, not a loop');
+    down=false;await worker.run(true);
+    assert.equal((await h.store.list()).length,0);assert.equal(states.at(-1)?.status,'synced');
+  }finally{h.close();}
+});
+test('a failing download backs off the same way and starts over after a success',async()=>{
+  const h=await setup();try{
+    await h.store.enqueue('academics',period());
+    const s=server(h),pull=s.transport.pull,states:SyncState[]=[];let down=true;
+    s.transport.pull=async d=>{if(down)throw new SyncError('NETWORK','down');return pull(d);};
+    const worker=createSyncWorker({owner,store:h.store,transport:s.transport,validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>now,publish:state=>states.push(state)});
+    const waits:number[]=[];
+    for(const op of ['p1','p2','p3','p4']){if(op!=='p1')await h.store.enqueue('academics',period((await h.doc('academics')).revision,op,op));await worker.run();waits.push(states.at(-1)!.retryAt!-now);}
+    assert.deepEqual(waits,[5000,30000,120000,120000]);
+    await h.store.enqueue('academics',period((await h.doc('academics')).revision,'p5','p5'));
+    down=false;await worker.run();assert.equal(states.at(-1)?.status,'synced');
+    down=true;await h.store.enqueue('academics',period((await h.doc('academics')).revision,'p6','p6'));await worker.run();
+    assert.equal(states.at(-1)!.retryAt!-now,5000);
+  }finally{h.close();}
+});
+
+test('a login that cannot be renewed for lack of an answer plans a quiet retry instead of "Sign in again"',async()=>{
+  const h=await setup();try{
+    await h.store.enqueue('academics',period());
+    const s=server(h),states:SyncState[]=[];let clock=now,answer=false;
+    const access=()=>loginAccess(async()=>assertLogin(owner,answer?{user:{id:owner},expires_at:clock/1000+60}:null,answer?null:{name:'AuthRetryableFetchError',message:'Network request failed'},clock));
+    const worker=createSyncWorker({owner,store:h.store,transport:{...s.transport,access},validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>clock,publish:state=>states.push(state)});
+    await worker.run();assert.equal(states.at(-1)?.status,'error');assert.equal(states.at(-1)?.retryAt,now+5000);
+    answer=true;clock+=5000;await worker.run();assert.equal(states.at(-1)?.status,'synced');assert.deepEqual(s.sent,['p1']);
+  }finally{h.close();}
+});
+test('a change stuck since before a restart keeps its first failure time; an empty queue clears it',async()=>{
+  const file=join(tmpdir(),`studypilot-stuck-${randomUUID()}.db`),h=await setup(file);
+  try{
+    await h.store.enqueue('academics',period());
+    const saved=new Map<string,string>(),storage={getItem:async(k:string)=>saved.get(k)??null,setItem:async(k:string,v:string)=>{saved.set(k,v);},removeItem:async(k:string)=>{saved.delete(k);}};
+    const s=server(h);let online=false,clock=now;
+    const launch=async()=>{
+      // As on the phone: each start first publishes the resting state, then the worker's own states.
+      const states:SyncState[]=[{status:'idle',pending:0}];
+      const worker=createSyncWorker({owner,store:h.store,transport:{...s.transport,access:async()=>online?'online' as const:'offline' as const},validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>clock,publish:state=>states.push(state)});
+      await worker.run();for(const state of states)await recordFailing(storage,'k',plannerFailing(state),clock);
+    };
+    await launch();assert.equal(saved.get('k'),String(now));
+    h.reopen();clock+=3*24*60*60_000;await launch();assert.equal(saved.get('k'),String(now));
+    online=true;await launch();assert.equal(saved.size,0);
+    saved.set('k','1');await launch();assert.equal(saved.size,0,'an empty queue also clears an old time');
+  }finally{h.close();unlinkSync(file);}
+});
+test('Sync now sends a change that is still waiting for its next try',async()=>{
+  const h=await setup();try{
+    await h.store.enqueue('academics',period());await h.store.fail((await h.store.list())[0],'retry','down',now+120_000);
+    const s=server(h),worker=createSyncWorker({owner,store:h.store,transport:s.transport,validate:(d,v)=>parseSyncDocument(owner,d,v),now:()=>now});
+    await worker.run();assert.equal((await h.store.list()).length,1,'a plain request leaves it waiting');
+    await syncNow(owner,(_owner,retryNow)=>worker.run(retryNow),[]);assert.equal((await h.store.list()).length,0);
   }finally{h.close();}
 });

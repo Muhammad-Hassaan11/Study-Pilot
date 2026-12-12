@@ -4,7 +4,7 @@ import { Button, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { useStudyTheme } from '@/theme/provider';
 
-export function AIUnavailable({ offline, busy, retry, timetable }: { offline: boolean; busy: boolean; retry: () => void; timetable: () => void }) {
+export function AIUnavailable({ busy, retry, timetable }: { busy: boolean; retry: () => void; timetable: () => void }) {
   const { colors } = useStudyTheme();
   return <View style={{ paddingVertical: 14, gap: 12, alignItems: 'stretch' }}>
     <View accessible={false} style={{ alignItems: 'center' }}><Svg width="100%" height={150} viewBox="0 0 320 200">
@@ -14,9 +14,9 @@ export function AIUnavailable({ offline, busy, retry, timetable }: { offline: bo
       <Path d="M245 26l7 25 23 7-23 8-7 25-8-25-23-8 23-7zM68 58l4 13 12 4-12 4-4 14-4-14-12-4 12-4zM253 144l4 12 12 4-12 4-4 13-4-13-12-4 12-4z" fill="#F5BB4E"/><Circle cx="276" cy="24" r="4" fill="#F5BB4E"/>
     </Svg></View>
     <Txt variant="title" accessibilityRole="header" style={{ fontSize: 30, textAlign: 'center' }}>AI is taking a short break</Txt>
-    <Txt variant="muted" style={{ textAlign: 'center', fontSize: 17 }}>Your plans are safe. {offline ? 'Reconnect to use AI, or keep using your timetable and projects.' : 'Try again in a moment, or keep using your timetable and projects.'}</Txt>
+    <Txt variant="muted" style={{ textAlign: 'center', fontSize: 17 }}>Your plans are safe. Try again in a moment, or keep using your timetable and projects.</Txt>
     <Button title="Try again" busy={busy} onPress={retry} icon={<Icon name="refresh" color={colors.onAccent}/>}/>
     <Button title="Open timetable" secondary onPress={timetable} icon={<Icon name="calendar"/>}/>
-    <View style={{ borderTopWidth: 1, borderColor: colors.border, paddingTop: 14, gap: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}><Txt accessibilityLiveRegion="polite" style={{ fontSize: 13 }}>{offline ? "You're offline" : 'Temporarily unavailable'}</Txt><Button title="Check again" secondary busy={busy} onPress={retry}/></View>
+    <View style={{ borderTopWidth: 1, borderColor: colors.border, paddingTop: 14, gap: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}><Txt accessibilityLiveRegion="polite" style={{ fontSize: 13 }}>Temporarily unavailable</Txt><Button title="Check again" secondary busy={busy} onPress={retry}/></View>
   </View>;
 }

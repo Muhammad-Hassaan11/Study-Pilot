@@ -58,7 +58,7 @@ test('requirement draft, validation, offline failure, retry and stale review at 
   await expect(page.getByText('Discard unsaved changes?',{exact:true})).toBeVisible();
   await button(page,'Keep editing').click();
   await context.setOffline(true); await button(page,'Save requirement').click();
-  await expect(page.getByText(/You are offline/)).toBeVisible(); await expect(field).toHaveValue('80');
+  await expect(page.getByText(/Your draft is kept here/)).toBeVisible(); await expect(field).toHaveValue('80');
   await context.setOffline(false); await button(page,'Save requirement').click();
   await expect(page.getByText('Requirement saved.',{exact:true})).toBeVisible();
   await field.fill('85');

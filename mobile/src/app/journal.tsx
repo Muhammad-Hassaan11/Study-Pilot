@@ -9,7 +9,7 @@ import { TitleHeader } from '@/components/title-header';
 import { useJournal } from '@/features/journal/provider';
 import type { JournalEntry } from '@/features/journal/model';
 import { notePlainText } from '@/features/notes/rich-content';
-import { ENTRY_KINDS, KIND_LABEL, entryKind, entryText, syncProblem, monthGrid, promptFor, readMinutes, shiftMonth, type EntryKind } from '@/features/journal/view';
+import { ENTRY_KINDS, KIND_LABEL, entryKind, entryText, monthGrid, promptFor, readMinutes, shiftMonth, type EntryKind } from '@/features/journal/view';
 import { useCourses } from '@/features/courses/provider';
 import { useFoundation } from '@/features/foundation/provider';
 import { Mci, type MciName } from '@/features/wellness/icons';
@@ -213,12 +213,6 @@ export default function Journal() {
           </Card>
         ))}
 
-        {journal.ready && syncProblem(journal.syncMessage) && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Txt variant="small" style={{ flex: 1, fontSize: 12 }}>{journal.syncMessage}</Txt>
-            <Touch label="Retry sync" onPress={() => void journal.retry()} style={{ paddingHorizontal: 4 }}><Txt style={{ fontSize: 13, color: colors.success, fontFamily: fonts.semibold }}>Retry</Txt></Touch>
-          </View>
-        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="shield" size={15} /><Txt variant="small">Only you can see your journal.</Txt></View>
       </View>
       <Dialog visible={!!menu} title={menu?.title || (menu ? label(menu.date, { weekday: 'long', day: 'numeric', month: 'long' }) : '')} onClose={() => setMenu(null)} actions={<View style={{ gap: 10 }}><Button title="Export entry" secondary icon={<Mci name="export-variant" size={17} color={colors.ink} />} onPress={() => menu && void exportEntry(menu)} /><Button title="Delete entry" danger icon={<Mci name="trash-can-outline" size={17} color="#FFFFFF" />} onPress={() => { setRemoving(menu); setMenu(null); }} /><Button title="Cancel" secondary onPress={() => setMenu(null)} /></View>}>Export saves this entry as a text file.</Dialog>

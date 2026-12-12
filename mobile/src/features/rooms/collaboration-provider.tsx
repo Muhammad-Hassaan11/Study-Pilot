@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { getNetworkStateAsync } from 'expo-network';
+import { isOnline, loadError, onReconnect } from '@/lib/network';
+import { DRAFT_KEPT, OFFLINE_DRAFT, serverError } from '@/lib/network-error';
 import { supabase } from '@/lib/supabase';
 import { perf } from '@/lib/perf';
 import { useRoomSignals } from '@/lib/realtime/room-signals';
@@ -58,18 +59,18 @@ function Owned({ children, owner }: {
         // Offline, room reads come from the encrypted copy of their last successful load.
         const key = owner ? cacheKey(action, args) : null, cache = owner ? roomCache(owner) : null;
         const saved = async () => { const hit = key && cache ? await cache.get<T>(key) : undefined; if (hit !== undefined) perf.record(`rpc:collaboration:${action}`, 0, 'cached'); return hit; };
-        const network = await perf.time('rpc:collaboration:network-check', () => getNetworkStateAsync());
-        if (network.isConnected === false || network.isInternetReachable === false) {
+        const online = await perf.time('rpc:collaboration:network-check', () => isOnline());
+        if (!online) {
             if (action === 'message-states') return [] as T;
             const hit = await saved();
             if (hit !== undefined && alive.current) return hit;
-            throw new Error('You are offline. Reconnect and retry; your draft is retained.');
+            throw new Error(OFFLINE_DRAFT);
         }
         if (!alive.current)
             throw new Error('Your account changed.');
         const details=['react','reactions','pin-resource','save-reminder','reminder-status'].includes(action);
         const client = supabase;
-        const { data, error } = await perf.time(`rpc:collaboration:${action}`, async () => await client.rpc(details?'mobile_room_details':'mobile_collaboration_api', { action, args }), r => r.error ? `error ${r.error.code}` : 'ok');
+        const { data, error, status } = await perf.time(`rpc:collaboration:${action}`, async () => await client.rpc(details?'mobile_room_details':'mobile_collaboration_api', { action, args }), r => r.error ? `error ${r.error.code}` : 'ok');
         if (!alive.current)
             throw new Error('Your account changed.');
         // No error code means the request never reached the server (network dropped mid-call).
@@ -87,7 +88,7 @@ function Owned({ children, owner }: {
                 }
                 void refresh();
             }
-            throw new Error(['42501', '28000', '22023', '40001', 'P0002'].includes(error.code) ? error.message : 'Collaboration could not save or load. Check your connection and retry.');
+            throw Object.assign(serverError(error, status, ['42501', '28000', '22023', '40001', 'P0002'].includes(error.code) ? error.message : 'This room could not save or load that. Try again later.', DRAFT_KEPT), { code: error.code });
         }
         if (key && cache) void cache.set(key, data);
         return data as T;
@@ -113,13 +114,14 @@ export function useRoomCollection<T>(room: string, action: string) {
                 const value = await request<T[]>(action, { room });
                 if (alive) { setItems(value);setHasMore(action==='resources'&&value.length===50);setError(''); }
             } catch (e) {
-                if (alive) { setItems([]);setHasMore(false);setError((e as Error).message); }
+                if (alive) { setItems([]);setHasMore(false);setError(loadError(e)); }
             } finally { busy = false; if (alive) setLoading(false); }
         }
         void load();
         const timer = setInterval(() => { if (AppState.currentState === 'active' || AppState.currentState === null) void load(); }, 30000);
         const subscription = AppState.addEventListener('change', state => { if (state === 'active') void load(); else {setItems([]);setHasMore(false);} });
-        return () => { alive = false; clearInterval(timer); subscription.remove(); };
+        const back = onReconnect(() => void load());
+        return () => { alive = false; clearInterval(timer); subscription.remove(); back(); };
     }, [room, action, allowed, request, version]);
     async function loadMore(){
         if(action!=='resources'||!allowed||!hasMore||moreBusy.current||!items.length)return;

@@ -20,7 +20,7 @@ export default function Welcome(){
     <View style={{gap:12}}>
       {!!error&&<Notice error>{error}</Notice>}
       {!authConfigured&&<Notice error>Google sign-in is not configured. Contact the app operator, then retry.</Notice>}
-      <Button title="Continue with Google" disabled={!authConfigured||busy} busy={busy} onPress={()=>void start()} icon={<GoogleMark/>}/>
+      <Button needsInternet title="Continue with Google" disabled={!authConfigured||busy} busy={busy} onPress={()=>void start()} icon={<GoogleMark/>}/>
       <Txt variant="small" style={{textAlign:'center',lineHeight:19}}>Sign in with Google to securely access your study workspace.</Txt>
     </View>
     <View style={{flexDirection:'row',justifyContent:'center',gap:7,alignItems:'center'}}><Icon name="shield" size={15} color={colors.secondary}/><Txt variant="small">Your workspace starts empty. Your data stays yours.</Txt></View>

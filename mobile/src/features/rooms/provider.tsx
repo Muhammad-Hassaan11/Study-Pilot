@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { roomCacheKey, roomDraftKey, roomAccessDenied, parseRoomCache, parseRoomDraft, type LocalRoomDraft } from './local-model';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { getNetworkStateAsync } from 'expo-network';
+import { isOnline, loadError, onReconnect } from '@/lib/network';
+import { DRAFT_KEPT, OFFLINE_DRAFT, serverError } from '@/lib/network-error';
 import { supabase } from '@/lib/supabase';
 import { useRoomSignals } from '@/lib/realtime/room-signals';
 import { cacheKey } from './offline-cache';
@@ -31,14 +32,13 @@ function OwnedRooms({ owner, available, children }: { owner: string; available: 
     // The list has its own cached-first load below; activity is served from cache when offline.
     const saved=async()=>action==='activity'&&key?cache.get<T>(key):undefined;
     if (['create','join','task','activity'].includes(action)) {
-      const network=await getNetworkStateAsync();
-      if(network.isConnected===false||network.isInternetReachable===false){
+      if(!(await isOnline())){
         const hit=await saved();if(hit!==undefined&&alive.current)return hit;
-        throw new Error('You are offline. Your draft is kept here; reconnect before saving.');
+        throw new Error(OFFLINE_DRAFT);
       }
       if(!alive.current)throw new Error('Your account changed. Reopen Rooms.');
     }
-    const { data, error } = await supabase.rpc('mobile_rooms_api', { action, args });
+    const { data, error, status } = await supabase.rpc('mobile_rooms_api', { action, args });
     if (!alive.current) throw new Error('Your account changed. Reopen Rooms.');
     if (error && !error.code) { const hit=await saved(); if(hit!==undefined&&alive.current)return hit; }
     if (error) {
@@ -49,7 +49,7 @@ function OwnedRooms({ owner, available, children }: { owner: string; available: 
         await cache.keepRooms([]);await cache.set('list',[]);
         await writeLocal(()=>AsyncStorage.removeItem(roomCacheKey(owner))).catch(()=>{if(alive.current)setStorageError('Saved previews could not be removed from this device.');});
       }
-      throw new Error(['42501', '28000', '22023', '40001', 'P0002'].includes(error.code) ? error.message : 'Rooms could not connect. Your draft is kept here. Check your connection and retry.');
+      throw serverError(error, status, ['42501', '28000', '22023', '40001', 'P0002'].includes(error.code) ? error.message : 'Rooms could not do that. Your draft is kept here. Try again later.', DRAFT_KEPT);
     }
     if (key) void cache.set(key,data);
     return data as T;
@@ -66,7 +66,7 @@ function OwnedRooms({ owner, available, children }: { owner: string; available: 
         await roomCache(owner).keepRooms(rooms.map(r=>r.id));
       }
     } catch (e) {
-      if (alive.current && ticket === sequence.current) {setCached(true);setState(previous=>({ ...previous, loading: false, ready: true, error: (e as Error).message }));}
+      if (alive.current && ticket === sequence.current) {setCached(true);setState(previous=>({ ...previous, loading: false, ready: true, error: loadError(e) }));}
     } finally { refreshing.current = false; }
   }, [available, request, owner]);
   useEffect(() => {
@@ -86,7 +86,8 @@ function OwnedRooms({ owner, available, children }: { owner: string; available: 
       if (status === 'active') void refresh();
 
     });
-    return () => { alive.current = false; clearInterval(interval); listener.remove(); };
+    const back = onReconnect(() => void refresh());
+    return () => { alive.current = false; clearInterval(interval); listener.remove(); back(); };
   }, [refresh, owner, writeLocal]);
   useRoomSignals(state.rooms.map(r => r.id), ['mobile_rooms', 'mobile_room_members', 'mobile_room_tasks'], () => { void refresh(); });
   return <Context.Provider value={{ ...state, cached, draft, localReady, storageError, saveDraft, clearDraft, available, request, refresh }}>{children}</Context.Provider>;

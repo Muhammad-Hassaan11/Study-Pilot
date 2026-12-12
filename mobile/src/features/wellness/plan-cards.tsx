@@ -4,6 +4,7 @@ import { Switch, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, Card, Touch, Txt } from '@/components/ui';
 import { Icon } from '@/components/icon';
+import { TimePickerField } from '@/components/date-time-picker';
 import { useStudyTheme } from '@/theme/provider';
 import { readPrivate, writePrivate } from '@/features/writing/private-storage';
 import { parseWorkoutReminder, workoutReminderChanged, workoutReminderKey, type WorkoutReminder } from './reminders';
@@ -19,7 +20,7 @@ function Chip({ on, label, children, onPress }: { on: boolean; label: string; ch
 
 export function WorkoutReminderCard({ owner }: { owner: string }) {
   const { colors } = useStudyTheme();
-  const [s, setS] = useState<WorkoutReminder | null>(null), [custom, setCustom] = useState('');
+  const [s, setS] = useState<WorkoutReminder | null>(null);
   useEffect(() => { if (owner) void AsyncStorage.getItem(workoutReminderKey(owner)).then(raw => setS(parseWorkoutReminder(raw ? JSON.parse(raw) : null))).catch(() => setS(parseWorkoutReminder(null))); }, [owner]);
   if (!s) return null;
   function save(patch: Partial<WorkoutReminder>) {
@@ -38,10 +39,8 @@ export function WorkoutReminderCard({ owner }: { owner: string }) {
       </View>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         {TIMES.map(t => <Chip key={t} on={s.time === t} label={`Remind at ${t}`} onPress={() => save({ time: t })}>{t}</Chip>)}
-        <TextInput value={custom} onChangeText={setCustom} placeholder="HH:MM" maxLength={5} accessibilityLabel="Custom time" placeholderTextColor={colors.muted}
-          onEndEditing={() => { if (/^([01]\d|2[0-3]):[0-5]\d$/.test(custom)) { save({ time: custom }); setCustom(''); } }}
-          style={{ width: 70, borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, color: colors.ink }} />
       </View>
+      <TimePickerField label="Reminder time" value={s.time} onChange={time => save({ time })} />
     </> : null}
   </Card>;
 }

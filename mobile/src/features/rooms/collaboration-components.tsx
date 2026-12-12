@@ -1,3 +1,4 @@
+import { NOT_LOADED } from '@/lib/network-error';
 import {useState} from 'react';
 import { View,useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
@@ -38,6 +39,8 @@ export function NextRoomReminder({ room }: {
 }) {
     const data = useRoomCollection<Reminder>(room.id, 'reminders'), now = usePlannerClock();
     const next = upcomingReminders(data.items, room.tasks, now)[0];
+    if (data.error === NOT_LOADED)
+        return null;
     if (data.error)
         return <View style={{ gap: 8 }}><Notice error>Room reminders could not load.</Notice><Button title="Retry reminders" secondary onPress={data.refresh}/></View>;
     if (!next)

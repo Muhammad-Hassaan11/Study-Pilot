@@ -1,7 +1,9 @@
 import { useNotifications } from '@/features/rooms/notifications';
 import type { FeatureKey } from '@/features/rooms/notification-model';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, Switch, View } from 'react-native';
+import { PermissionsAndroid, Platform, Switch, View } from 'react-native';
+import { isAvailable as activityAvailable } from '../../modules/activity-recognition';
+import { clearAutoDetect } from '@/features/activities/use-auto-detect';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { Avatar, Card, Notice, PageHeader, Row, Screen, Touch, Txt, styles } from '@/components/ui';
@@ -14,7 +16,6 @@ import { clearMood } from '@/features/insights/use-mood';
 import type { SmartKey } from '@/features/smart/preferences';
 import { shortcuts, useNavigationPreferences } from '@/features/navigation/preferences';
 import { usePlannerClock } from '@/features/planner/clock';
-import { useOffline } from '@/lib/offline/connectivity';
 import { getSyncState, lastUploadedAt, subscribeSync } from '@/lib/offline/sync-runtime';
 import { useStudyTheme, type TextSize } from '@/theme/provider';
 import { accents } from '@/theme/tokens';
@@ -49,24 +50,26 @@ function Block({icon,title,children,last=false}:{icon:IconName;title:string;chil
 export default function Settings(){
  const {features,setFeature,preferences,permission}=useNotifications();
  const {profile,account,setAppearance,visit}=useFoundation();const {colors,textSize,setTextSize,accent,setAccent}=useStudyTheme();
- const nav=useNavigationPreferences();const offline=useOffline();const now=usePlannerClock();
- const [spoken,setSpoken]=useSpokenReplies(account?.id??'');const smart=useSmartSettings();
+ const nav=useNavigationPreferences();const now=usePlannerClock();
+ const [spoken,setSpoken]=useSpokenReplies(account?.id??'');const smart=useSmartSettings();const [smartNote,setSmartNote]=useState('');
  const [error,setError]=useState('');const [saving,setSaving]=useState(false);
  const [sync,setSync]=useState(getSyncState);const [syncedAt,setSyncedAt]=useState<number|null>(null);const owner=account?.id??'';
  useEffect(()=>visit('settings'),[visit]);
  // Last-sync time comes from lastUploadedAt, the same source the Sync status screen uses.
  useEffect(()=>{let alive=true;const load=()=>{if(owner)void lastUploadedAt(owner).then(at=>{if(alive)setSyncedAt(at);}).catch(()=>{});};load();
   const off=subscribeSync(next=>{setSync(next);load();});return()=>{alive=false;off();};},[owner]);
+ // REQ-ACT-002: ask for activity permission only when the student turns auto-detect on; denied → stays off.
+ async function enableActivity(){setSmartNote('');let ok=false;
+  if(!activityAvailable()){void smart.set('activity',false);setSmartNote('Activity auto-detect needs Google Play services, which this phone does not have.');return;}
+  try{ok=Number(Platform.Version)<29||await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACTIVITY_RECOGNITION)===PermissionsAndroid.RESULTS.GRANTED;}catch{ok=false;}
+  if(ok)void smart.set('activity',true);else{void smart.set('activity',false);setSmartNote('Activity auto-detect stays off because activity permission was denied.');}}
  async function theme(value:Appearance){setError('');setSaving(true);try{await setAppearance(value);}catch(e){setError(e instanceof Error?e.message:'Appearance could not be saved.');}finally{setSaving(false);}}
  async function toggle(key:FeatureKey,on:boolean){setError('');try{await setFeature(key,on);}catch(e){setError(e instanceof Error?e.message:'Reminder setting could not be saved.');}}
 
+ // Waiting or failed changes are named only on the Sync status page (spec 030); here the line is the way to it.
  const syncLine=(()=>{
-  if(offline||sync.status==='offline')return {text:'Offline',icon:'cloud-off' as IconName,color:colors.muted};
-  if(sync.status==='auth')return {text:'Sign in again to sync',icon:'clock' as IconName,color:colors.warningLabel};
-  if(['error','review','protocol'].includes(sync.status))return {text:'Sync paused',icon:'clock' as IconName,color:colors.warningLabel};
-  if(sync.pending>0||['waiting','syncing'].includes(sync.status))return {text:'Waiting to sync',icon:'clock' as IconName,color:colors.warningLabel};
-  if(syncedAt!==null){const mins=Math.max(0,Math.floor((now-syncedAt)/60000));return {text:mins<1?'Synced just now':mins<60?`Synced ${mins} min ago`:mins<1440?`Synced ${Math.floor(mins/60)} h ago`:`Synced ${Math.floor(mins/1440)} d ago`,icon:'check' as IconName,color:colors.success};}
-  return {text:'Synced',icon:'check' as IconName,color:colors.success};
+  const mins=syncedAt===null||sync.pending>0||!['idle','synced'].includes(sync.status)?null:Math.max(0,Math.floor((now-syncedAt)/60000));
+  return mins===null?'':mins<1?'Synced just now':mins<60?`Synced ${mins} min ago`:mins<1440?`Synced ${Math.floor(mins/60)} h ago`:`Synced ${Math.floor(mins/1440)} d ago`;
  })();
  const device=!preferences.device?'Off':permission==='granted'?'On':'Not enabled';
  const tabNames=['Overview',shortcuts[nav.value[0]].name,'AI',shortcuts[nav.value[1]].name,'More'].join(', ');
@@ -78,7 +81,7 @@ export default function Settings(){
    <View style={{flex:1,minWidth:150,gap:2}}>
     <Txt variant="label">{profile?.name||'Add your name'}</Txt>
     {!!account?.email&&<Txt variant="muted" style={{fontSize:13}}>{account.email}</Txt>}
-    {Platform.OS!=='web'?<Touch label={`${syncLine.text}. Open sync status`} onPress={()=>router.push('/sync-status')} style={{alignSelf:'flex-start'}}><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Icon name={syncLine.icon} size={15} color={syncLine.color}/><Txt accessibilityLiveRegion="polite" style={{fontSize:13}}>{syncLine.text}</Txt></View></Touch>:null}
+    {Platform.OS!=='web'?<Touch label={syncLine?`${syncLine}. Open sync status`:'Open sync status'} onPress={()=>router.push('/sync-status')} style={{alignSelf:'flex-start'}}><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Icon name={syncLine?'check':'refresh'} size={15} color={syncLine?colors.success:colors.muted}/><Txt style={{fontSize:13}}>{syncLine||'Sync status'}</Txt></View></Touch>:null}
    </View>
    <Touch label="Edit profile" onPress={()=>router.push({pathname:'/profile',params:{edit:'1'}})} style={{paddingHorizontal:6}}><View style={{flexDirection:'row',alignItems:'center',gap:4}}><Txt style={{fontSize:14}}>Edit profile</Txt><Icon name="chevron" size={16}/></View></Touch>
   </View></Card>
@@ -99,7 +102,8 @@ export default function Settings(){
 
   <Section title="Study">
    <Row icon="globe" title="Study timezone" value={profile?.timezone.replaceAll('_',' ')} onPress={()=>router.push({pathname:'/profile',params:{edit:'1'}})}/>
-   <Row icon="more" title="Bottom tabs" value={tabNames} onPress={()=>router.push('/customize-navigation' as never)} last/>
+   <Row icon="more" title="Bottom tabs" value={tabNames} onPress={()=>router.push('/customize-navigation' as never)}/>
+   <Row icon="cap" title="University LMS" onPress={()=>router.push('/lms' as never)} last/>
   </Section>
 
   <Section title="Kaivo AI">
@@ -108,12 +112,12 @@ export default function Settings(){
   </Section>
 
   <Section title="Smart suggestions">
-   {smartRows.filter(r=>!r.androidOnly||Platform.OS==='android').map((r,i,list)=><Row key={r.key} icon={r.icon} title={r.label} last={i===list.length-1} trailing={<Switch accessibilityLabel={r.label} value={smart.value?.[r.key]??false} disabled={!smart.ready} onValueChange={on=>{void smart.set(r.key,on);if(r.key==='mood'&&!on)void clearMood(owner);}}/>}/>)}
-   <View style={{paddingHorizontal:15,paddingVertical:10}}><Txt variant="small">These run on your phone only. Mood insights stay off until you turn them on, and turning them off deletes the saved weekly summary. Offline photo scan and Activity auto-detect take effect in a later update.</Txt></View>
+   {smartRows.filter(r=>!r.androidOnly||Platform.OS==='android').map((r,i,list)=><Row key={r.key} icon={r.icon} title={r.label} last={i===list.length-1} trailing={<Switch accessibilityLabel={r.label} value={smart.value?.[r.key]??false} disabled={!smart.ready} onValueChange={on=>{if(r.key==='activity'){setSmartNote('');if(on){void enableActivity();return;}void clearAutoDetect(owner);}void smart.set(r.key,on);if(r.key==='mood'&&!on)void clearMood(owner);}}/>}/>)}
+   <View style={{paddingHorizontal:15,paddingVertical:10}}><Txt variant="small">These run on your phone only. Mood insights stay off until you turn them on, and turning them off deletes the saved weekly summary. Offline photo scan takes effect in a later update.</Txt>{!!smartNote&&<Txt variant="small" accessibilityLiveRegion="polite">{smartNote}</Txt>}</View>
   </Section>
 
   <Section title="Privacy & data">
-   {Platform.OS!=='web'&&<Row icon="refresh" title="Sync status" value={syncLine.text} onPress={()=>router.push('/sync-status')}/>}
+   {Platform.OS!=='web'&&<Row icon="refresh" title="Sync status" value={syncLine} onPress={()=>router.push('/sync-status')}/>}
    <Row icon="shield" title="Where your data lives" value="Account and data" onPress={()=>router.push('/account')}/>
    <Touch label="Delete account and personal data. Destructive action" onPress={()=>router.push('/account')}><View style={{flexDirection:'row',alignItems:'center',gap:16,paddingVertical:13,paddingHorizontal:15,minHeight:58}}><Icon name="trash" size={23} color={colors.danger}/><Txt style={{flex:1,fontSize:15,color:colors.danger}}>Delete account and personal data</Txt><Icon name="chevron" size={18}/></View></Touch>
   </Section>

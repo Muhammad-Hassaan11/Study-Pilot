@@ -1,5 +1,6 @@
 import {randomUUID} from 'expo-crypto';
 import {supabase} from '@/lib/supabase';
+import {isNetworkError,UNREACHABLE} from '@/lib/network-error';
 import {aiRequest} from '@/features/ai/client';
 import {classifyInput,hasJobText,toDraft,type ExtractedJob} from './jobs';
 import type {CareerDraft} from './model';
@@ -11,7 +12,7 @@ export type Imported={draft:CareerDraft;aiFields:string[];notice:string;cut:bool
 async function readPage(url:string){
  if(!supabase)throw new Error('Sign in to read job links.');
  const {data,error}=await supabase.functions.invoke('mobile-job-page',{body:{url}});
- if(error){let message='That link could not be read. Paste the job text instead.';try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}throw new Error(message);}
+ if(error){let message=isNetworkError(error)?UNREACHABLE:'That link could not be read. Paste the job text instead.';try{const detail=await error.context?.json();if(detail?.error)message=detail.error;}catch{}throw new Error(message);}
  return data as {url:string;job:ExtractedJob|null;title:string;description:string};
 }
 const extract=(text:string)=>aiRequest<ExtractedJob>({action:'job-extract',id:randomUUID(),text});

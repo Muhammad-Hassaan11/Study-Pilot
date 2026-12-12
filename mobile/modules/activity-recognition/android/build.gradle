@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'studypilot.activityrecognition'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.activityrecognition"
+  defaultConfig { versionCode 1; versionName '1.0.0' }
+}
+
+dependencies {
+  // Activity Recognition Transition API (spec 029 REQ-ACT-001). No background location, no foreground service.
+  implementation 'com.google.android.gms:play-services-location:21.3.0'
+  implementation 'com.google.android.gms:play-services-base:18.5.0'
+}

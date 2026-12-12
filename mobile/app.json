@@ -36,8 +36,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a timetable photo to prepare your classes for review.",
-          "cameraPermission": "Take a timetable photo to prepare your classes for review."
+          "photosPermission": "Choose a photo of your timetable or of work you want to submit.",
+          "cameraPermission": "Take a photo of your timetable or of work you want to submit."
         }
       ],
       [

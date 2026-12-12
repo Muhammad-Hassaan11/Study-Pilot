@@ -3,12 +3,13 @@ import { Image, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Avatar, Button, Dialog, Field, Notice, Screen, Touch, Txt } from '@/components/ui';
+import { Avatar, Button, Dialog, Field, LoadError, Screen, Touch, Txt } from '@/components/ui';
 import { TitleHeader } from '@/components/title-header';
 import { useStudyTheme } from '@/theme/provider';
 import { fonts } from '@/theme/tokens';
 import { Mci } from '@/features/wellness/icons';
 import { useFoundation } from '@/features/foundation/provider';
+import { loadError } from '@/lib/network';
 import { useClubs } from '@/features/clubs/provider';
 import { canManage, type ClubPost, type ClubProfile } from '@/features/clubs/model';
 import { mediaUrls, purge } from '@/features/clubs/media';
@@ -36,11 +37,11 @@ export default function ClubPostView() {
       }
       if (!found) { setError('This post is no longer available.'); return; }
       setPost(found); setError('');
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(loadError(e)); }
   }, [id, postId, clubs]);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
-  useEffect(() => { let live = true; if (post?.mediaPath) void mediaUrls(id, [post.mediaPath]).then(map => { if (live) setUrl(map[post.mediaPath!] ?? ''); }).catch(() => setError('Media could not load.')); return () => { live = false; }; }, [id, post?.mediaPath]);
-  if (!post) return <Screen tab="Clubs" decorated={false}><View style={{ gap: 12 }}><TitleHeader title="Post" subtitle={club?.name ?? ''} />{error ? <Notice error>{error}</Notice> : <Txt variant="muted">Opening…</Txt>}</View></Screen>;
+  useEffect(() => { let live = true; if (post?.mediaPath) void mediaUrls(id, [post.mediaPath]).then(map => { if (live) setUrl(map[post.mediaPath!] ?? ''); }).catch(e => { if (live) setError(loadError(e)); }); return () => { live = false; }; }, [id, post?.mediaPath]);
+  if (!post) return <Screen tab="Clubs" decorated={false}><View style={{ gap: 12 }}><TitleHeader title="Post" subtitle={club?.name ?? ''} />{error ? <LoadError error={error} loaded={false} /> : <Txt variant="muted">Opening…</Txt>}</View></Screen>;
   const mine = post.author === account?.id, admin = canManage(club?.role);
   async function like() { try { setPost(await clubs.request<ClubPost>('like', { club: id, id: post!.id, active: !post!.liked })); } catch (e) { setError((e as Error).message); } }
   async function remove() {
@@ -72,17 +73,17 @@ export default function ClubPostView() {
         </Touch>
       </View>
       {!!post.caption && <Txt style={{ fontSize: 15, lineHeight: 22 }}>{post.caption}</Txt>}
-      {!!error && <Notice error>{error}</Notice>}
+      <LoadError error={error} loaded={true} />
       {(mine || admin) && <Button title="Delete post" secondary onPress={() => setConfirm('delete')} />}
-      {admin && !mine && <Button title="Hide from the club" secondary onPress={() => void hide()} />}
+      {admin && !mine && <Button needsInternet title="Hide from the club" secondary onPress={() => void hide()} />}
       {!mine && <Button title="Report" secondary onPress={() => setConfirm('report')} />}
     </View>
     <Dialog visible={confirm === 'delete'} title="Delete this post?" onClose={() => setConfirm('')} actions={<View style={{ gap: 10 }}>
-      <Button title="Delete" danger busy={busy} onPress={() => void remove()} /><Button title="Keep" secondary onPress={() => setConfirm('')} />
+      <Button needsInternet title="Delete" danger busy={busy} onPress={() => void remove()} /><Button title="Keep" secondary onPress={() => setConfirm('')} />
     </View>}>It disappears from the showcase for everyone, and its photo or video is removed.</Dialog>
     <Dialog visible={confirm === 'report'} title="Report this post" onClose={() => setConfirm('')} actions={<View style={{ gap: 10 }}>
       <Field label="What is wrong with it?" value={detail} onChangeText={setDetail} maxLength={4000} multiline />
-      <Button title="Send report" danger busy={busy} disabled={!detail.trim()} onPress={() => void report()} /><Button title="Cancel" secondary onPress={() => setConfirm('')} />
+      <Button needsInternet title="Send report" danger busy={busy} disabled={!detail.trim()} onPress={() => void report()} /><Button title="Cancel" secondary onPress={() => setConfirm('')} />
     </View>}>Reports go to the Kaivo team.</Dialog>
   </Screen>;
 }

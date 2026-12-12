@@ -4,12 +4,13 @@ import Svg, { Path } from 'react-native-svg';
 import { router, type Href } from 'expo-router';
 import { Button, Notice, Screen, Touch, Txt } from '@/components/ui';
 import { TitleHeader } from '@/components/title-header';
+import { DatePickerField } from '@/components/date-time-picker';
 import { Icon, type IconName } from '@/components/icon';
 import { fonts } from '@/theme/tokens';
 import { useHisaab } from '@/features/hisaab/provider';
 import { MAX_RANGE_DAYS, buildReport, change, pct, pctSmart, periodRange, rangeLabel, type Insight, type PeriodKind, type ReportDay } from '@/features/hisaab/report';
 import { pdfName, reportPdf } from '@/features/hisaab/pdf';
-import { addDays, addMonths, daysBetween, formatRs, longDate, monthName, shortDate, weekday, weekdayShort } from '@/features/hisaab/format';
+import { addDays, addMonths, daysBetween, formatRs, longDate, shortDate, weekdayShort } from '@/features/hisaab/format';
 import { CategoryBadge, DashedLine } from '@/features/hisaab/components/art';
 import { Sheet, cardStyle, useGate } from '@/features/hisaab/components/parts';
 import { useHisaabColors } from '@/features/hisaab/components/palette';
@@ -231,42 +232,20 @@ function InsightRow({ insight }: { insight: Insight }) {
   </View>;
 }
 
-// Pick a start and an end day on a month calendar.
+// Pick a start and an end day from dropdowns. Reports reach back two years and stop at today.
 function RangeSheet({ value, today, onPick, onClose }: { value: { start: string; end: string }; today: string; onPick: (r: { start: string; end: string }) => void; onClose: () => void }) {
-  const { colors } = useHisaabColors();
-  const [start, setStart] = useState<string>(value.start);
-  const [end, setEnd] = useState<string | null>(value.end);
-  const [month, setMonth] = useState(`${value.end.slice(0, 8)}01`);
-  const first = month, lead = (weekday(first) + 6) % 7, count = daysBetween(first, addMonths(first, 1, 1));
-  const cells = [...Array.from({ length: lead }, () => null), ...Array.from({ length: count }, (_, i) => addDays(first, i))];
-  const tooLong = !!end && daysBetween(start, end) + 1 > MAX_RANGE_DAYS;
-  const tap = (d: string) => {
-    if (end || d < start) { setStart(d); setEnd(null); } else setEnd(d);
-  };
-  const earliest = addMonths(`${today.slice(0, 8)}01`, -24, 1);
+  const [start, setStart] = useState(value.start), [end, setEnd] = useState(value.end);
+  const years = { back: 2, ahead: 0 };
+  const problem = end > today ? 'Choose an end date up to today.'
+    : start > end ? 'The start date must be before the end date.'
+      : start < addMonths(`${today.slice(0, 8)}01`, -24, 1) ? 'Choose a start date in the last two years.'
+        : daysBetween(start, end) + 1 > MAX_RANGE_DAYS ? `Pick up to ${MAX_RANGE_DAYS} days.` : '';
   return <Sheet visible title="Choose dates" onClose={onClose}>
     <View style={{ gap: 12 }}>
-      <Txt style={{ fontSize: 15 }}>{end ? rangeLabel(start, end) : `From ${shortDate(start)}. Now tap the last day.`}</Txt>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Touch label="Previous month" disabled={month <= earliest} onPress={() => setMonth(addMonths(month, -1, 1))} style={{ alignItems: 'center', opacity: month <= earliest ? 0.4 : 1 }}><Icon name="back" size={18} /></Touch>
-        <Txt style={{ fontFamily: fonts.semibold, fontSize: 16 }}>{monthName(month)} {month.slice(0, 4)}</Txt>
-        <Touch label="Next month" disabled={month >= `${today.slice(0, 8)}01`} onPress={() => setMonth(addMonths(month, 1, 1))} style={{ alignItems: 'center', opacity: month >= `${today.slice(0, 8)}01` ? 0.4 : 1 }}><Icon name="chevron" size={18} /></Touch>
-      </View>
-      <View style={{ flexDirection: 'row' }}>{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <Txt key={i} variant="small" style={{ flex: 1, textAlign: 'center', fontSize: 12 }}>{d}</Txt>)}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {cells.map((d, i) => {
-          if (!d) return <View key={`b${i}`} style={{ width: `${100 / 7}%`, height: 44 }} />;
-          const future = d > today, edge = d === start || d === end, inside = !!end && d > start && d < end;
-          return <View key={d} style={{ width: `${100 / 7}%`, padding: 2 }}>
-            <Touch label={`${longDate(d)}${edge ? ', selected' : inside ? ', in range' : ''}`} selected={edge || inside} disabled={future} onPress={() => tap(d)}
-              style={{ minWidth: 0, height: 40, alignItems: 'center', borderRadius: 10, backgroundColor: edge ? colors.tileSelectedBg : inside ? colors.mint : 'transparent', opacity: future ? 0.35 : 1 }}>
-              <Txt style={{ fontSize: 14, color: edge ? colors.tileSelectedFg : colors.ink, fontFamily: d === today ? fonts.semibold : fonts.regular }}>{Number(d.slice(8, 10))}</Txt>
-            </Touch>
-          </View>;
-        })}
-      </View>
-      {tooLong && <Notice error>Pick up to {MAX_RANGE_DAYS} days.</Notice>}
-      <Button title="Use these dates" disabled={!end || tooLong} onPress={() => end && onPick({ start, end })} />
+      <DatePickerField label="From" value={start} onChange={setStart} years={years} />
+      <DatePickerField label="To" value={end} onChange={setEnd} years={years} />
+      {problem ? <Notice error>{problem}</Notice> : <Txt style={{ fontSize: 15 }}>{rangeLabel(start, end)}</Txt>}
+      <Button title="Use these dates" disabled={!!problem} onPress={() => onPick({ start, end })} />
     </View>
   </Sheet>;
 }

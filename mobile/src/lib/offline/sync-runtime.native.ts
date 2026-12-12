@@ -68,8 +68,10 @@ export function getSyncState(){return syncState;}
 export function subscribeSync(listener:(state:SyncState)=>void){listeners.add(listener);return ()=>{listeners.delete(listener);};}
 export function stopSync(){worker?.stop();worker=undefined;runningOwner='';activeWorker=undefined;publish({status:'idle',pending:0});}
 let starting: Promise<void> | undefined;
-let rerun=false;
-export function requestSync(owner:string): Promise<void>{
+let rerun=false,reconnected=false;
+// retryNow: try waiting changes at once (the phone is back online, or the student tapped Sync now).
+export function requestSync(owner:string,retryNow=false): Promise<void>{
+  if(retryNow)reconnected=true;
   if(process.env.EXPO_PUBLIC_OFFLINE_SYNC_ENABLED==='false')return services(owner).then(async({store})=>{
     publish({status:'idle',pending:await store.pending(),message:'Cloud sync is paused in this app build. Changes remain saved on this device.'});
   });
@@ -89,7 +91,8 @@ export function requestSync(owner:string): Promise<void>{
         if(active()){publish(state);if(['synced','review','waiting'].includes(state.status))emitOfflineChange(owner,null);}
       }});
     }
-    await worker.run();
+    const now=reconnected;reconnected=false;
+    await worker.run(now);
     } while(rerun&&lease());
   })().catch(error=>{if(lease())publish({status:'error',pending:syncState.pending,message:error instanceof Error?error.message:'Sync could not start.'});}).finally(()=>{starting=undefined;});
   return starting;

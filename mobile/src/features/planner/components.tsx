@@ -5,6 +5,7 @@ import { randomUUID } from "expo-crypto";
 import {
   Button,
   Card,
+  LoadError,
   Notice,
   PageHeader,
   Screen,
@@ -12,6 +13,8 @@ import {
   Txt,
 } from "@/components/ui";
 import { Icon } from "@/components/icon";
+import { StripBar } from "@/components/offline-strip";
+import { NOT_LOADED } from "@/lib/network-error";
 import { useCourses } from "../courses/provider";
 import { useStudyTheme } from "@/theme/provider";
 import { usePlanner } from "./provider";
@@ -32,9 +35,10 @@ export function PlannerGate({ children }: { children: ReactNode }) {
             <ActivityIndicator />
           ) : (
             <>
-              <Notice error>
-                {p.error || c.error || "Planner unavailable."}
-              </Notice>
+              <LoadError
+                error={p.error || c.error || "Planner unavailable."}
+                loaded={false}
+              />
               <Button
                 title="Try again"
                 onPress={() => {
@@ -50,7 +54,8 @@ export function PlannerGate({ children }: { children: ReactNode }) {
   return children;
 }
 export function PlannerNotice() {
-  const { error, refresh } = usePlanner();
+  const { error, refresh, ready } = usePlanner();
+  if (error === NOT_LOADED) return <LoadError error={error} loaded={ready} />;
   return error ? (
     <View style={{ gap: 8 }}>
       <Notice error>{error} Showing the last loaded data.</Notice>
@@ -108,6 +113,7 @@ export function Choices({
             ))}
           </View>
         </Screen>
+        <StripBar />
       </Modal>
     </View>
   );

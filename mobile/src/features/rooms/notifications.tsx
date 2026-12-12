@@ -15,6 +15,7 @@ import * as platform from './notification-platform';
 import * as roomPlatform from './reminder-platform';
 import * as pushPlatform from './push-platform';
 import { perf } from '@/lib/perf';
+import { refreshError } from '@/lib/network';
 import { alertForScheduled, roomReminderSchedule, type RoomTaskState } from './reminder-alerts';
 import type { Reminder } from './collaboration';
 import type { ScheduledReminder } from '../planner/reminder-schedule';
@@ -103,7 +104,8 @@ function Owned({ children, owner }: {
         catch (e) {
             if (active) {
                 setAlerts([]);
-                setError((e as Error).message);
+                const problem = refreshError(e, true);
+                if (problem) setError(problem);
             }
         }
         finally {
