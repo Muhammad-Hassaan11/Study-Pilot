@@ -10,8 +10,11 @@ import { recognizeText } from '@/features/ocr/recognize';
 import { parseTimetableText, validClasses } from '@/features/ocr/parse-timetable';
 import { scanWithFallback } from '@/features/ocr/flow';
 import { isOnline } from '@/features/ocr/online';
+import { PDF_MESSAGES } from '@/features/pdf/model';
+import { discardPdf, readPdfText, type PdfPages } from '@/features/pdf/read';
 
-export type ImportImage = { uri: string; base64: string };
+/** A photo, or page 1 of a PDF as a JPEG with the rendered pages in `pdf` (spec 034). */
+export type ImportImage = { uri: string; base64: string; pdf?: PdfPages };
 export async function pickTimetable(camera: boolean): Promise<ImportImage|null> {
   if (camera && !(await Picker.requestCameraPermissionsAsync()).granted) throw new Error('Allow camera access in Settings, or choose an existing image.');
   const result = await (camera ? Picker.launchCameraAsync : Picker.launchImageLibraryAsync)({ mediaTypes:['images'], quality:1, allowsMultipleSelection:false });
@@ -26,6 +29,7 @@ export async function pickTimetable(camera: boolean): Promise<ImportImage|null> 
   return image;
 }
 export function discardImage(image:ImportImage|null) {
+  discardPdf(image?.pdf);
   if(image&&Platform.OS!=='web')try{const file=new File(image.uri);if(file.exists)file.delete();}catch{/* OS cache cleanup is a backup. */}
 }
 export async function scanTimetable(image:ImportImage,signal:AbortSignal) {
@@ -40,13 +44,19 @@ export async function scanTimetable(image:ImportImage,signal:AbortSignal) {
   return parsed;
 }
 
+/** A PDF without readable text (a scan) goes on to the server scan of page 1 when online, as a photo does. */
+export async function readPdfOrServer(pages:NonNullable<ImportImage['pdf']>){
+  try{return await readPdfText(pages);}catch(e){if((e as Error).message===PDF_MESSAGES.noText&&await isOnline())return null;throw e;}
+}
 /** Spec 029 REQ-OCR: on-device read first when "Offline photo scan" is on, else (or with forceAi) the server scan. */
-export function scanTimetableSmart(image:ImportImage,signal:AbortSignal,o:{onDevice:boolean;forceAi?:boolean}) {
+export async function scanTimetableSmart(image:ImportImage,signal:AbortSignal,o:{onDevice:boolean;forceAi?:boolean}) {
+  // A PDF is always read on the phone first (all rendered pages); "Scan with AI" sends page 1 only (spec 034).
+  const pdf=image.pdf&&!o.forceAi?await readPdfOrServer(image.pdf):null;
   return scanWithFallback<ReturnType<typeof parseExtraction>>({
-    device:async()=>{const ocr=await recognizeText(image.uri);return ocr?parseTimetableText(ocr):null;},
+    device:async()=>{const ocr=pdf??await recognizeText(image.uri);return ocr?parseTimetableText(ocr):null;},
     server:()=>scanTimetable(image,signal),
     count:r=>validClasses(r.classes),
     online:isOnline,
-    skipDevice:!o.onDevice||o.forceAi,
+    skipDevice:image.pdf&&!o.forceAi?pdf===null:!o.onDevice||o.forceAi,
   });
 }

@@ -22,6 +22,8 @@ import { conflicts, draftFor, linkCourses, newCourses, proposalErrors, saveImpor
 import type { Change, Course } from '@/features/courses/model';
 import { discardImage, pickTimetable, scanTimetableSmart, type ImportImage } from '@/features/timetable-import/image';
 import { useSmartSettings } from '@/features/smart/use-smart-settings';
+import { pickPdf, pdfRenderAvailable } from '@/features/pdf/read';
+import { aiPageNote, PDF_MESSAGES } from '@/features/pdf/model';
 
 export default function ImportRoute() {
   const {account}=useFoundation();
@@ -53,10 +55,11 @@ function ImportScreen() {
   const fingerprint=JSON.stringify({rows,from,until,timezone,revision:data.revision,academicRevision:academics.revision});
   const ack=acknowledged===fingerprint;
   function updateRow(row:Proposal) {setRows(old=>old.map(r=>r.id===row.id?row:r));}
-  async function pick(camera:boolean) {
+  const pdfNote=image?.pdf?[image.pdf.note,aiPageNote(image.pdf.total)].filter(Boolean).join(' '):'';
+  async function pick(camera:boolean|'pdf') {
     if(lock.current)return;lock.current=true;setBusy(true);setError('');
     try {
-      const result=await pickTimetable(camera);
+      const result=camera==='pdf'?await pickPdf():await pickTimetable(camera);
       if(!alive.current){discardImage(result);return;}
       if(result){discardImage(source.current);source.current=result;setImage(result);setOffline('');}
     }catch(e){if(alive.current)setError((e as Error).message);}
@@ -74,7 +77,10 @@ function ImportScreen() {
       const result=outcome.result;setScanSource(outcome.source);
       setRows(linkCourses(result.classes.map(c=>({...c,id:randomUUID(),courseId:'',reviewed:false,skipped:false})),academics,selectedPeriod,randomUUID));
       setStep(2);
-    }catch(e){if(alive.current)setError(controller.signal.aborted?'Scan stopped. You can scan again whenever you are ready.':(e as Error).message);}
+    }catch(e){
+      // A PDF with no readable text keeps page 1, so the student can still choose "Scan with AI" (spec 034).
+      if(alive.current&&image.pdf&&(e as Error).message===PDF_MESSAGES.noText){setOffline(PDF_MESSAGES.noText);setStep(1);return;}
+      if(alive.current)setError(controller.signal.aborted?'Scan stopped. You can scan again whenever you are ready.':(e as Error).message);}
     finally{clearTimeout(timer);lock.current=false;if(alive.current)setBusy(false);}
   }
   async function confirm() {
@@ -126,13 +132,15 @@ function ImportScreen() {
       <Txt variant="title">{edit?'Check the details':step===1?'Import your timetable':step===2?'Review your classes':'Ready to add'}</Txt>
       {!!error&&<Notice error>{error}</Notice>}
       {!!offline&&!edit&&step===1&&<Txt variant="small">{offline}</Txt>}
-      {image&&<Card style={{padding:10,gap:8}}><Image source={{uri:image.uri}} accessibilityLabel="Selected timetable photo" resizeMode="contain" style={{width:'100%',height:step===1?240:130}}/><Button secondary title="View photo" onPress={()=>setPhoto(true)}/></Card>}
+      {!!pdfNote&&!edit&&step<3&&<Txt variant="small">{pdfNote}</Txt>}
+      {image&&<Card style={{padding:10,gap:8}}><Image source={{uri:image.uri}} accessibilityLabel={image.pdf?"Page 1 of the selected PDF":"Selected timetable photo"} resizeMode="contain" style={{width:'100%',height:step===1?240:130}}/><Button secondary title="View photo" onPress={()=>setPhoto(true)}/></Card>}
       {step===1&&!edit&&<>
         {period?<Txt variant="small">Courses from the photo are added to {period.name} in My Courses.</Txt>:<><Notice>Add an academic period, like Fall 2026, before scanning. New courses from the photo are saved in it.</Notice><Button secondary title="Add academic period" onPress={()=>router.push('/period-editor')}/></>}
         <Txt variant="muted">Take a clear photo or choose a screenshot. We’ll prepare classes for you to review.</Txt>
         <View style={{flexDirection:'row',gap:10}}><View style={{flex:1}}><Button title="Take photo" disabled={busy} onPress={()=>void pick(true)}/></View><View style={{flex:1}}><Button secondary title="Choose image" disabled={busy} onPress={()=>void pick(false)}/></View></View>
+        {pdfRenderAvailable?<Button secondary title="Choose PDF" disabled={busy} onPress={()=>void pick('pdf')}/>:Platform.OS==='android'&&<Txt variant="small">Choosing a PDF needs the latest version of the app.</Txt>}
         <Card style={{padding:18,gap:12}}><Txt variant="section">For best results</Txt><Txt>Keep the full table visible.</Txt><Txt>Avoid blur and shadows.</Txt><Txt>Use one timetable per import.</Txt></Card>
-        <Txt variant="small">{onDevice?'Kaivo first reads the photo on this phone. If it can’t, scanning sends the image to our AI service.':'Scanning sends this image to our AI service.'} Kaivo does not store the uploaded photo on its server.</Txt>
+        <Txt variant="small">{image?.pdf?'Kaivo reads the PDF on this phone. If it can’t, scanning sends page 1 to our AI service.':onDevice?'Kaivo first reads the photo on this phone. If it can’t, scanning sends the image to our AI service.':'Scanning sends this image to our AI service.'} Kaivo does not store the uploaded file on its server.</Txt>
         {!!offline&&<Button needsInternet secondary title="Scan with AI" disabled={busy||!image||!period} onPress={()=>void scan(true)}/>}
         {busy&&<Button secondary title="Stop waiting" onPress={()=>abort.current?.abort()}/>}
       </>}

@@ -1,7 +1,7 @@
 // Import exams from a photo of the datesheet (owner request 2026-12-10). Take or choose a photo, review what was
 // read, untick anything wrong, then add the exams to the planner (they show on Exam Datesheet with reminders).
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { router } from 'expo-router';
 import { randomUUID } from 'expo-crypto';
 import { Button, Card, Notice, PageHeader, Screen, Touch, Txt } from '@/components/ui';
@@ -15,6 +15,8 @@ import { dateLabel, localParts } from '@/features/planner/time';
 import { usePlannerClock } from '@/features/planner/clock';
 import { useNotifications } from '@/features/rooms/notifications';
 import { discardImage, pickTimetable, type ImportImage } from '@/features/timetable-import/image';
+import { pickPdf, pdfRenderAvailable } from '@/features/pdf/read';
+import { aiPageNote, PDF_MESSAGES } from '@/features/pdf/model';
 import { fullDate, matchCourse, scanDatesheetSmart, type ScannedExam } from '@/features/exams/import';
 import { useSmartSettings } from '@/features/smart/use-smart-settings';
 import { useStudyTheme } from '@/theme/provider';
@@ -30,15 +32,17 @@ function Importer() {
   const [step, setStep] = useState<'pick' | 'scan' | 'review' | 'save'>('pick');
   const [rows, setRows] = useState<Row[]>([]), [error, setError] = useState(''), [offline, setOffline] = useState(''), [source, setSource] = useState<'device' | 'ai' | null>(null);
   const smart = useSmartSettings(), onDevice = !!smart.value?.photoScan;
+  const [pdfNote, setPdfNote] = useState('');
   const image = useRef<ImportImage | null>(null), abort = useRef<AbortController | null>(null);
   useEffect(() => () => { abort.current?.abort(); discardImage(image.current); }, []);
 
-  async function start(camera: boolean) {
+  async function start(camera: boolean | 'pdf') {
     setError(''); setOffline('');
     try {
-      const picked = await pickTimetable(camera);
+      const picked = camera === 'pdf' ? await pickPdf() : await pickTimetable(camera);
       if (!picked) return;
       discardImage(image.current); image.current = picked;
+      setPdfNote(picked.pdf ? [picked.pdf.note, aiPageNote(picked.pdf.total)].filter(Boolean).join(' ') : '');
       await read(false);
     } catch (e) {
       setError((e as Error).message || 'The scan could not be completed.');
@@ -67,6 +71,8 @@ function Importer() {
       // A failed "Scan with AI" from the review keeps the rows read on the phone (and the photo, to try again).
       if (reviewing) { keep = true; setStep('review'); if ((e as Error).name !== 'AbortError') setError((e as Error).message || 'The scan could not be completed.'); return; }
       if ((e as Error).name === 'AbortError') { setStep('pick'); return; }
+      // A PDF with no readable text keeps page 1, so the student can still choose "Scan with AI".
+      if (picked.pdf && (e as Error).message === PDF_MESSAGES.noText) { keep = true; setOffline(PDF_MESSAGES.noText); setStep('pick'); return; }
       setError((e as Error).message || 'The scan could not be completed.');
       setStep('pick');
     } finally {
@@ -108,6 +114,7 @@ function Importer() {
     <View style={{ gap: 14 }}>
       {!!error && <Notice error>{error}</Notice>}
       {!!offline && <Txt variant="small">{offline}</Txt>}
+      {!!pdfNote && step !== 'save' && <Txt variant="small">{pdfNote}</Txt>}
       {!!offline && step === 'pick' && <Button needsInternet title="Scan with AI" secondary onPress={() => void read(true)} />}
 
       {step === 'pick' && <>
@@ -119,6 +126,8 @@ function Importer() {
         {/* Wait for the Smart switches to load, so a stored "off" is respected before any on-device read. */}
         <Button title="Take photo" disabled={!smart.ready} onPress={() => void start(true)} />
         <Button title="Choose photo" secondary disabled={!smart.ready} onPress={() => void start(false)} />
+        {pdfRenderAvailable ? <Button title="Choose PDF" secondary disabled={!smart.ready} onPress={() => void start('pdf')} />
+          : Platform.OS === 'android' && <Txt variant="small">Choosing a PDF needs the latest version of the app.</Txt>}
         <Txt variant="small">Tip: a straight, well-lit photo of the whole datesheet works best. The photo is not kept.</Txt>
       </>}
 
@@ -150,7 +159,7 @@ function Importer() {
           </Touch>
         </Card>)}
         <Button title={step === 'save' ? 'Adding…' : `Add ${count} exam${count === 1 ? '' : 's'}`} onPress={() => void save()} disabled={!count || step === 'save'} />
-        <Button title="Scan another photo" secondary onPress={() => { setRows([]); setSource(null); discardImage(image.current); image.current = null; setStep('pick'); }} disabled={step === 'save'} />
+        <Button title="Scan another photo" secondary onPress={() => { setRows([]); setSource(null); discardImage(image.current); image.current = null; setPdfNote(''); setStep('pick'); }} disabled={step === 'save'} />
       </>}
     </View>
   </Screen>;

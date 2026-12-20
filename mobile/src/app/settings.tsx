@@ -1,7 +1,7 @@
 import { useNotifications } from '@/features/rooms/notifications';
 import type { FeatureKey } from '@/features/rooms/notification-model';
 import { useEffect, useState, type ReactNode } from 'react';
-import { PermissionsAndroid, Platform, Switch, View } from 'react-native';
+import { AppState, PermissionsAndroid, Platform, Switch, View } from 'react-native';
 import { isAvailable as activityAvailable } from '../../modules/activity-recognition';
 import { clearAutoDetect } from '@/features/activities/use-auto-detect';
 import { router } from 'expo-router';
@@ -17,6 +17,8 @@ import { clearMood } from '@/features/insights/use-mood';
 import type { SmartKey } from '@/features/smart/preferences';
 import { shortcuts, useNavigationPreferences } from '@/features/navigation/preferences';
 import { usePlannerClock } from '@/features/planner/clock';
+import { useAlarmSetting } from '@/features/planner/alarm-setting';
+import { alarmsSupported, canScheduleExact, openExactSetting } from '@/features/planner/alarm-platform';
 import { getSyncState, lastUploadedAt, subscribeSync } from '@/lib/offline/sync-runtime';
 import { useStudyTheme, type TextSize } from '@/theme/provider';
 import { accents } from '@/theme/tokens';
@@ -56,6 +58,8 @@ export default function Settings(){
  const [error,setError]=useState('');const [saving,setSaving]=useState(false);
  const [sync,setSync]=useState(getSyncState);const [syncedAt,setSyncedAt]=useState<number|null>(null);const owner=account?.id??'';
  useEffect(()=>visit('settings'),[visit]);
+ const [alarmOn,setAlarmOn]=useAlarmSetting();const [exact,setExact]=useState(canScheduleExact);
+ useEffect(()=>{const sub=AppState.addEventListener('change',s=>{if(s==='active')setExact(canScheduleExact());});return()=>sub.remove();},[]);
  // Last-sync time comes from lastUploadedAt, the same source the Sync status screen uses.
  useEffect(()=>{let alive=true;const load=()=>{if(owner)void lastUploadedAt(owner).then(at=>{if(alive)setSyncedAt(at);}).catch(()=>{});};load();
   const off=subscribeSync(next=>{setSync(next);load();});return()=>{alive=false;off();};},[owner]);
@@ -88,6 +92,8 @@ export default function Settings(){
    <Row icon="clock" title="Default reminder" value={offsetLabel(preferences.offsets)} onPress={()=>router.push('/notification-settings')}/>
    <Row icon="bell" title="In-app reminders" value={preferences.inApp?'On':'Off'} onPress={()=>router.push('/notification-settings')}/>
    {featureRows.map(row=><Row key={row.key} icon={row.icon} title={row.label} trailing={<Switch accessibilityLabel={`${row.label} reminders`} value={features[row.key]} onValueChange={on=>void toggle(row.key,on)}/>}/>)}
+   {alarmsSupported&&<Row icon="clock" title="Ring at deadline time" detail="Rings until you stop it" trailing={<Switch accessibilityLabel="Ring at deadline time" value={alarmOn??true} disabled={alarmOn===null} onValueChange={setAlarmOn}/>}/>}
+   {alarmsSupported&&alarmOn&&!exact&&<Row icon="bell" title="Alarms may ring a few minutes late" detail="Allow Alarms & reminders so they ring on time" onPress={openExactSetting}/>}
    <View style={{paddingHorizontal:15,paddingVertical:10}}><Txt variant="small">{"Turning a switch off silences that feature's reminders, even ones you set up."}</Txt></View>
   </Section>
 

@@ -60,7 +60,22 @@
       "expo-sqlite",
       "expo-secure-store",
       "expo-video",
-      "expo-share-intent"
+      "expo-share-intent",
+      ["react-native-android-widget", {
+        "fonts": ["./node_modules/@expo-google-fonts/plus-jakarta-sans/800ExtraBold/PlusJakartaSans_800ExtraBold.ttf"],
+        "widgets": [{
+          "name": "KaivoDeadlines",
+          "label": "Kaivo · Deadlines",
+          "description": "Your most urgent deadline, in a colour that shows how soon it is due.",
+          "minWidth": "250dp",
+          "minHeight": "110dp",
+          "targetCellWidth": 4,
+          "targetCellHeight": 2,
+          "resizeMode": "horizontal|vertical",
+          "previewImage": "./assets/widget/deadlines-preview.png",
+          "updatePeriodMillis": 1800000
+        }]
+      }]
     ],
     "experiments": {
       "typedRoutes": true,

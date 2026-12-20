@@ -9,6 +9,7 @@ import { recognizeText } from '@/features/ocr/recognize';
 import { parseExamText, validExams } from '@/features/ocr/parse-exams';
 import { scanWithFallback } from '@/features/ocr/flow';
 import { isOnline } from '@/features/ocr/online';
+import { readPdfOrServer } from '@/features/timetable-import/image';
 
 export type ScannedExam = ExtractedExam;
 
@@ -28,12 +29,14 @@ export async function scanDatesheet(image: ImportImage, signal: AbortSignal) {
 export { fullDate, matchCourse } from './import-model';
 
 /** Spec 029 REQ-OCR: on-device read first when "Offline photo scan" is on, else (or with forceAi) the server scan. */
-export function scanDatesheetSmart(image: ImportImage, signal: AbortSignal, o: { onDevice: boolean; forceAi?: boolean }) {
+export async function scanDatesheetSmart(image: ImportImage, signal: AbortSignal, o: { onDevice: boolean; forceAi?: boolean }) {
+  // A PDF is always read on the phone first (all rendered pages); "Scan with AI" sends page 1 only (spec 034).
+  const pdf = image.pdf && !o.forceAi ? await readPdfOrServer(image.pdf) : null;
   return scanWithFallback<ScannedExam[]>({
-    device: async () => { const ocr = await recognizeText(image.uri); return ocr ? parseExamText(ocr).exams : null; },
+    device: async () => { const ocr = pdf ?? await recognizeText(image.uri); return ocr ? parseExamText(ocr).exams : null; },
     server: () => scanDatesheet(image, signal),
     count: validExams,
     online: isOnline,
-    skipDevice: !o.onDevice || o.forceAi,
+    skipDevice: image.pdf && !o.forceAi ? pdf === null : !o.onDevice || o.forceAi,
   });
 }

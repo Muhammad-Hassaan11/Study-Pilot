@@ -9,6 +9,9 @@ import { usePlanner } from './provider';
 import { activePlanner } from './active-planner';
 import { plannerReminders } from './reminder-schedule';
 import * as platform from './schedule-platform';
+import { deadlineAlarms, ringableDeadlines } from './alarms';
+import { alarmsSupported, clearAlarms, reconcileAlarms } from './alarm-platform';
+import { useAlarmSetting } from './alarm-setting';
 import { Button, Notice } from '@/components/ui';
 import { offlineLease } from '@/lib/offline/sync-session';
 import { perf } from '@/lib/perf';
@@ -21,6 +24,7 @@ export function PlannerReminderScheduler(){
  const {account,profile}=useFoundation(),planner=usePlanner(),courses=useCourses(),notifications=useNotifications();
  const [tick,setTick]=useState(0),[error,setError]=useState(''),[deferred,setDeferred]=useState(0),owner=account?.id??'';
  const previousOwner=useRef(owner);
+ const [alarmOn]=useAlarmSetting();
  const smart=useSmartSettings(),trackEffort=smart.value?.effort===true,trackTimes=smart.value?.reminderTime===true;
  useEffect(()=>{if(!owner||!planner.ready)return;return platform.onOpen((targetOwner,target)=>{if(targetOwner!==owner)return;if(trackTimes)void trackOpen(owner,profile?.timezone||'UTC',Date.now());if(target==='wellness'){router.push('/wellness' as never);return;}if(target==='hisaab-report'){router.push('/hisaab-report' as never);return;}if(target.startsWith('club-event:')){router.push({pathname:'/club-events' as never,params:{id:target.split(':')[1]}});return;}const split=target.lastIndexOf(':');if(split>0&&planner.data.series.some(s=>s.id===target.slice(0,split)))router.push({pathname:'/class-editor',params:{id:target.slice(0,split),date:target.slice(split+1)}});else if(planner.data.deadlines.some(d=>d.id===target))router.push({pathname:'/deadline-editor',params:{id:target}});else router.push('/notifications');});},[owner,planner.ready,planner.data,profile?.timezone,trackTimes]);
  // Personal estimates (spec 029): note when deadlines are first seen and completed, in a local side store.
@@ -36,6 +40,15 @@ export function PlannerReminderScheduler(){
   perf.record('work:planner-reminders',perf.now()-started,`${desired.length}`);
   void platform.reconcile(owner,desired,()=>current&&owns()).then(result=>{if(current&&owns()){setError('');setDeferred(result.deferred);}}).catch(()=>{if(current&&owns())setError('Your study changes are saved. Device reminders could not be updated. Retry scheduling.');});return()=>{current=false;};
  },[owner,account?.kind,planner.data,planner.ready,courses.data,courses.ready,notifications.ready,notifications.preferences.device,notifications.features.classes,notifications.features.deadlines,notifications.permission,profile?.timezone,tick]);
+ // Deadline alarms (spec 035): ring at the due time until stopped. Cleared on sign-out or another account.
+ useEffect(()=>{if(alarmsSupported&&!owner)void clearAlarms().catch(()=>{});},[owner]);
+ useEffect(()=>{
+  if(!alarmsSupported||!owner||!planner.ready||!courses.ready||!notifications.ready||alarmOn===null)return;
+  const active=activePlanner(planner.data,courses.data.courses);
+  const on=alarmOn&&notifications.permission==='granted';
+  const desired=deadlineAlarms(active.deadlines,Date.now(),profile?.timezone||'UTC',on);
+  void reconcileAlarms(desired,ringableDeadlines(active.deadlines,on)).catch(()=>{});
+ },[owner,planner.data,planner.ready,courses.data,courses.ready,notifications.ready,notifications.permission,alarmOn,profile?.timezone,tick]);
  // Workout reminders (FR-R1/R2): 14 days ahead, topped up when the app opens, following the device setting.
  const [workoutTick,setWorkoutTick]=useState(0);
  useEffect(()=>onWorkoutReminderChange(()=>setWorkoutTick(n=>n+1)),[]);

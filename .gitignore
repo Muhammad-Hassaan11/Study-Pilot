@@ -14,3 +14,13 @@ playwright-report/
 # Local Expo module build outputs
 mobile/modules/*/android/build/
 mobile/modules/*/android/.cxx/
+
+# Not for the public repo
+/StudyPilot-Activities-arm64.apk
+*.apk
+/video/out/
+/video/public/
+/video/voiceover/
+/.claude/
+/.serena/
+/backend/supabase/.temp/
